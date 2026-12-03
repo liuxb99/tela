@@ -1,6 +1,7 @@
 #include "models/dit/sampler_internal.h"
 
 #include "core/check.h"
+#include "core/cuda_raii.h"
 #include "core/log.h"
 #include "core/math.h"
 #include "core/perf.h"
@@ -102,11 +103,8 @@ std::size_t shared_prefix_len(const std::vector<float>& ref, std::span<const Con
 }
 
 struct StepEvents {
-  cudaEvent_t begin = nullptr, end = nullptr;
-  StepEvents() { CUDA_CHECK(cudaEventCreate(&begin)); CUDA_CHECK(cudaEventCreate(&end)); }
-  ~StepEvents() { if (end) cudaEventDestroy(end); if (begin) cudaEventDestroy(begin); }
-  StepEvents(const StepEvents&) = delete;
-  StepEvents& operator=(const StepEvents&) = delete;
+  gpu::Event begin = gpu::Event::create(0);
+  gpu::Event end = gpu::Event::create(0);
 };
 
 struct RestoreReblock {
@@ -125,7 +123,8 @@ struct RestoreReblock {
 
 struct WinSlot {
   float *x_v = nullptr, *x_a = nullptr, *clean_a = nullptr, *cond_v = nullptr, *cond_a = nullptr, *den_v = nullptr, *den_a = nullptr;
-  cudaEvent_t h2d_ev = nullptr, d2h_ev = nullptr;
+  gpu::Event h2d_ev = gpu::Event::create();
+  gpu::Event d2h_ev = gpu::Event::create();
   bool h2d_busy = false;
 };
 
@@ -136,17 +135,9 @@ struct WinSlots {
       : pinned(2 * round_up(v_f + a_f + clean_a_f + tail_v + tail_a + v_f + den_a_f, std::size_t(64)) * sizeof(float)) {
     const std::size_t stride = pinned.size() / (2 * sizeof(float));
     for (int i = 0; i < 2; ++i) {
-      CUDA_CHECK(cudaEventCreateWithFlags(&s[i].h2d_ev, cudaEventDisableTiming));
-      CUDA_CHECK(cudaEventCreateWithFlags(&s[i].d2h_ev, cudaEventDisableTiming));
       float* p = reinterpret_cast<float*>(pinned.data()) + std::size_t(i) * stride;
       s[i].x_v = p; p += v_f; s[i].x_a = p; p += a_f; s[i].clean_a = p; p += clean_a_f;
       s[i].cond_v = p; p += tail_v; s[i].cond_a = p; p += tail_a; s[i].den_v = p; p += v_f; s[i].den_a = p;
-    }
-  }
-  ~WinSlots() {
-    for (auto& sl : s) {
-      if (sl.h2d_ev) cudaEventDestroy(sl.h2d_ev);
-      if (sl.d2h_ev) cudaEventDestroy(sl.d2h_ev);
     }
   }
 };

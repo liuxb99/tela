@@ -15,7 +15,7 @@
 #include <format>
 #include <fstream>
 #include <stdexcept>
-#include <unordered_map>
+#include <utility>
 
 namespace h3::model::hessian {
 namespace {
@@ -44,11 +44,9 @@ __global__ void accum_sum_sq_f64_kernel(const __nv_bfloat16* __restrict__ x, dou
 
 __global__ void pack_upper_tri_chunk_kernel(const float* __restrict__ gram, float* __restrict__ dst, int dim,
                                             int row_begin, int row_end, std::size_t base_offset) {
-  const int r_local = blockIdx.x;
-  const int r = row_begin + r_local;
+  const int r = row_begin + blockIdx.x;
   if (r >= row_end) return;
-  const std::size_t row_off =
-      (std::size_t(r) * dim - (std::size_t(r) * (r - 1)) / 2) - base_offset;
+  const std::size_t row_off = (std::size_t(r) * dim - (std::size_t(r) * (r - 1)) / 2) - base_offset;
   const int len = dim - r;
   for (int c = threadIdx.x; c < len; c += blockDim.x) {
     const int col = r + c;
@@ -82,8 +80,6 @@ __global__ void unpack_upper_tri_kernel(const float* __restrict__ tri, T* __rest
   }
 }
 
-std::string modality_dir_name(Modality mod) { return mod == Modality::audio ? "audio" : "video"; }
-
 template <class T>
 double trace_of(std::span<const T> mat, int dim, bool packed_upper) {
   double tr = 0.0;
@@ -105,10 +101,8 @@ void blend_impl(std::span<const T> h_v, std::span<const T> h_a, int dim, double 
   const std::size_t expected = packed_upper ? upper_tri_elems(dim) : (std::size_t(dim) * dim);
   if (dim <= 0 || h_v.size() != expected || h_a.size() != expected)
     throw std::invalid_argument("hessian::blend_audio_video_hessian: dimension mismatch");
-  const double tr_v = std::max(trace_of(h_v, dim, packed_upper), 1e-12);
-  const double tr_a = std::max(trace_of(h_a, dim, packed_upper), 1e-12);
-  const double sv = 1.0 / tr_v;
-  const double sa = lambda / tr_a;
+  const double sv = 1.0 / std::max(trace_of(h_v, dim, packed_upper), 1e-12);
+  const double sa = lambda / std::max(trace_of(h_a, dim, packed_upper), 1e-12);
   out.resize(expected);
   for (std::size_t i = 0; i < expected; ++i)
     out[i] = static_cast<T>(static_cast<double>(h_v[i]) * sv + static_cast<double>(h_a[i]) * sa);
@@ -154,6 +148,14 @@ void launch_gram_gemm(const __nv_bfloat16* x_dev, float* gram_dev, int dim, int 
                      stream);
 }
 
+std::vector<std::string> default_group_names(int group_count) {
+  if (group_count == 2) return {"video", "audio"};
+  std::vector<std::string> names;
+  names.reserve(std::size_t(std::max(group_count, 0)));
+  for (int g = 0; g < group_count; ++g) names.push_back(std::format("group_{}", g));
+  return names;
+}
+
 }
 
 std::vector<LayerSpec> default_dit_layers(int block_count) {
@@ -165,11 +167,9 @@ std::vector<LayerSpec> default_dit_layers(int block_count) {
   };
   std::vector<LayerSpec> out;
   out.reserve(std::size_t(block_count) * 4);
-  for (int b = 0; b < block_count; ++b) {
-    for (const auto& [suf, dim] : k_kinds) {
+  for (int b = 0; b < block_count; ++b)
+    for (const auto& [suf, dim] : k_kinds)
       out.push_back(LayerSpec{.name = std::format("blocks.{}.{}", b, suf), .block = b, .dim = dim});
-    }
-  }
   return out;
 }
 
@@ -177,9 +177,7 @@ bool is_audio_kind(layout::Kind kind) {
   return kind == layout::Kind::audio || kind == layout::Kind::cond_audio || kind == layout::Kind::ref_audio;
 }
 
-std::size_t upper_tri_elems(int dim) {
-  return (std::size_t(dim) * (std::size_t(dim) + 1)) / 2;
-}
+std::size_t upper_tri_elems(int dim) { return (std::size_t(dim) * (std::size_t(dim) + 1)) / 2; }
 
 std::vector<LoadedEntry> read_manifest(const std::filesystem::path& dir) {
   std::ifstream f(dir / "manifest.json");
@@ -190,14 +188,14 @@ std::vector<LoadedEntry> read_manifest(const std::filesystem::path& dir) {
   const auto& layers = j.at("layers");
   out.reserve(layers.size());
   for (const auto& item : layers) {
-    LoadedEntry e;
-    e.name = item.at("name").get<std::string>();
-    e.file = item.at("file").get<std::string>();
-    e.offset_bytes = item.at("offset").get<std::uint64_t>();
-    e.dim = item.at("dim").get<int>();
-    e.tokens = item.value("tokens", std::uint64_t(0));
-    e.diag_rms_rel_err = item.value("diag_rms_rel_err", 0.0);
-    out.push_back(std::move(e));
+    out.push_back(LoadedEntry{
+        .name = item.at("name").get<std::string>(),
+        .file = item.at("file").get<std::string>(),
+        .offset_bytes = item.at("offset").get<std::uint64_t>(),
+        .dim = item.at("dim").get<int>(),
+        .tokens = item.value("tokens", std::uint64_t(0)),
+        .diag_rms_rel_err = item.value("diag_rms_rel_err", 0.0),
+    });
   }
   return out;
 }
@@ -235,30 +233,44 @@ std::vector<__nv_bfloat16> build_av_act_scales(std::span<const double> diag_v, s
   if (diag_v.empty() || diag_v.size() != diag_a.size())
     throw std::invalid_argument("hessian::build_av_act_scales: size mismatch");
   const double lam = std::clamp(static_cast<double>(lambda), 0.0, 1.0);
-  const std::size_t n = diag_v.size();
-  std::vector<__nv_bfloat16> out(n);
-  for (std::size_t i = 0; i < n; ++i) {
+  std::vector<__nv_bfloat16> out(diag_v.size());
+  for (std::size_t i = 0; i < diag_v.size(); ++i) {
     const double rv = std::sqrt(std::max(diag_v[i], 1e-12));
     double ra = std::sqrt(std::max(diag_a[i], 1e-12));
     if (ratio_cap > 0.0f) ra = std::min(ra, static_cast<double>(ratio_cap) * std::max(rv, 1e-5));
-    const double rb = std::sqrt((1.0 - lam) * rv * rv + lam * ra * ra);
-    out[i] = __float2bfloat16_rn(static_cast<float>(rb));
+    out[i] = __float2bfloat16_rn(static_cast<float>(std::sqrt((1.0 - lam) * rv * rv + lam * ra * ra)));
   }
   return out;
 }
 
-Capture::Capture(const CaptureConfig& cfg) : cfg_(cfg) {
+Capture::Capture(const CaptureConfig& cfg) : cfg_(cfg) { init(); }
+
+Capture::Capture(const std::filesystem::path& out_dir, std::vector<LayerSpec> layers, int max_dim, int group_count,
+                 int reservoir_tokens)
+    : cfg_{.out_dir = out_dir,
+           .layers = std::move(layers),
+           .reservoir_tokens = reservoir_tokens,
+           .group_names = default_group_names(group_count),
+           .max_dim = max_dim} {
+  init();
+}
+
+void Capture::init() {
   if (cfg_.layers.empty()) throw std::invalid_argument("hessian::Capture: empty layer list");
   if (cfg_.out_dir.empty()) throw std::invalid_argument("hessian::Capture: empty out_dir");
+  if (cfg_.group_names.empty()) throw std::invalid_argument("hessian::Capture: empty group_names");
 
+  const int dim_limit = cfg_.max_dim > 0 ? cfg_.max_dim : k_max_dim;
   int max_block = 0;
+  max_dim_ = cfg_.max_dim;
   for (const auto& l : cfg_.layers) {
-    if (l.dim <= 0 || l.dim > k_max_dim) throw std::invalid_argument("hessian::Capture: dim out of bounds");
+    if (l.dim <= 0 || l.dim > dim_limit) throw std::invalid_argument("hessian::Capture: dim out of bounds");
     if (l.block < 0) throw std::invalid_argument("hessian::Capture: negative block index");
     max_dim_ = std::max(max_dim_, l.dim);
     max_block = std::max(max_block, l.block);
   }
 
+  const int ng = group_count();
   states_.resize(cfg_.layers.size());
   block_total_bytes_.assign(std::size_t(max_block + 1), 0);
   for (std::size_t i = 0; i < cfg_.layers.size(); ++i) {
@@ -266,10 +278,9 @@ Capture::Capture(const CaptureConfig& cfg) : cfg_(cfg) {
     auto& st = states_[i];
     st.block_offset_bytes = block_total_bytes_[l.block];
     block_total_bytes_[l.block] += upper_tri_elems(l.dim) * sizeof(float);
-    st.mod[0].sum_sq.assign(std::size_t(l.dim), 0.0);
-    st.mod[1].sum_sq.assign(std::size_t(l.dim), 0.0);
-    if (cfg_.reservoir_tokens > 0)
-      st.reservoir.resize(std::size_t(cfg_.reservoir_tokens) * l.dim);
+    st.groups.resize(std::size_t(ng));
+    for (int g = 0; g < ng; ++g) st.groups[g].sum_sq.assign(std::size_t(l.dim), 0.0);
+    if (cfg_.reservoir_tokens > 0) st.reservoir.resize(std::size_t(cfg_.reservoir_tokens) * l.dim);
   }
 
   blas_ws_bytes_ = k_blas_ws_bytes;
@@ -292,20 +303,18 @@ Capture::Capture(const CaptureConfig& cfg) : cfg_(cfg) {
   h_stage_.resize(stage_floats_);
   h_disk_buf_.resize(stage_floats_);
   h_sum_sq_.resize(std::size_t(max_dim_));
+  prior_clips_.assign(std::size_t(ng), 0);
 
-  std::filesystem::create_directories(cfg_.out_dir / "video");
-  std::filesystem::create_directories(cfg_.out_dir / "audio");
-
-  for (int m = 0; m < 2; ++m) {
-    const Modality mod = m == 0 ? Modality::video : Modality::audio;
-    const std::filesystem::path mdir = cfg_.out_dir / modality_dir_name(mod);
-    const std::filesystem::path mpath = mdir / "manifest.json";
+  for (int g = 0; g < ng; ++g) {
+    const std::filesystem::path gdir = cfg_.out_dir / cfg_.group_names[g];
+    std::filesystem::create_directories(gdir);
+    const std::filesystem::path mpath = gdir / "manifest.json";
     std::error_code ec;
     if (!std::filesystem::is_regular_file(mpath, ec) || ec) continue;
     std::ifstream mf(mpath);
     if (!mf) continue;
     const nlohmann::json j = nlohmann::json::parse(mf);
-    prior_clips_[m] = j.value("clips", 0);
+    prior_clips_[g] = j.value("clips", 0);
     if (!j.contains("layers")) continue;
     for (const auto& item : j.at("layers")) {
       const std::string name = item.value("name", std::string{});
@@ -314,9 +323,9 @@ Capture::Capture(const CaptureConfig& cfg) : cfg_(cfg) {
       const std::uint64_t toks = item.value("tokens", std::uint64_t(0));
       for (std::size_t i = 0; i < cfg_.layers.size(); ++i) {
         if (cfg_.layers[i].name == name && cfg_.layers[i].dim == dim && states_[i].block_offset_bytes == off &&
-            toks > 0 && std::filesystem::exists(block_bin_path(mod, cfg_.layers[i].block), ec)) {
-          states_[i].mod[m].prior_tokens = toks;
-          states_[i].mod[m].tokens = toks;
+            toks > 0 && std::filesystem::exists(block_bin_path(g, cfg_.layers[i].block), ec)) {
+          states_[i].groups[g].prior_tokens = toks;
+          states_[i].groups[g].tokens = toks;
           break;
         }
       }
@@ -324,12 +333,12 @@ Capture::Capture(const CaptureConfig& cfg) : cfg_(cfg) {
   }
 }
 
-std::filesystem::path Capture::block_bin_path(Modality mod, int block) const {
-  return cfg_.out_dir / modality_dir_name(mod) / std::format("block_{:02d}.bin", block);
+std::filesystem::path Capture::block_bin_path(int group_idx, int block) const {
+  return cfg_.out_dir / cfg_.group_names.at(std::size_t(group_idx)) / std::format("block_{:02d}.bin", block);
 }
 
-void Capture::ensure_block_file(Modality mod, int block) {
-  const std::filesystem::path p = block_bin_path(mod, block);
+void Capture::ensure_block_file(int group_idx, int block) {
+  const std::filesystem::path p = block_bin_path(group_idx, block);
   std::error_code ec;
   const std::uint64_t expected = block_total_bytes_[block];
   if (std::filesystem::exists(p, ec) && std::filesystem::file_size(p, ec) == expected) return;
@@ -350,8 +359,7 @@ void Capture::sample_reservoir(int layer_idx, const __nv_bfloat16* x_dev, int ro
   const int dim = cfg_.layers[layer_idx].dim;
   const std::uint64_t salt = 0x9e3779b97f4a7c15ull * std::uint64_t(layer_idx + 1);
 
-  std::vector<int> src_rows;
-  std::vector<int> dst_slots;
+  std::vector<int> src_rows, dst_slots;
   src_rows.reserve(std::min(rows, cap));
   dst_slots.reserve(std::min(rows, cap));
   for (int r = 0; r < rows; ++r) {
@@ -391,17 +399,18 @@ void Capture::sample_reservoir(int layer_idx, const __nv_bfloat16* x_dev, int ro
   }
 }
 
-void Capture::flush_gram_to_disk(int layer_idx, Modality mod, cudaStream_t stream) {
+void Capture::flush_gram_to_disk(int layer_idx, int group_idx, cudaStream_t stream) {
   const auto& spec = cfg_.layers[layer_idx];
   auto& st = states_[layer_idx];
   const int dim = spec.dim;
-  ensure_block_file(mod, spec.block);
+  ensure_block_file(group_idx, spec.block);
 
-  const std::filesystem::path fpath = block_bin_path(mod, spec.block);
+  const std::filesystem::path fpath = block_bin_path(group_idx, spec.block);
   std::fstream f(fpath, std::ios::in | std::ios::out | std::ios::binary);
   if (!f) throw std::runtime_error("hessian::Capture: cannot open " + fpath.string());
 
   const std::uint64_t layer_off = st.block_offset_bytes;
+  auto& acc = st.groups[group_idx];
   int r = 0;
   while (r < dim) {
     const TriChunk ck = next_upper_tri_chunk(r, dim, stage_floats_);
@@ -413,7 +422,6 @@ void Capture::flush_gram_to_disk(int layer_idx, Modality mod, cudaStream_t strea
 
     const std::streamoff byte_pos = static_cast<std::streamoff>(layer_off + ck.base_elem * sizeof(float));
     const std::streamsize byte_cnt = static_cast<std::streamsize>(ck.elems * sizeof(float));
-    auto& acc = st.mod[int(mod)];
     if (acc.file_initialized) {
       f.seekg(byte_pos, std::ios::beg);
       if (!f.read(reinterpret_cast<char*>(h_disk_buf_.data()), byte_cnt))
@@ -437,81 +445,77 @@ void Capture::flush_gram_to_disk(int layer_idx, Modality mod, cudaStream_t strea
       throw std::runtime_error("hessian::Capture: write failed on " + fpath.string());
     r = ck.row_end;
   }
-  st.mod[int(mod)].file_initialized = true;
+  acc.file_initialized = true;
 }
 
-void Capture::record_rows(int layer_idx, Modality mod, const __nv_bfloat16* x_dev, int rows, cudaStream_t stream) {
+void Capture::record_spans(int layer_idx, const __nv_bfloat16* x_dev, int rows, int row_offset,
+                           std::span<const GroupSpan> spans, cudaStream_t stream) {
   if (finalized_) throw std::runtime_error("hessian::Capture: cannot record after finalize");
-  if (layer_idx < 0 || layer_idx >= layer_count() || !x_dev || rows <= 0) return;
-  const int dim = cfg_.layers[layer_idx].dim;
-  auto& acc = states_[layer_idx].mod[int(mod)];
-
-  launch_gram_gemm(x_dev, d_gram_, dim, rows, 0.0f, d_blas_ws_, blas_ws_bytes_, stream);
-  CUDA_CHECK(cudaMemsetAsync(d_sum_sq_, 0, std::size_t(dim) * sizeof(double), stream));
-  accum_sum_sq_f64_kernel<<<blocks_for(std::size_t(dim), k_threads), k_threads, 0, stream>>>(x_dev, d_sum_sq_, rows,
-                                                                                             dim);
-  CUDA_CHECK(cudaGetLastError());
-  CUDA_CHECK(cudaMemcpyAsync(h_sum_sq_.data(), d_sum_sq_, std::size_t(dim) * sizeof(double), cudaMemcpyDeviceToHost,
-                             stream));
-  gpu::sync_download(stream);
-  for (int c = 0; c < dim; ++c) acc.sum_sq[c] += h_sum_sq_[c];
-  acc.tokens += static_cast<std::uint64_t>(rows);
-
-  flush_gram_to_disk(layer_idx, mod, stream);
-  sample_reservoir(layer_idx, x_dev, rows, stream);
-}
-
-void Capture::record(int layer_idx, const __nv_bfloat16* x_dev, int rows, int row_offset, const layout::Layout& layout,
-                     cudaStream_t stream) {
-  if (finalized_) throw std::runtime_error("hessian::Capture: cannot record after finalize");
-  if (layer_idx < 0 || layer_idx >= layer_count() || !x_dev || rows <= 0) return;
+  if (layer_idx < 0 || layer_idx >= layer_count() || !x_dev || rows <= 0 || spans.empty()) return;
   const int dim = cfg_.layers[layer_idx].dim;
   const int chunk_end = row_offset + rows;
+  const int ng = group_count();
+  bool any_recorded = false;
 
-  bool has_mod[2] = {false, false};
-  for (int m = 0; m < 2; ++m) {
-    const auto mod = static_cast<Modality>(m);
+  for (int g = 0; g < ng; ++g) {
     bool first = true;
-    int mod_rows = 0;
-    for (const auto& seg : layout.segments) {
-      if (is_audio_kind(seg.kind) != (mod == Modality::audio)) continue;
-      const int sb = seg.begin < int(layout.engine_row.size()) ? layout.engine_row[seg.begin] : seg.begin;
-      const int se = sb + (seg.end - seg.begin);
-      const int b = std::max(sb, row_offset);
-      const int e = std::min(se, chunk_end);
+    int group_rows = 0;
+    for (const GroupSpan& s : spans) {
+      if (s.group != g) continue;
+      const int b = std::max(s.begin, row_offset);
+      const int e = std::min(s.end, chunk_end);
       if (e <= b) continue;
       const int len = e - b;
       const __nv_bfloat16* sub_x = x_dev + std::size_t(b - row_offset) * dim;
-      if (first) {
-        CUDA_CHECK(cudaMemsetAsync(d_sum_sq_, 0, std::size_t(dim) * sizeof(double), stream));
-      }
+      if (first) CUDA_CHECK(cudaMemsetAsync(d_sum_sq_, 0, std::size_t(dim) * sizeof(double), stream));
       launch_gram_gemm(sub_x, d_gram_, dim, len, first ? 0.0f : 1.0f, d_blas_ws_, blas_ws_bytes_, stream);
       accum_sum_sq_f64_kernel<<<blocks_for(std::size_t(dim), k_threads), k_threads, 0, stream>>>(sub_x, d_sum_sq_, len,
                                                                                                  dim);
       CUDA_CHECK(cudaGetLastError());
-      mod_rows += len;
+      group_rows += len;
       first = false;
     }
-    if (mod_rows > 0) {
-      has_mod[m] = true;
+    if (group_rows > 0) {
+      any_recorded = true;
       CUDA_CHECK(cudaMemcpyAsync(h_sum_sq_.data(), d_sum_sq_, std::size_t(dim) * sizeof(double), cudaMemcpyDeviceToHost,
                                  stream));
       gpu::sync_download(stream);
-      auto& acc = states_[layer_idx].mod[m];
+      auto& acc = states_[layer_idx].groups[g];
       for (int c = 0; c < dim; ++c) acc.sum_sq[c] += h_sum_sq_[c];
-      acc.tokens += static_cast<std::uint64_t>(mod_rows);
-      flush_gram_to_disk(layer_idx, mod, stream);
+      acc.tokens += static_cast<std::uint64_t>(group_rows);
+      flush_gram_to_disk(layer_idx, g, stream);
     }
   }
-  if (has_mod[0] || has_mod[1]) sample_reservoir(layer_idx, x_dev, rows, stream);
+  if (any_recorded) sample_reservoir(layer_idx, x_dev, rows, stream);
 }
 
-void Capture::finalize_modality(Modality mod) {
-  const int m = int(mod);
+void Capture::record_group(int layer_idx, int group_idx, const __nv_bfloat16* x_dev, int rows, cudaStream_t stream) {
+  if (group_idx < 0 || group_idx >= group_count()) return;
+  const GroupSpan span{0, rows, group_idx};
+  record_spans(layer_idx, x_dev, rows, 0, std::span<const GroupSpan>(&span, 1), stream);
+}
+
+void Capture::record(int layer_idx, const __nv_bfloat16* x_dev, int rows, int row_offset, const layout::Layout& layout,
+                     cudaStream_t stream) {
+  std::vector<GroupSpan> spans;
+  spans.reserve(layout.segments.size());
+  for (const auto& seg : layout.segments) {
+    const int sb = seg.begin < int(layout.engine_row.size()) ? layout.engine_row[seg.begin] : seg.begin;
+    const int se = sb + (seg.end - seg.begin);
+    spans.push_back({sb, se, is_audio_kind(seg.kind) ? int(Modality::audio) : int(Modality::video)});
+  }
+  record_spans(layer_idx, x_dev, rows, row_offset, spans, stream);
+}
+
+void Capture::record_rows(int layer_idx, Modality mod, const __nv_bfloat16* x_dev, int rows, cudaStream_t stream) {
+  record_group(layer_idx, int(mod), x_dev, rows, stream);
+}
+
+void Capture::finalize_group(int group_idx) {
   bool any_tokens = false;
   int max_block = -1;
   for (std::size_t i = 0; i < cfg_.layers.size(); ++i) {
-    if (states_[i].mod[m].tokens > 0) {
+    if (states_[i].groups[group_idx].tokens > 0) {
       any_tokens = true;
       max_block = std::max(max_block, cfg_.layers[i].block);
     }
@@ -519,7 +523,7 @@ void Capture::finalize_modality(Modality mod) {
   if (!any_tokens) return;
 
   nlohmann::json manifest;
-  manifest["clips"] = prior_clips_[m] + cfg_.clips;
+  manifest["clips"] = prior_clips_[group_idx] + cfg_.clips;
   manifest["blocks"] = max_block + 1;
   manifest["layers"] = nlohmann::json::array();
 
@@ -534,12 +538,12 @@ void Capture::finalize_modality(Modality mod) {
   for (std::size_t i = 0; i < cfg_.layers.size(); ++i) {
     const auto& spec = cfg_.layers[i];
     auto& st = states_[i];
-    auto& acc = st.mod[m];
+    auto& acc = st.groups[group_idx];
     if (acc.tokens == 0) continue;
 
     const int dim = spec.dim;
     const double inv_n = 1.0 / static_cast<double>(acc.tokens);
-    const std::filesystem::path fpath = block_bin_path(mod, spec.block);
+    const std::filesystem::path fpath = block_bin_path(group_idx, spec.block);
     std::fstream f(fpath, std::ios::in | std::ios::out | std::ios::binary);
     if (!f) throw std::runtime_error("hessian::Capture::finalize: cannot open " + fpath.string());
 
@@ -570,9 +574,8 @@ void Capture::finalize_modality(Modality mod) {
         local_off += std::size_t(dim - row);
       }
 
-      if (cfg_.save_safetensors) {
+      if (cfg_.save_safetensors)
         std::memcpy(full_tri.data() + ck.base_elem, h_stage_.data(), ck.elems * sizeof(float));
-      }
       if (needs_scale) {
         f.seekp(byte_pos, std::ios::beg);
         if (!f.write(reinterpret_cast<const char*>(h_stage_.data()), byte_cnt))
@@ -592,18 +595,17 @@ void Capture::finalize_modality(Modality mod) {
     });
 
     std::vector<__nv_bfloat16> rms_bf16(static_cast<std::size_t>(dim));
-    for (int c = 0; c < dim; ++c) {
+    for (int c = 0; c < dim; ++c)
       rms_bf16[c] = __float2bfloat16_rn(static_cast<float>(std::sqrt(std::max(acc.sum_sq[c] * inv_n, 0.0))));
-    }
     rms_storage.emplace_back(spec.name, std::move(rms_bf16));
     if (cfg_.save_safetensors) tri_storage.emplace_back(spec.name, std::move(full_tri));
   }
 
-  const std::filesystem::path mod_dir = cfg_.out_dir / modality_dir_name(mod);
+  const std::filesystem::path gdir = cfg_.out_dir / cfg_.group_names[group_idx];
   {
-    std::ofstream mf(mod_dir / "manifest.json");
+    std::ofstream mf(gdir / "manifest.json");
     if (!mf) throw std::runtime_error("hessian::Capture::finalize: cannot write manifest.json");
-    mf << manifest.dump(2) << "\n";
+    mf << manifest.dump(2) << '\n';
   }
 
   for (const auto& [name, vec] : rms_storage) {
@@ -612,7 +614,7 @@ void Capture::finalize_modality(Modality mod) {
                                             .data = reinterpret_cast<const std::byte*>(vec.data()),
                                             .bytes = vec.size() * sizeof(__nv_bfloat16)});
   }
-  write_safetensors(mod_dir / "h3-act-scales.safetensors", rms_views);
+  write_safetensors(gdir / "h3-act-scales.safetensors", rms_views);
 
   if (cfg_.save_safetensors && !tri_storage.empty()) {
     for (const auto& [name, vec] : tri_storage) {
@@ -621,14 +623,13 @@ void Capture::finalize_modality(Modality mod) {
                                               .data = reinterpret_cast<const std::byte*>(vec.data()),
                                               .bytes = vec.size() * sizeof(float)});
     }
-    write_safetensors(mod_dir / "hessians_upper.safetensors", tri_views);
+    write_safetensors(gdir / "hessians_upper.safetensors", tri_views);
   }
 }
 
 void Capture::finalize() {
   if (finalized_) return;
-  finalize_modality(Modality::video);
-  finalize_modality(Modality::audio);
+  for (int g = 0; g < group_count(); ++g) finalize_group(g);
 
   if (cfg_.reservoir_tokens > 0) {
     std::vector<std::pair<std::string, TensorView>> views;
@@ -648,13 +649,13 @@ void Capture::finalize() {
   finalized_ = true;
 }
 
-LayerStats Capture::stats(int layer_idx, Modality mod) const {
-  const auto& acc = states_.at(std::size_t(layer_idx)).mod[int(mod)];
+LayerStats Capture::stats(int layer_idx, int group_idx) const {
+  const auto& acc = states_.at(std::size_t(layer_idx)).groups.at(std::size_t(group_idx));
   return LayerStats{.tokens = acc.tokens, .diag_rms_rel_err = acc.diag_rms_rel_err};
 }
 
-std::vector<double> Capture::x_rms_fp64(int layer_idx, Modality mod) const {
-  const auto& acc = states_.at(std::size_t(layer_idx)).mod[int(mod)];
+std::vector<double> Capture::x_rms_fp64(int layer_idx, int group_idx) const {
+  const auto& acc = states_.at(std::size_t(layer_idx)).groups.at(std::size_t(group_idx));
   std::vector<double> out(acc.sum_sq.size(), 0.0);
   if (acc.tokens == 0) return out;
   const double inv_n = 1.0 / static_cast<double>(acc.tokens);
@@ -666,8 +667,6 @@ const std::vector<__nv_bfloat16>& Capture::reservoir(int layer_idx) const {
   return states_.at(std::size_t(layer_idx)).reservoir;
 }
 
-int Capture::reservoir_filled(int layer_idx) const {
-  return states_.at(std::size_t(layer_idx)).reservoir_count;
-}
+int Capture::reservoir_filled(int layer_idx) const { return states_.at(std::size_t(layer_idx)).reservoir_count; }
 
 }

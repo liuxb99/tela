@@ -6,13 +6,21 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
-#include <exception>
 #include <memory>
 
 namespace h3::model {
 
 Model::Model() = default;
 Model::~Model() = default;
+
+namespace detail {
+
+bool is_capture_exception(const std::exception& e) noexcept {
+  const char* msg = e.what();
+  return msg && (std::strstr(msg, "Capture") != nullptr || std::strstr(msg, "capture") != nullptr);
+}
+
+}
 
 namespace {
 
@@ -80,7 +88,14 @@ GraphKey make_graph_key(const Model& model, const layout::Layout& layout, bool h
       .sparse = p.sparse,
       .stream = reinterpret_cast<std::uintptr_t>(stream),
       .h_ptr = reinterpret_cast<std::uintptr_t>(b.h),
-      .attn_ws_ptr = reinterpret_cast<std::uintptr_t>(b.attn_workspace),
+      .attn_ptr = reinterpret_cast<std::uintptr_t>(b.attn),
+      .y_ptr = reinterpret_cast<std::uintptr_t>(b.y),
+      .attn_scratch_ptr = reinterpret_cast<std::uintptr_t>(b.attn_scratch),
+      .out_scratch_ptr = reinterpret_cast<std::uintptr_t>(b.out_scratch),
+      .mlp_scratch_ptr = reinterpret_cast<std::uintptr_t>(b.mlp_scratch),
+      .attn_scratch_bytes = b.attn_scratch_bytes,
+      .out_scratch_bytes = b.out_scratch_bytes,
+      .mlp_scratch_bytes = b.mlp_scratch_bytes,
       .rope_ptr = reinterpret_cast<std::uintptr_t>(b.rope),
       .plan_state_ptr = reinterpret_cast<std::uintptr_t>(b.plan_state),
       .step_curve_ptr = reinterpret_cast<std::uintptr_t>(b.step_curve),
@@ -128,36 +143,10 @@ void merge_perf_snapshot(const GraphPerfSnapshot& snap) {
 
 struct StagingGuard {
   bool& flag;
-  explicit StagingGuard(bool& f) : flag(f) { flag = true; }
-  ~StagingGuard() { flag = false; }
+  explicit StagingGuard(bool& f) noexcept : flag(f) { flag = true; }
+  ~StagingGuard() noexcept { flag = false; }
   StagingGuard(const StagingGuard&) = delete;
   StagingGuard& operator=(const StagingGuard&) = delete;
-};
-
-struct CaptureGuard {
-  cudaStream_t stream = nullptr;
-  bool active = false;
-  ~CaptureGuard() {
-    if (!active) return;
-    cudaGraph_t discarded = nullptr;
-    (void)cudaStreamEndCapture(stream, &discarded);
-    if (discarded) cudaGraphDestroy(discarded);
-    (void)cudaGetLastError();
-  }
-  CaptureGuard(const CaptureGuard&) = delete;
-  CaptureGuard& operator=(const CaptureGuard&) = delete;
-  explicit CaptureGuard(cudaStream_t s) : stream(s), active(true) {}
-  void disarm() noexcept { active = false; }
-};
-
-struct GraphHandle {
-  cudaGraph_t graph = nullptr;
-  ~GraphHandle() {
-    if (graph) cudaGraphDestroy(graph);
-  }
-  GraphHandle() = default;
-  GraphHandle(const GraphHandle&) = delete;
-  GraphHandle& operator=(const GraphHandle&) = delete;
 };
 
 bool all_qkv_stats_valid(const Buffers& b) {
@@ -166,14 +155,7 @@ bool all_qkv_stats_valid(const Buffers& b) {
   return true;
 }
 
-bool is_capture_exception(const std::exception& e) {
-  const char* msg = e.what();
-  return msg && (std::strstr(msg, "Capture") != nullptr || std::strstr(msg, "capture") != nullptr);
 }
-
-}
-
-DitGraphCache::~DitGraphCache() { clear(); }
 
 bool DitGraphCache::is_warmed(const WarmShapeKey& shape) const {
   return std::find(warmed_shapes.begin(), warmed_shapes.end(), shape) != warmed_shapes.end();
@@ -185,46 +167,8 @@ void DitGraphCache::mark_warmed(const WarmShapeKey& shape) {
   warmed_shapes.push_back(shape);
 }
 
-GraphEntry* DitGraphCache::find(const GraphKey& key) {
-  for (GraphEntry& entry : entries) {
-    if (entry.key == key) {
-      entry.last_use = ++clock;
-      return &entry;
-    }
-  }
-  return nullptr;
-}
-
-GraphEntry& DitGraphCache::insert(const GraphKey& key, cudaGraphExec_t exec, const GraphPerfSnapshot& perf) {
-  if (entries.size() >= k_max_graph_entries) {
-    auto victim = std::min_element(entries.begin(), entries.end(),
-                                   [](const GraphEntry& a, const GraphEntry& b) { return a.last_use < b.last_use; });
-    if (victim->exec) cudaGraphExecDestroy(victim->exec);
-    entries.erase(victim);
-  }
-  entries.push_back(GraphEntry{key, exec, perf, ++clock});
-  return entries.back();
-}
-
 void DitGraphCache::evict_branch(int cfg_branch) noexcept {
-  for (auto it = entries.begin(); it != entries.end();) {
-    if (it->key.cfg_branch == cfg_branch) {
-      if (it->exec) cudaGraphExecDestroy(it->exec);
-      it = entries.erase(it);
-    } else {
-      ++it;
-    }
-  }
-}
-
-void DitGraphCache::clear() noexcept {
-  for (GraphEntry& entry : entries) {
-    if (entry.exec) {
-      cudaGraphExecDestroy(entry.exec);
-      entry.exec = nullptr;
-    }
-  }
-  entries.clear();
+  evict_if([&](const GraphEntry& e) { return e.key.cfg_branch == cfg_branch; });
 }
 
 GraphGate check_graph_gate(const Model& model, const Request& request, int step, int steps,
@@ -284,90 +228,60 @@ void dispatch_dit_blocks(Model& model, const Request& request, int step, int ste
   }
 
   const GraphKey key = make_graph_key(model, layout, has_lagged, true, stream);
-  if (GraphEntry* hit = cache.find(key)) {
-    stage_step_tables(b, step, stream);
-    CUDA_CHECK(cudaGraphLaunch(hit->exec, stream));
-    merge_perf_snapshot(hit->perf);
-    perf::state().cuda_graph.record_replay();
-    return;
-  }
-
-  if (!cache.is_warmed(shape)) {
-    run_eager(ctx, true);
-    cache.mark_warmed(shape);
-    if (steps < 2) perf::state().cuda_graph.record_off("single_step");
-    return;
-  }
-
-  if (attention.cuda_graph == plan::CudaGraph::auto_ && steps < 2) {
-    perf::state().cuda_graph.record_off("single_step");
-    run_eager(ctx, true);
-    return;
+  const bool cached = cache.contains(key);
+  if (!cached) {
+    if (!cache.is_warmed(shape)) {
+      run_eager(ctx, true);
+      cache.mark_warmed(shape);
+      if (steps < 2) perf::state().cuda_graph.record_off("single_step");
+      return;
+    }
+    if (attention.cuda_graph == plan::CudaGraph::auto_ && steps < 2) {
+      perf::state().cuda_graph.record_off("single_step");
+      run_eager(ctx, true);
+      return;
+    }
   }
 
   stage_step_tables(b, step, stream);
-  const GraphPerfSnapshot saved_perf = take_perf_snapshot();
-  set_perf_fusions({});
+  GraphPerfSnapshot saved_perf{};
+  if (!cached) {
+    saved_perf = take_perf_snapshot();
+    set_perf_fusions({});
+  }
 
-  const auto fallback_eager = [&](const char* note, bool restore_perf) {
+  GraphEntry* entry = nullptr;
+  GraphCaptureResult res{};
+  try {
+    res = capture_or_replay(
+        cache, key, stream,
+        [&] {
+          StagingGuard stage_guard(b.use_step_staging);
+          run_eager(ctx, false);
+        },
+        [&] {
+          const GraphPerfSnapshot snap = take_perf_snapshot();
+          set_perf_fusions(saved_perf);
+          return snap;
+        },
+        &entry);
+  } catch (...) {
+    if (!cached) set_perf_fusions(saved_perf);
+    throw;
+  }
+
+  if (res.status == GraphReplay::fallback) {
     (void)cudaGetLastError();
-    if (restore_perf) set_perf_fusions(saved_perf);
+    if (!cached) set_perf_fusions(saved_perf);
     const bool warn = attention.cuda_graph == plan::CudaGraph::on;
     perf::state().cuda_graph.record_off("capture_failed", warn);
-    if (warn) perf::state().note("cuda_graph", note);
+    if (warn && res.error) perf::state().note("cuda_graph", res.error);
     run_eager(ctx, true);
-  };
-
-  const cudaError_t begin_err = cudaStreamBeginCapture(stream, cudaStreamCaptureModeThreadLocal);
-  if (begin_err != cudaSuccess) {
-    fallback_eager(cudaGetErrorName(begin_err), true);
     return;
   }
 
-  GraphHandle captured;
-  cudaError_t end_err = cudaSuccess;
-  {
-    CaptureGuard cap_guard(stream);
-    StagingGuard stage_guard(b.use_step_staging);
-    try {
-      run_eager(ctx, false);
-    } catch (const std::exception& e) {
-      cudaStreamCaptureStatus cap_status = cudaStreamCaptureStatusNone;
-      (void)cudaStreamGetCaptureInfo(stream, &cap_status, nullptr);
-      if (cap_status != cudaStreamCaptureStatusInvalidated && !is_capture_exception(e)) {
-        set_perf_fusions(saved_perf);
-        throw;
-      }
-      cap_guard.disarm();
-      cudaGraph_t discarded = nullptr;
-      end_err = cudaStreamEndCapture(stream, &discarded);
-      if (discarded) cudaGraphDestroy(discarded);
-      fallback_eager(end_err != cudaSuccess ? cudaGetErrorName(end_err) : "capture_error", true);
-      return;
-    }
-    cap_guard.disarm();
-    end_err = cudaStreamEndCapture(stream, &captured.graph);
-  }
-
-  const GraphPerfSnapshot captured_perf = take_perf_snapshot();
-  set_perf_fusions(saved_perf);
-
-  if (end_err != cudaSuccess || captured.graph == nullptr) {
-    fallback_eager(cudaGetErrorName(end_err), false);
-    return;
-  }
-
-  cudaGraphExec_t exec = nullptr;
-  const cudaError_t inst_err = cudaGraphInstantiate(&exec, captured.graph, 0);
-  if (inst_err != cudaSuccess || exec == nullptr) {
-    fallback_eager(cudaGetErrorName(inst_err), false);
-    return;
-  }
-
-  cache.insert(key, exec, captured_perf);
-  merge_perf_snapshot(captured_perf);
-  CUDA_CHECK(cudaGraphLaunch(exec, stream));
-  perf::state().cuda_graph.record_capture();
+  merge_perf_snapshot(entry->payload);
+  if (res.status == GraphReplay::captured) perf::state().cuda_graph.record_capture();
   perf::state().cuda_graph.record_replay();
 }
 

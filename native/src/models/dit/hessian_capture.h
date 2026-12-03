@@ -2,6 +2,9 @@
 
 #include "core/arena.h"
 #include "layout/layout.h"
+#ifndef __CUDACC__
+#include "nn/ctx.h"
+#endif
 
 #include <cuda_bf16.h>
 #include <cuda_runtime.h>
@@ -26,12 +29,20 @@ struct LayerSpec {
   int dim = 0;
 };
 
+struct GroupSpan {
+  int begin = 0;
+  int end = 0;
+  int group = 0;
+};
+
 struct CaptureConfig {
   std::filesystem::path out_dir;
   std::vector<LayerSpec> layers;
   int reservoir_tokens = k_default_reservoir_tokens;
   bool save_safetensors = false;
   int clips = 1;
+  std::vector<std::string> group_names = {"video", "audio"};
+  int max_dim = 0;
 };
 
 struct LayerStats {
@@ -66,25 +77,34 @@ std::vector<__nv_bfloat16> build_av_act_scales(std::span<const double> diag_v, s
 class Capture {
  public:
   explicit Capture(const CaptureConfig& cfg);
+  Capture(const std::filesystem::path& out_dir, std::vector<LayerSpec> layers, int max_dim, int group_count,
+          int reservoir_tokens = k_default_reservoir_tokens);
   ~Capture() = default;
   Capture(const Capture&) = delete;
   Capture& operator=(const Capture&) = delete;
 
-  std::size_t vram_bytes() const { return arena_.capacity(); }
-  int layer_count() const { return static_cast<int>(cfg_.layers.size()); }
+  std::size_t vram_bytes() const noexcept { return arena_.capacity(); }
+  int layer_count() const noexcept { return static_cast<int>(cfg_.layers.size()); }
+  int group_count() const noexcept { return static_cast<int>(cfg_.group_names.size()); }
+  int max_dim() const noexcept { return max_dim_; }
 
+  void record_spans(int layer_idx, const __nv_bfloat16* x_dev, int rows, int row_offset,
+                    std::span<const GroupSpan> spans, cudaStream_t stream);
+  void record_group(int layer_idx, int group_idx, const __nv_bfloat16* x_dev, int rows, cudaStream_t stream);
   void record(int layer_idx, const __nv_bfloat16* x_dev, int rows, int row_offset, const layout::Layout& layout,
               cudaStream_t stream);
   void record_rows(int layer_idx, Modality mod, const __nv_bfloat16* x_dev, int rows, cudaStream_t stream);
   void finalize();
 
-  LayerStats stats(int layer_idx, Modality mod) const;
-  std::vector<double> x_rms_fp64(int layer_idx, Modality mod) const;
+  LayerStats stats(int layer_idx, int group_idx) const;
+  LayerStats stats(int layer_idx, Modality mod) const { return stats(layer_idx, int(mod)); }
+  std::vector<double> x_rms_fp64(int layer_idx, int group_idx) const;
+  std::vector<double> x_rms_fp64(int layer_idx, Modality mod) const { return x_rms_fp64(layer_idx, int(mod)); }
   const std::vector<__nv_bfloat16>& reservoir(int layer_idx) const;
   int reservoir_filled(int layer_idx) const;
 
  private:
-  struct ModAccum {
+  struct GroupAccum {
     std::uint64_t tokens = 0;
     std::uint64_t prior_tokens = 0;
     double diag_rms_rel_err = 0.0;
@@ -94,17 +114,18 @@ class Capture {
 
   struct LayerState {
     std::uint64_t block_offset_bytes = 0;
-    ModAccum mod[2];
+    std::vector<GroupAccum> groups;
     std::uint64_t reservoir_seen = 0;
     int reservoir_count = 0;
     std::vector<__nv_bfloat16> reservoir;
   };
 
-  std::filesystem::path block_bin_path(Modality mod, int block) const;
-  void ensure_block_file(Modality mod, int block);
-  void flush_gram_to_disk(int layer_idx, Modality mod, cudaStream_t stream);
+  void init();
+  std::filesystem::path block_bin_path(int group_idx, int block) const;
+  void ensure_block_file(int group_idx, int block);
+  void flush_gram_to_disk(int layer_idx, int group_idx, cudaStream_t stream);
   void sample_reservoir(int layer_idx, const __nv_bfloat16* x_dev, int rows, cudaStream_t stream);
-  void finalize_modality(Modality mod);
+  void finalize_group(int group_idx);
 
   CaptureConfig cfg_;
   int max_dim_ = 0;
@@ -123,8 +144,44 @@ class Capture {
   std::vector<float> h_stage_;
   std::vector<float> h_disk_buf_;
   std::vector<double> h_sum_sq_;
-  int prior_clips_[2] = {0, 0};
+  std::vector<int> prior_clips_;
   bool finalized_ = false;
 };
+
+using HessianCapture = Capture;
+
+#ifndef __CUDACC__
+struct LayoutTap {
+  Capture* capture = nullptr;
+  const layout::Layout* layout = nullptr;
+
+  nn::Tap tap(int slot_base = 0) noexcept {
+    if (!capture || !layout) return {};
+    return {&emit, this, slot_base};
+  }
+
+ private:
+  static void emit(void* ctx, int slot, const __nv_bfloat16* x, int rows, int row_begin, cudaStream_t stream) {
+    auto* self = static_cast<LayoutTap*>(ctx);
+    self->capture->record(slot, x, rows, row_begin, *self->layout, stream);
+  }
+};
+
+struct GroupTap {
+  Capture* capture = nullptr;
+  int group = 0;
+
+  nn::Tap tap(int slot_base = 0) noexcept {
+    if (!capture) return {};
+    return {&emit, this, slot_base};
+  }
+
+ private:
+  static void emit(void* ctx, int slot, const __nv_bfloat16* x, int rows, int, cudaStream_t stream) {
+    auto* self = static_cast<GroupTap*>(ctx);
+    self->capture->record_group(slot, self->group, x, rows, stream);
+  }
+};
+#endif
 
 }
