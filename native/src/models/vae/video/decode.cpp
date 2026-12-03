@@ -5,13 +5,20 @@
 #include "core/arena.h"
 #include "core/bump.h"
 #include "core/check.h"
+#include "core/cuda_raii.h"
 #include "core/log.h"
 #include "core/math.h"
+#include "core/pinned_uploader.h"
 #include "core/ring.h"
 #include "core/safetensors.h"
 #include "kernels/flash/flash.h"
 #include "kernels/linear/blas.h"
 #include "kernels/linear/linear.h"
+#include "nn/ctx.h"
+#include "nn/flash.h"
+#include "nn/linear.h"
+#include "nn/norm.h"
+#include "nn/tensor.h"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -19,8 +26,10 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -34,9 +43,10 @@ constexpr int k_token_overlap = 2;
 constexpr int k_frame_overlap = 5;
 constexpr int k_chunk_dec = k_tokens_chunk_size * k_vae_ratio_t;
 constexpr int k_ring_slots = 2, k_max_tile_batch = 24, k_ff_tile_slice = 24;
-constexpr int k_w4_group = 128, k_w4_out_group = 64;
-
-constexpr int k_tileshare_start = 6;
+constexpr int k_w4_group = 128, k_w4_out_group = 64, k_tileshare_start = 6;
+constexpr std::size_t k_blas_ws_bytes = 4 * 1024 * 1024;
+constexpr std::size_t k_pinned_io_bytes = 128 * 1024 * 1024;
+constexpr std::size_t k_upload_slot_bytes = std::size_t(32) << 20;
 
 int attn_micro_batch(int b_max) {
   return linear::device_l2_bytes() >= (std::size_t(32) << 20) ? std::min(4, b_max) : b_max;
@@ -48,52 +58,42 @@ float tile_weight_1d(int i, int n, int u, int len, int ov_prev, int ov_next) {
   if (i < n - 1 && u >= len - ov_next) w *= (float(len - 1 - u) + 0.5f) / float(ov_next);
   return w;
 }
-constexpr std::size_t k_blas_ws_bytes = 4 * 1024 * 1024, k_pinned_io_bytes = 128 * 1024 * 1024;
 
-struct CudaEvent {
-  cudaEvent_t ev = nullptr;
-  CudaEvent() { CUDA_CHECK(cudaEventCreateWithFlags(&ev, cudaEventDisableTiming)); }
-  ~CudaEvent() { if (ev) cudaEventDestroy(ev); }
-  CudaEvent(const CudaEvent&) = delete;
-  CudaEvent& operator=(const CudaEvent&) = delete;
-};
-
-struct CopyStream {
-  cudaStream_t s = nullptr;
-  CopyStream() { CUDA_CHECK(cudaStreamCreateWithFlags(&s, cudaStreamNonBlocking)); }
-  ~CopyStream() { if (s) { gpu::drain_teardown(s); cudaStreamDestroy(s); } }
-  CopyStream(const CopyStream&) = delete;
-  CopyStream& operator=(const CopyStream&) = delete;
-};
-
-struct StreamSyncGuard {
-  cudaStream_t s = nullptr;
-  bool synced = false;
-  ~StreamSyncGuard() { if (!synced) gpu::drain_teardown(s); }
-};
-
-struct LayerWeights {
-  linear::Weight qkv, out, w1, w2;
-};
-
-linear::Weight carve_linear(Bump& b, int rows, int cols, bool is_int4, int group) {
-  if (!is_int4) {
-    return {.codes = b.alloc<std::int8_t>(std::size_t(rows) * cols),
-            .scale = b.alloc<float>(std::size_t(rows)),
-            .bias = b.alloc<__nv_bfloat16>(std::size_t(rows)),
-            .rows = rows, .cols = cols};
-  }
-  linear::Weight w{};
-  w.codes = b.alloc<std::uint8_t>(std::size_t(rows) * (cols / 2), 128);
-  w.w_scale = b.alloc<__half>(std::size_t(cols / group) * rows, 128);
-  w.bias = b.alloc<__nv_bfloat16>(std::size_t(rows), 128);
-  w.rows = rows;
-  w.cols = cols;
-  w.group_size = group;
-  return w;
+template <class T>
+void load_float(const Safetensors& st, std::string_view name, std::initializer_list<std::int64_t> shape,
+                T* dst, std::size_t count) {
+  expect_float(st, name, shape);
+  read_into(st, name, dst, count);
 }
 
-LayerWeights carve_layer(Bump& b, bool is_int4) {
+void expect_scale_float(const Safetensors& st, std::string_view name, int rows) {
+  if (st.at(name).shape.size() == 2) expect_float(st, name, {rows, 1});
+  else expect_float(st, name, {rows});
+}
+
+struct Layer {
+  nn::Linear qkv{}, out{}, w1{}, w2{};
+};
+
+nn::Linear carve_linear(Bump& b, int rows, int cols, bool is_int4, int group) {
+  linear::Weight w{};
+  w.rows = rows;
+  w.cols = cols;
+  if (!is_int4) {
+    w.codes = b.alloc<std::int8_t>(std::size_t(rows) * cols);
+    w.scale = b.alloc<float>(std::size_t(rows));
+    w.bias = b.alloc<__nv_bfloat16>(std::size_t(rows));
+  } else {
+    w.codes = b.alloc<std::uint8_t>(std::size_t(rows) * (cols / 2), 128);
+    w.w_scale = b.alloc<__half>(std::size_t(cols / group) * rows, 128);
+    w.bias = b.alloc<__nv_bfloat16>(std::size_t(rows), 128);
+    w.group_size = group;
+  }
+  return {.w = w, .format = is_int4 ? linear::Format::int4 : linear::Format::int8,
+          .path = linear::Path::base, .branch = {}, .chunk_rows = 0};
+}
+
+Layer carve_layer(Bump& b, bool is_int4) {
   return {.qkv = carve_linear(b, k_dec_qkv_dim, k_dec_dim, is_int4, k_w4_group),
           .out = carve_linear(b, k_dec_dim, k_dec_dim, is_int4, k_w4_out_group),
           .w1 = carve_linear(b, k_dec_ff_w1_dim, k_dec_dim, is_int4, k_w4_group),
@@ -120,22 +120,14 @@ StaticWeights carve_static(Bump& b) {
 std::size_t static_weights_bytes() { Bump b = Bump::measure(); carve_static(b); return b.bytes(); }
 std::size_t layer_slot_bytes(bool is_int4) { Bump b = Bump::measure(); carve_layer(b, is_int4); return b.bytes(); }
 
-struct CodedInt4Buf {
-  std::uint8_t* codes = nullptr;
-  __half* scale = nullptr;
-  int rows = 0, cols = 0, stride = 0, group = k_w4_group;
-  linear::Coded view(int row_off = 0, int sub_rows = -1) const {
-    const int r = sub_rows < 0 ? rows : sub_rows;
-    return linear::Coded{codes + std::size_t(row_off) * (cols / 2), nullptr, r, cols,
-                         scale + row_off, nullptr, stride, 0, group};
-  }
-};
+std::size_t coded_bytes(bool is_int4, int rows, int cols, int group = k_w4_group) {
+  return is_int4 ? linear::int4::coded_bytes(linear::Input::plain, rows, cols, 0, group)
+                 : linear::int8::coded_bytes(linear::Input::plain, rows, cols);
+}
 
-CodedInt4Buf coded_int4_at(void* memory, int rows, int cols, int group) {
-  const int stride = ((rows + 7) / 8) * 8;
-  auto* base = static_cast<std::uint8_t*>(memory);
-  const std::size_t code_bytes = round_up(std::size_t(rows) * (cols / 2), std::size_t(128));
-  return {base, reinterpret_cast<__half*>(base + code_bytes), rows, cols, stride, group};
+nn::CodedTensor coded_view(bool is_int4, void* mem, int rows, int cols, int group = k_w4_group) {
+  return nn::CodedTensor::at(is_int4 ? linear::Format::int4 : linear::Format::int8,
+                             linear::Path::base, mem, rows, cols, group);
 }
 
 struct W4WeightConverter {
@@ -143,41 +135,47 @@ struct W4WeightConverter {
   std::vector<std::int8_t> host_i8;
   std::vector<float> host_s8;
   Arena arena;
-  CopyStream stream;
+  gpu::Stream stream = gpu::Stream::create(true, true);
   std::int8_t* dev_i8 = nullptr;
   float *dev_s8 = nullptr, *dev_f32 = nullptr;
   std::uint8_t* dev_q4 = nullptr;
   __half* dev_s4 = nullptr;
 
-  void carve(Bump& b) {
-    dev_i8 = b.alloc<std::int8_t>(k_max_elems);
-    dev_s8 = b.alloc<float>(k_dec_ff_w1_dim);
-    dev_f32 = b.alloc<float>(k_max_elems);
-    dev_q4 = b.alloc<std::uint8_t>(k_max_elems / 2);
-    dev_s4 = b.alloc<__half>(k_max_elems / k_w4_out_group);
+  void carve(nn::Ctx& c) {
+    dev_i8 = c.alloc<std::int8_t>(k_dec_ff_w1_dim, k_dec_dim).data;
+    dev_s8 = c.alloc<float>(k_dec_ff_w1_dim, 1).data;
+    dev_f32 = c.alloc<float>(k_dec_ff_w1_dim, k_dec_dim).data;
+    dev_q4 = c.alloc<std::uint8_t>(k_dec_ff_w1_dim, k_dec_dim / 2).data;
+    dev_s4 = c.alloc<__half>(k_dec_dim / k_w4_out_group, k_dec_ff_w1_dim).data;
   }
 
   W4WeightConverter() : host_i8(k_max_elems), host_s8(k_dec_ff_w1_dim) {
-    Bump m = Bump::measure();
+    nn::Ctx m = nn::Ctx::measure();
     carve(m);
-    arena.resize(m.bytes());
-    Bump b = Bump::over(arena.at(0), arena.capacity());
-    carve(b);
+    arena.resize(m.total_bytes());
+    nn::Ctx c = nn::Ctx::over(arena.at(0), arena.capacity(), stream);
+    carve(c);
   }
 
-  void load(const Safetensors& st, const std::string& key_prefix, const linear::Weight& w) {
+  void load(const Safetensors& st, const std::string& key_prefix, const linear::Weight& w,
+            PinnedUploader& uploader) {
     const std::size_t elems = std::size_t(w.rows) * w.cols;
+    expect_tensor(st, key_prefix + ".weight", Dtype::i8, {w.rows, w.cols});
+    expect_scale_float(st, key_prefix + ".weight_scale", w.rows);
     read_into(st, key_prefix + ".weight", host_i8.data(), elems);
     read_into(st, key_prefix + ".weight_scale", host_s8.data(), w.rows);
-    CUDA_CHECK(cudaMemcpyAsync(dev_i8, host_i8.data(), elems, cudaMemcpyHostToDevice, stream.s));
-    CUDA_CHECK(cudaMemcpyAsync(dev_s8, host_s8.data(), std::size_t(w.rows) * sizeof(float), cudaMemcpyHostToDevice, stream.s));
-    linear::int8::dequantize_weight({.codes = dev_i8, .scale = dev_s8, .rows = w.rows, .cols = w.cols}, dev_f32, stream.s);
-    launch_quantize_weight_w4a4(dev_f32, w.rows, w.cols, w.group_size, dev_q4, dev_s4, stream.s);
-    CUDA_CHECK(cudaMemcpyAsync(w.codes, dev_q4, elems / 2, cudaMemcpyDeviceToHost, stream.s));
+    uploader.upload(dev_i8, host_i8.data(), elems, stream);
+    CUDA_CHECK(cudaMemcpyAsync(dev_s8, host_s8.data(), std::size_t(w.rows) * sizeof(float),
+                               cudaMemcpyHostToDevice, stream));
+    linear::int8::dequantize_weight({.codes = dev_i8, .scale = dev_s8, .rows = w.rows, .cols = w.cols},
+                                    dev_f32, stream);
+    launch_quantize_weight_w4a4(dev_f32, w.rows, w.cols, w.group_size, dev_q4, dev_s4, stream);
+    CUDA_CHECK(cudaMemcpyAsync(w.codes, dev_q4, elems / 2, cudaMemcpyDeviceToHost, stream));
     CUDA_CHECK(cudaMemcpyAsync(const_cast<__half*>(w.w_scale), dev_s4,
                                std::size_t(w.cols / w.group_size) * w.rows * sizeof(__half),
-                               cudaMemcpyDeviceToHost, stream.s));
-    gpu::sync_setup(stream.s);
+                               cudaMemcpyDeviceToHost, stream));
+    gpu::sync_setup(stream);
+    uploader.drain();
   }
 };
 
@@ -227,24 +225,41 @@ DecodePlan make_decode_plan(int t, int h_lat, int w_lat, bool single_tile = fals
                             bool tileshare = false, int proj_t_max = 0) {
   if (t <= 0 || h_lat <= 0 || w_lat <= 0) throw std::invalid_argument("vae decoder: invalid latent shape");
   DecodePlan p;
-  p.single_tile = single_tile, p.t = t, p.h_lat = h_lat, p.w_lat = w_lat;
-  p.H = h_lat * k_vae_ratio, p.W = w_lat * k_vae_ratio;
+  p.single_tile = single_tile;
+  p.t = t;
+  p.h_lat = h_lat;
+  p.w_lat = w_lat;
+  p.H = h_lat * k_vae_ratio;
+  p.W = w_lat * k_vae_ratio;
   if (single_tile) {
-    p.th = p.H, p.tw = p.W, p.th_lat = h_lat, p.tw_lat = w_lat, p.z_t = t, p.T_chunk = t;
+    p.th = p.H;
+    p.tw = p.W;
+    p.th_lat = h_lat;
+    p.tw_lat = w_lat;
+    p.z_t = t;
+    p.T_chunk = t;
   } else {
     p.ty = split_tiles(p.H, k_tile_overlap, k_tile_size, k_vae_ratio);
     p.tx = split_tiles(p.W, k_tile_overlap, k_tile_size, k_vae_ratio);
-    p.ny = int(p.ty.start.size()), p.nx = int(p.tx.start.size()), p.total_tiles = p.ny * p.nx;
-    p.th = p.ty.length[0], p.tw = p.tx.length[0], p.th_lat = p.th / k_vae_ratio, p.tw_lat = p.tw / k_vae_ratio;
+    p.ny = int(p.ty.start.size());
+    p.nx = int(p.tx.start.size());
+    p.total_tiles = p.ny * p.nx;
+    p.th = p.ty.length[0];
+    p.tw = p.tx.length[0];
+    p.th_lat = p.th / k_vae_ratio;
+    p.tw_lat = p.tw / k_vae_ratio;
     p.B_max = std::min({std::max(1, tile_batch_max), k_max_tile_batch, p.total_tiles});
     p.tile_groups = div_up(p.total_tiles, p.B_max);
     p.still = (t == 1);
     if (p.still) {
-      p.z_t = p.T_chunk = k_tokens_chunk_size, p.kept_max = 1;
+      p.z_t = p.T_chunk = k_tokens_chunk_size;
+      p.kept_max = 1;
     } else {
       const auto [pad, chunks] = decode_temporal_chunks(t);
-      p.pad_tokens = pad, p.num_chunks = chunks;
-      p.z_t = t + pad, p.T_chunk = std::min(p.z_t, k_tokens_chunk_size + k_token_overlap);
+      p.pad_tokens = pad;
+      p.num_chunks = chunks;
+      p.z_t = t + pad;
+      p.T_chunk = std::min(p.z_t, k_tokens_chunk_size + k_token_overlap);
       p.kept_max = k_clip_length + k_frame_overlap;
     }
     p.max_oy = p.ty.overlap.empty() ? 1 : *std::max_element(p.ty.overlap.begin(), p.ty.overlap.end());
@@ -264,12 +279,11 @@ DecodePlan make_decode_plan(int t, int h_lat, int w_lat, bool single_tile = fals
   return p;
 }
 
-struct DecodeScratch {
+struct PersistentDecode {
   std::byte *dev_static = nullptr, *dev_ring = nullptr, *dev_layers = nullptr;
   void* dev_blas_ws = nullptr;
-  __half *dev_prev_overlap = nullptr, *dev_tiles_px = nullptr, *buf_x = nullptr;
-  __half *buf_x_shared = nullptr, *buf_ln_shared = nullptr;
-  float *buf_proj_shared = nullptr, *buf_x_accum = nullptr;
+  __half *dev_prev_overlap = nullptr, *dev_tiles_px = nullptr;
+  nn::Tensor<__half> x_shared{};
   float2* buf_rope = nullptr;
   std::int32_t* buf_segs = nullptr;
   int *dev_kept = nullptr, *dev_tile_yx = nullptr, *dev_ts_offsets = nullptr;
@@ -277,197 +291,77 @@ struct DecodeScratch {
   int* dev_ts_owned_counts = nullptr;
   std::int16_t* dev_ts_owned_lyx = nullptr;
   float *dev_z = nullptr, *dev_latent = nullptr, *dev_mean = nullptr, *dev_std = nullptr;
-  std::byte *buf_coded_a = nullptr, *buf_coded_b = nullptr;
-  __nv_bfloat16 *buf_qkv = nullptr, *buf_attn = nullptr;
-  void* buf_attn_ws = nullptr;
-  __half *dev_canvas = nullptr, *dev_strip_a = nullptr, *dev_strip_b = nullptr, *dev_left = nullptr;
-  std::uint8_t* dev_out_u8 = nullptr;
-  float* dev_out_f32 = nullptr;
 };
 
-DecodeScratch carve_decode(Bump& b, const DecodePlan& p, std::size_t static_bytes, std::size_t slot_bytes,
-                           bool resident_layers, bool is_int4, bool need_f32) {
-  DecodeScratch s;
-  s.dev_static = b.alloc<std::byte>(static_bytes);
+struct BlendBuffers {
+  nn::Tensor<__half> canvas{}, strip_a{}, strip_b{}, left{};
+};
 
-  if (resident_layers) s.dev_layers = b.alloc<std::byte>(std::size_t(k_dec_layers) * slot_bytes);
-  else s.dev_ring = b.alloc<std::byte>(std::size_t(k_ring_slots) * slot_bytes);
-  s.dev_blas_ws = b.alloc<std::byte>(k_blas_ws_bytes);
-  if (!p.single_tile) s.dev_prev_overlap = b.alloc<__half>(std::size_t(k_frame_overlap) * k_rgb_channels * p.H * p.W);
-  const std::size_t rope_rows = (is_int4 || p.tileshare) ? std::size_t(p.rows_per_tile) : std::size_t(p.total_rows);
-  s.buf_rope = b.alloc<float2>(rope_rows * k_dec_rope_pairs);
-  s.buf_segs = b.alloc<std::int32_t>(std::size_t(p.B_max + 1));
+PersistentDecode carve_persistent(nn::Ctx& c, const DecodePlan& p, std::size_t static_bytes, std::size_t slot_bytes,
+                                  bool resident_layers, bool is_int4) {
+  PersistentDecode s;
+  s.dev_static = static_cast<std::byte*>(c.alloc_ws(static_bytes).data);
+  if (resident_layers) s.dev_layers = static_cast<std::byte*>(c.alloc_ws(std::size_t(k_dec_layers) * slot_bytes).data);
+  else s.dev_ring = static_cast<std::byte*>(c.alloc_ws(std::size_t(k_ring_slots) * slot_bytes).data);
+  s.dev_blas_ws = c.alloc_ws(k_blas_ws_bytes).data;
+  if (!p.single_tile) s.dev_prev_overlap = c.alloc<__half>(k_frame_overlap * k_rgb_channels * p.H, p.W).data;
+  const int rope_rows = (is_int4 || p.tileshare) ? p.rows_per_tile : p.total_rows;
+  s.buf_rope = c.alloc<float2>(rope_rows, k_dec_rope_pairs).data;
+  s.buf_segs = c.alloc<std::int32_t>(p.B_max + 1, 1).data;
   if (!p.single_tile) {
-    s.dev_kept = b.alloc<int>(32);
-    s.dev_tile_yx = b.alloc<int>(std::size_t(p.total_tiles) * 2);
-    s.dev_mean = b.alloc<float>(k_latent_channels);
-    s.dev_std = b.alloc<float>(k_latent_channels);
-
-    s.dev_latent = b.alloc<float>(std::size_t(k_latent_channels) * p.T_chunk * p.h_lat * p.w_lat);
+    s.dev_kept = c.alloc<int>(32, 1).data;
+    s.dev_tile_yx = c.alloc<int>(p.total_tiles, 2).data;
+    s.dev_mean = c.alloc<float>(k_latent_channels, 1).data;
+    s.dev_std = c.alloc<float>(k_latent_channels, 1).data;
+    s.dev_latent = c.alloc<float>(k_latent_channels * p.T_chunk, p.h_lat * p.w_lat).data;
   }
-  s.dev_z = b.alloc<float>(std::size_t(p.B_max) * k_latent_channels * p.T_chunk * p.th_lat * p.tw_lat);
-
+  s.dev_z = c.alloc<float>(p.B_max * k_latent_channels * p.T_chunk, p.th_lat * p.tw_lat).data;
   if (p.tileshare) {
     const int hw = p.h_lat * p.w_lat;
-    s.dev_ts_offsets = b.alloc<int>(std::size_t(hw + 1));
-    s.dev_ts_covers = b.alloc<TileCover>(std::size_t(p.total_tiles) * p.th_lat * p.tw_lat);
-    s.dev_ts_owned_counts = b.alloc<int>(std::size_t(p.total_tiles));
-    s.dev_ts_owned_lyx = b.alloc<std::int16_t>(std::size_t(p.total_tiles) * p.th_lat * p.tw_lat);
-
-    s.buf_x_shared = b.alloc<__half>(std::size_t(p.n_shared) * k_dec_dim);
-
-    const bool micro_batch = (p.B_max < p.total_tiles);
-    const int max_rows = std::max(p.total_rows, p.n_shared);
-    const int ff_cap = std::min(p.ff_rows, max_rows);
-    Bump p1 = b.fork();
-    s.buf_x = p1.alloc<__half>(std::size_t(p.total_rows) * k_dec_dim);
-    const std::size_t coded_b = is_int4
-        ? linear::int4::coded_bytes(linear::Input::plain, max_rows, k_dec_dim, 0, k_w4_out_group)
-        : linear::int8::coded_bytes(linear::Input::plain, max_rows, k_dec_dim);
-    s.buf_coded_a = p1.alloc<std::byte>(coded_b);
-    s.buf_coded_b = is_int4 ? p1.alloc<std::byte>(coded_b) : s.buf_coded_a;
-    std::size_t qkv_b = std::size_t(max_rows) * k_dec_qkv_dim * sizeof(__nv_bfloat16);
-    if (!is_int4) qkv_b = std::max(qkv_b, std::size_t(ff_cap) * k_dec_ff_dim * sizeof(__nv_bfloat16));
-    const std::size_t qkv_tile_b = round_up(
-        std::max(std::size_t(p.total_rows) * k_dec_qkv_dim * sizeof(__nv_bfloat16),
-                 is_int4 ? std::size_t(0) : std::size_t(p.ff_rows) * k_dec_ff_dim * sizeof(__nv_bfloat16)),
-        std::size_t(256));
-    if (micro_batch) qkv_b = std::max(qkv_b, qkv_tile_b + std::size_t(p.n_shared) * k_dec_dim * sizeof(float));
-    std::byte* qkv_raw = p1.alloc<std::byte>(qkv_b);
-    s.buf_qkv = reinterpret_cast<__nv_bfloat16*>(qkv_raw);
-    if (micro_batch) s.buf_x_accum = reinterpret_cast<float*>(qkv_raw + qkv_tile_b);
-    const std::size_t attn_b = std::max(
-        std::size_t(is_int4 ? p.total_rows : max_rows) * k_dec_dim * sizeof(__nv_bfloat16),
-        is_int4 ? linear::int4::coded_bytes(linear::Input::plain, ff_cap, k_dec_ff_dim, 0, k_w4_group)
-                : linear::int8::coded_bytes(linear::Input::plain, ff_cap, k_dec_ff_dim));
-    s.buf_attn = reinterpret_cast<__nv_bfloat16*>(p1.alloc<std::byte>(attn_b));
-    s.buf_attn_ws = p1.alloc<std::byte>(dec_attn_workspace_bytes(p.attn_batch, p.rows_per_tile));
-
-    Bump p2 = b.fork();
-    s.buf_ln_shared = p2.alloc<__half>(std::size_t(p.n_unique) * k_dec_dim);
-    s.buf_proj_shared = p2.alloc<float>(std::size_t(p.proj_t_slice) * hw * k_dec_proj_out_dim);
-    s.dev_canvas = p2.alloc<__half>(std::size_t(p.kept_max) * k_rgb_channels * p.H * p.W);
-    s.dev_out_u8 = p2.alloc<std::uint8_t>(std::size_t(k_clip_length) * p.H * p.W * k_rgb_channels);
-    if (need_f32) s.dev_out_f32 = p2.alloc<float>(std::size_t(k_clip_length) * p.H * p.W * k_rgb_channels);
-
-    b.take_max(p1);
-    b.take_max(p2);
-    return s;
+    s.dev_ts_offsets = c.alloc<int>(hw + 1, 1).data;
+    s.dev_ts_covers = static_cast<TileCover*>(
+        c.alloc_ws(std::size_t(p.total_tiles) * p.th_lat * p.tw_lat * sizeof(TileCover)).data);
+    s.dev_ts_owned_counts = c.alloc<int>(p.total_tiles, 1).data;
+    s.dev_ts_owned_lyx = c.alloc<std::int16_t>(p.total_tiles, p.th_lat * p.tw_lat).data;
+    s.x_shared = c.alloc<__half>(p.n_shared, k_dec_dim);
+  } else if (!p.single_tile) {
+    s.dev_tiles_px = static_cast<__half*>(
+        c.alloc_ws(std::size_t(p.total_tiles) * p.kept_max * k_rgb_channels * p.th * p.tw * sizeof(__half)).data);
   }
-
-  if (!p.single_tile)
-    s.dev_tiles_px = b.alloc<__half>(std::size_t(p.total_tiles) * p.kept_max * k_rgb_channels * p.th * p.tw);
-
-  Bump p1 = b.fork();
-  s.buf_x = p1.alloc<__half>(std::size_t(p.total_rows) * k_dec_dim);
-  std::size_t coded_b = is_int4
-      ? linear::int4::coded_bytes(linear::Input::plain, p.total_rows, k_dec_dim, 0, k_w4_out_group)
-      : linear::int8::coded_bytes(linear::Input::plain, p.total_rows, k_dec_dim);
-  if (p.single_tile) {
-    coded_b = std::max(coded_b, std::size_t(k_rgb_channels) * (p.T_chunk * k_vae_ratio_t) * p.th * p.tw * sizeof(float));
-  }
-  s.buf_coded_a = p1.alloc<std::byte>(coded_b);
-  s.buf_coded_b = p1.alloc<std::byte>(coded_b);
-  std::size_t qkv_b = std::max(
-      std::size_t(p.total_rows) * k_dec_qkv_dim * sizeof(__nv_bfloat16),
-      std::size_t(p.ff_slice) * (p.T_chunk * p.th_lat * p.tw_lat) * k_dec_proj_out_dim * sizeof(float));
-  if (!is_int4) qkv_b = std::max(qkv_b, std::size_t(p.ff_rows) * k_dec_ff_dim * sizeof(__nv_bfloat16));
-  s.buf_qkv = reinterpret_cast<__nv_bfloat16*>(p1.alloc<std::byte>(qkv_b));
-  const std::size_t attn_b = std::max(
-      std::size_t(p.total_rows) * k_dec_dim * sizeof(__nv_bfloat16),
-      is_int4 ? linear::int4::coded_bytes(linear::Input::plain, p.ff_rows, k_dec_ff_dim, 0, k_w4_out_group)
-              : linear::int8::coded_bytes(linear::Input::plain, p.ff_rows, k_dec_ff_dim));
-  s.buf_attn = reinterpret_cast<__nv_bfloat16*>(p1.alloc<std::byte>(attn_b));
-  if (is_int4) s.buf_attn_ws = p1.alloc<std::byte>(dec_attn_workspace_bytes(p.B_max, p.rows_per_tile));
-
-  Bump p2 = b.fork();
-  if (!p.single_tile) {
-    s.dev_canvas = p2.alloc<__half>(std::size_t(p.kept_max) * k_rgb_channels * p.H * p.W);
-    s.dev_strip_a = p2.alloc<__half>(std::size_t(p.kept_max) * k_rgb_channels * p.max_oy * p.W);
-    s.dev_strip_b = p2.alloc<__half>(std::size_t(p.kept_max) * k_rgb_channels * p.max_oy * p.W);
-    s.dev_left = p2.alloc<__half>(std::size_t(p.kept_max) * k_rgb_channels * p.th * p.max_ox);
-    s.dev_out_u8 = p2.alloc<std::uint8_t>(std::size_t(k_clip_length) * p.H * p.W * k_rgb_channels);
-    if (need_f32) s.dev_out_f32 = p2.alloc<float>(std::size_t(k_clip_length) * p.H * p.W * k_rgb_channels);
-  }
-  b.take_max(p1);
-  if (!p.single_tile) b.take_max(p2);
   return s;
 }
 
-std::size_t measure_decode(const DecodePlan& p, std::size_t static_bytes, std::size_t slot_bytes, bool resident,
-                           bool is_int4, bool need_f32) {
-  Bump b = Bump::measure();
-  carve_decode(b, p, static_bytes, slot_bytes, resident, is_int4, need_f32);
-  return b.bytes();
+BlendBuffers carve_blend_buffers(nn::Ctx& c, const DecodePlan& p) {
+  return {.canvas = c.alloc<__half>(p.kept_max * k_rgb_channels * p.H, p.W),
+          .strip_a = c.alloc<__half>(p.kept_max * k_rgb_channels * p.max_oy, p.W),
+          .strip_b = c.alloc<__half>(p.kept_max * k_rgb_channels * p.max_oy, p.W),
+          .left = c.alloc<__half>(p.kept_max * k_rgb_channels * p.th, p.max_ox)};
 }
 
-struct DecodeChoice {
-  DecodePlan plan;
-  bool resident = true;
-  std::size_t bytes = 0;
-};
-
-DecodeChoice select_decode_choice(int t, int h_lat, int w_lat, std::size_t static_bytes, std::size_t slot_bytes,
-                                  bool is_int4, std::size_t limit, bool need_f32) {
-  const DecodePlan full = make_decode_plan(t, h_lat, w_lat, false, k_max_tile_batch, k_ff_tile_slice, true, 0);
-  const std::size_t full_bytes = measure_decode(full, static_bytes, slot_bytes, true, is_int4, need_f32);
-  if (limit == 0 || full_bytes <= limit) return {full, true, full_bytes};
-
-  auto try_cfg = [&](bool resident, int b_lim, int ff_lim, bool ts, int proj_t, DecodeChoice& out) -> bool {
-    const DecodePlan p = make_decode_plan(t, h_lat, w_lat, false, b_lim, ff_lim, ts, proj_t);
-    const std::size_t bytes = measure_decode(p, static_bytes, slot_bytes, resident, is_int4, need_f32);
-    if (bytes <= limit) {
-      out = {p, resident, bytes};
-      return true;
-    }
-    return false;
-  };
-
-  DecodeChoice choice{};
-  if (full.tileshare) {
-
-    const std::size_t ts_cap = (limit <= (std::size_t(1024) << 20)) ? std::min(limit, std::size_t(800) << 20) : limit;
-    auto try_ts = [&](bool resident, int b_lim, int ff_lim, int proj_t) -> bool {
-      const DecodePlan p = make_decode_plan(t, h_lat, w_lat, false, b_lim, ff_lim, true, proj_t);
-      const std::size_t bytes = measure_decode(p, static_bytes, slot_bytes, resident, is_int4, need_f32);
-      if (bytes <= ts_cap) {
-        choice = {p, resident, bytes};
-        return true;
-      }
-      return false;
-    };
-    for (int b_cand : {full.B_max, 8, 4}) {
-      if (b_cand > full.B_max) continue;
-      if (try_ts(true, b_cand, k_ff_tile_slice, 0)) return choice;
-      if (try_ts(true, b_cand, std::min(b_cand, 4), 1)) return choice;
-    }
-    for (int b_cand : {full.B_max, 8, 4, 2, 1}) {
-      if (b_cand > full.B_max) continue;
-      if (try_ts(false, b_cand, std::min(b_cand, 4), 1)) return choice;
-    }
-  }
-
-  for (int b_cand : {full.B_max, 8, 4}) {
-    if (b_cand > full.B_max) continue;
-    if (try_cfg(true, b_cand, k_ff_tile_slice, false, 0, choice)) return choice;
-  }
-  for (int b_cand : {full.B_max, 8, 4, 2, 1}) {
-    if (b_cand > full.B_max) continue;
-    const int ff_lim = (!is_int4 && b_cand > 4) ? 4 : k_ff_tile_slice;
-    if (try_cfg(false, b_cand, ff_lim, false, 0, choice)) return choice;
-    if (ff_lim > 4 && try_cfg(false, b_cand, 4, false, 0, choice)) return choice;
-  }
-  const DecodePlan min_p = make_decode_plan(t, h_lat, w_lat, false, 1, 1, false, 0);
-  return {min_p, false, measure_decode(min_p, static_bytes, slot_bytes, false, is_int4, need_f32)};
+void proj_out(nn::Ctx& c, nn::Tensor<const __half> x, const __half* w, nn::Tensor<float> y, void* blas_ws) {
+  nn::dense_gemm(c, {.w = w, .x = x.data, .y = y.data, .m = x.rows, .n = k_dec_proj_out_dim, .k = k_dec_dim,
+                     .ab_type = CUDA_R_16F, .cd_type = CUDA_R_32F, .compute = CUBLAS_COMPUTE_32F,
+                     .workspace = blas_ws, .workspace_bytes = k_blas_ws_bytes});
 }
 
-void proj_out(const __half* x, const __half* w, int m, float* y, void* ws, cudaStream_t stream) {
-  linear::dense_gemm({.w = w, .x = x, .y = y, .m = m, .n = k_dec_proj_out_dim, .k = k_dec_dim,
-                      .ab_type = CUDA_R_16F, .cd_type = CUDA_R_32F, .compute = CUBLAS_COMPUTE_32F,
-                      .workspace = ws, .workspace_bytes = k_blas_ws_bytes}, stream);
+void project_tileshare_to_canvas(nn::Ctx& c, const DecodePlan& p, const PersistentDecode& pers,
+                                 const StaticWeights& sw, int ct, int kept_count, nn::Tensor<__half> canvas) {
+  auto ln_scope = c.scope();
+  const int hw = p.h_lat * p.w_lat, n_unique = ct * hw;
+  const nn::LayerNorm<__half, float> norm_out{sw.norm_out_w, sw.norm_out_b, k_dec_eps};
+  auto ln_shared = norm_out(c, pers.x_shared.slice(0, n_unique));
+  auto proj_shared = c.alloc<float>(p.proj_t_slice * hw, k_dec_proj_out_dim);
+  for (int t0 = 0; t0 < ct; t0 += p.proj_t_slice) {
+    const int tc = std::min(p.proj_t_slice, ct - t0);
+    proj_out(c, ln_shared.slice(t0 * hw, tc * hw), sw.proj_out_w, proj_shared.slice(0, tc * hw), pers.dev_blas_ws);
+    if (!c.is_measuring()) {
+      launch_unpatchify_kept(proj_shared.data, sw.proj_out_b, pers.dev_kept, kept_count, 1, tc, p.h_lat, p.w_lat,
+                             canvas.data, c.stream, t0, tc);
+    }
+  }
 }
 
-void build_tileshare_tables(DecodePlan& p, const DecodeScratch& ws, cudaStream_t stream) {
+void build_tileshare_tables(DecodePlan& p, const PersistentDecode& pers, cudaStream_t stream) {
   const int hw = p.h_lat * p.w_lat, tile_hw = p.th_lat * p.tw_lat;
   std::vector<std::vector<TileCover>> buckets(static_cast<std::size_t>(hw));
   for (int ti = 0; ti < p.ny; ++ti) {
@@ -503,7 +397,7 @@ void build_tileshare_tables(DecodePlan& p, const DecodeScratch& ws, cudaStream_t
       if (vec[i].weight > vec[best_idx].weight) best_idx = i;
     }
     const float inv = wsum > 0.f ? (1.f / wsum) : 0.f;
-    for (TileCover& c : vec) { c.weight *= inv; covers.push_back(c); }
+    for (TileCover& cov : vec) { cov.weight *= inv; covers.push_back(cov); }
     offsets[std::size_t(yx + 1)] = int(covers.size());
     const TileCover& best = vec[best_idx];
     int& cnt = owned_counts[std::size_t(best.tile)];
@@ -511,317 +405,495 @@ void build_tileshare_tables(DecodePlan& p, const DecodeScratch& ws, cudaStream_t
     max_own = std::max(max_own, ++cnt);
   }
   p.max_owned = max_own;
-  CUDA_CHECK(cudaMemcpyAsync(ws.dev_ts_offsets, offsets.data(), offsets.size() * sizeof(int), cudaMemcpyHostToDevice, stream));
-  CUDA_CHECK(cudaMemcpyAsync(ws.dev_ts_covers, covers.data(), covers.size() * sizeof(TileCover), cudaMemcpyHostToDevice, stream));
-  CUDA_CHECK(cudaMemcpyAsync(ws.dev_ts_owned_counts, owned_counts.data(), owned_counts.size() * sizeof(int), cudaMemcpyHostToDevice, stream));
-  CUDA_CHECK(cudaMemcpyAsync(ws.dev_ts_owned_lyx, owned_lyx.data(), owned_lyx.size() * sizeof(std::int16_t), cudaMemcpyHostToDevice, stream));
+  CUDA_CHECK(cudaMemcpyAsync(pers.dev_ts_offsets, offsets.data(), offsets.size() * sizeof(int),
+                             cudaMemcpyHostToDevice, stream));
+  CUDA_CHECK(cudaMemcpyAsync(pers.dev_ts_covers, covers.data(), covers.size() * sizeof(TileCover),
+                             cudaMemcpyHostToDevice, stream));
+  CUDA_CHECK(cudaMemcpyAsync(pers.dev_ts_owned_counts, owned_counts.data(), owned_counts.size() * sizeof(int),
+                             cudaMemcpyHostToDevice, stream));
+  CUDA_CHECK(cudaMemcpyAsync(pers.dev_ts_owned_lyx, owned_lyx.data(), owned_lyx.size() * sizeof(std::int16_t),
+                             cudaMemcpyHostToDevice, stream));
 }
 
-void run_layer_int4_tail(int l, const StaticWeights& sw, const LayerWeights& lw, void* buf_attn, __half* x_buf,
-                         const CodedInt4Buf& cur4, const CodedInt4Buf& out4, const CodedInt4Buf& alt4, int rows,
-                         int raw_ff, const float* next_n1, cudaStream_t stream) {
+void run_layer_int4_tail(nn::Ctx& c, int l, const StaticWeights& sw, const Layer& lw, nn::Tensor<__half> x_buf,
+                         const nn::CodedTensor& cur4, const nn::CodedTensor& out4, const nn::CodedTensor& alt4,
+                         int rows, int raw_ff, const float* next_n1) {
   const std::size_t vec_off = std::size_t(l) * k_dec_dim;
-  launch_dec_w4a4_res(out4.codes, out4.scale, out4.stride, static_cast<const std::uint8_t*>(lw.out.codes),
-                      lw.out.w_scale, lw.out.bias, sw.scale1 + vec_off,
-                      rows, k_dec_dim, k_dec_dim, k_w4_out_group, x_buf, stream);
-  launch_rms_norm_quant_int4(rows, k_w4_group, x_buf, sw.norm2 + vec_off,
-                             cur4.codes, cur4.scale, cur4.stride, stream);
-
+  if (!c.is_measuring()) {
+    launch_dec_w4a4_res(static_cast<const std::uint8_t*>(out4.codes), out4.group_scale, out4.scale_stride,
+                        static_cast<const std::uint8_t*>(lw.out.w.codes), lw.out.w.w_scale, lw.out.w.bias,
+                        sw.scale1 + vec_off, rows, k_dec_dim, k_dec_dim, k_w4_out_group, x_buf.data, c.stream);
+    launch_rms_norm_quant_int4(rows, k_w4_group, x_buf.data, sw.norm2 + vec_off,
+                               static_cast<std::uint8_t*>(cur4.codes), cur4.group_scale, cur4.scale_stride, c.stream);
+  }
   const int ff_cap = (raw_ff >= rows) ? rows : std::max(8, (raw_ff / 8) * 8);
   for (int r0 = 0; r0 < rows; r0 += ff_cap) {
+    auto ff_scope = c.scope();
     const int sr = std::min(ff_cap, rows - r0);
-    const CodedInt4Buf w2_in = coded_int4_at(buf_attn, sr, k_dec_ff_dim, k_w4_group);
-    const linear::Coded x1 = cur4.view(r0, sr);
+    auto w2_ws = c.alloc_ws(coded_bytes(true, sr, k_dec_ff_dim, k_w4_group));
+    if (c.is_measuring()) continue;
+    const auto w2_in = coded_view(true, w2_ws.data, sr, k_dec_ff_dim, k_w4_group);
+    const auto x1 = cur4.slice(r0, sr);
     launch_dec_w4a4_swiglu_quant(static_cast<const std::uint8_t*>(x1.codes), x1.group_scale, x1.scale_stride,
-                                 static_cast<const std::uint8_t*>(lw.w1.codes), lw.w1.w_scale, lw.w1.bias,
-                                 sr, k_dec_ff_dim, k_dec_dim, w2_in.codes, w2_in.scale, w2_in.stride, stream);
-    launch_dec_w4a4_res(w2_in.codes, w2_in.scale, w2_in.stride, static_cast<const std::uint8_t*>(lw.w2.codes),
-                        lw.w2.w_scale, lw.w2.bias, sw.scale2 + vec_off,
-                        sr, k_dec_dim, k_dec_ff_dim, k_w4_group, x_buf + std::size_t(r0) * k_dec_dim, stream);
+                                 static_cast<const std::uint8_t*>(lw.w1.w.codes), lw.w1.w.w_scale, lw.w1.w.bias,
+                                 sr, k_dec_ff_dim, k_dec_dim,
+                                 static_cast<std::uint8_t*>(w2_in.codes), w2_in.group_scale, w2_in.scale_stride,
+                                 c.stream);
+    launch_dec_w4a4_res(static_cast<const std::uint8_t*>(w2_in.codes), w2_in.group_scale, w2_in.scale_stride,
+                        static_cast<const std::uint8_t*>(lw.w2.w.codes), lw.w2.w.w_scale, lw.w2.w.bias,
+                        sw.scale2 + vec_off, sr, k_dec_dim, k_dec_ff_dim, k_w4_group, x_buf.row(r0), c.stream);
     if (next_n1) {
-      launch_rms_norm_quant_int4(sr, k_w4_group, x_buf + std::size_t(r0) * k_dec_dim, next_n1,
-                                 alt4.codes + std::size_t(r0) * (k_dec_dim / 2), alt4.scale + r0, alt4.stride, stream);
+      const auto dst4 = alt4.slice(r0, sr);
+      launch_rms_norm_quant_int4(sr, k_w4_group, x_buf.row(r0), next_n1,
+                                 static_cast<std::uint8_t*>(dst4.codes), dst4.group_scale, dst4.scale_stride,
+                                 c.stream);
     }
   }
 }
 
-void run_layer_int4(int l, const StaticWeights& sw, const LayerWeights& lw, const DecodeScratch& ws,
-                    std::byte* buf_cur, std::byte* buf_alt, int B, int ff_slice, int rows_per_tile, int total_rows,
-                    cudaStream_t stream, bool quant_next = true, int attn_batch = 0) {
-  const float* next_n1 = (quant_next && l + 1 < k_dec_layers) ? (sw.norm1 + std::size_t(l + 1) * k_dec_dim) : nullptr;
-  const CodedInt4Buf cur4 = coded_int4_at(buf_cur, total_rows, k_dec_dim, k_w4_group);
-  const CodedInt4Buf out4 = coded_int4_at(buf_cur, total_rows, k_dec_dim, k_w4_out_group);
-  const CodedInt4Buf alt4 = coded_int4_at(buf_alt, total_rows, k_dec_dim, k_w4_group);
-
-  linear::int4::multiply(cur4.view(), lw.qkv, ws.buf_qkv, stream);
-  const int ab = (attn_batch > 0) ? std::min(attn_batch, B) : B;
-  for (int t0 = 0; t0 < B; t0 += ab) {
-    const int nb = std::min(ab, B - t0), r0 = t0 * rows_per_tile;
-    launch_dec_attend_quant(ws.buf_qkv + std::size_t(r0) * k_dec_qkv_dim, ws.buf_rope, nb, rows_per_tile,
-                            ws.buf_attn_ws, out4.codes + std::size_t(r0) * (k_dec_dim / 2), out4.scale + r0,
-                            out4.stride, stream);
-  }
-  run_layer_int4_tail(l, sw, lw, ws.buf_attn, ws.buf_x, cur4, out4, alt4, total_rows,
-                      std::min(ff_slice, B) * rows_per_tile, next_n1, stream);
-}
-
-void run_layer_int8_tail(int l, const StaticWeights& sw, const LayerWeights& lw, const DecodeScratch& ws,
-                         __half* x_buf, const linear::int8::CodedBuf& cur8, const linear::int8::CodedBuf& alt8,
-                         int rows, int ff_cap, const float* next_n1, cudaStream_t stream) {
+void run_layer_int8_mlp(nn::Ctx& c, int l, const StaticWeights& sw, const Layer& lw, nn::Tensor<__half> x_buf,
+                        const nn::CodedTensor& cur8, const nn::CodedTensor& alt8, int rows, int ff_cap,
+                        const float* next_n1) {
   const std::size_t vec_off = std::size_t(l) * k_dec_dim;
-  const linear::Coded out_in =
-      linear::int8::quantize(linear::Input::plain, ws.buf_attn, rows, k_dec_dim, cur8.codes, stream);
-  linear::int8::multiply(out_in, lw.out, ws.buf_qkv, stream);
-  launch_add_scaled_norm_quant(rows, x_buf, ws.buf_qkv, sw.scale1 + vec_off, sw.norm2 + vec_off,
-                               cur8.codes, cur8.scale, stream);
   for (int r0 = 0; r0 < rows; r0 += ff_cap) {
+    auto ff_scope = c.scope();
     const int sr = std::min(ff_cap, rows - r0);
-    linear::int8::multiply_swiglu({cur8.codes + std::size_t(r0) * k_dec_dim, cur8.scale + r0, sr, k_dec_dim},
-                                  lw.w1, ws.buf_qkv, stream);
-    const linear::Coded w2_in =
-        linear::int8::quantize(linear::Input::plain, ws.buf_qkv, sr, k_dec_ff_dim, ws.buf_attn, stream);
-    linear::int8::multiply(w2_in, lw.w2, ws.buf_qkv, stream);
-    launch_add_scaled_norm_quant(sr, x_buf + std::size_t(r0) * k_dec_dim, ws.buf_qkv, sw.scale2 + vec_off, next_n1,
-                                 next_n1 ? (alt8.codes + std::size_t(r0) * k_dec_dim) : nullptr,
-                                 next_n1 ? (alt8.scale + r0) : nullptr, stream);
+    auto w2_ws = c.alloc_ws(coded_bytes(false, sr, k_dec_ff_dim));
+    const auto w2_in = coded_view(false, w2_ws.data, sr, k_dec_ff_dim);
+    {
+      auto h_scope = c.scope();
+      auto h_ff = c.alloc<__nv_bfloat16>(sr, k_dec_ff_dim);
+      if (!c.is_measuring()) {
+        linear::int8::multiply_swiglu(cur8.slice(r0, sr).view(), lw.w1.w, h_ff.data, c.stream);
+        linear::int8::quantize(linear::Input::plain, h_ff.data, sr, k_dec_ff_dim, w2_ws.data, c.stream);
+      }
+    }
+    auto w2_y = c.alloc<__nv_bfloat16>(sr, k_dec_dim);
+    lw.w2.forward_coded(c, w2_in, w2_y);
+    if (!c.is_measuring()) {
+      const auto dst8 = next_n1 ? alt8.slice(r0, sr) : nn::CodedTensor{};
+      launch_add_scaled_norm_quant(sr, x_buf.row(r0), w2_y.data, sw.scale2 + vec_off, next_n1,
+                                   next_n1 ? static_cast<std::int8_t*>(dst8.codes) : nullptr,
+                                   next_n1 ? dst8.scale : nullptr, c.stream);
+    }
   }
 }
 
-void run_layer_int8(int l, const StaticWeights& sw, const LayerWeights& lw, const DecodeScratch& ws,
-                    std::byte* buf_cur, std::byte* buf_alt, int B, int ff_slice, int rows_per_tile, int total_rows,
-                    cudaStream_t stream, bool quant_attn = false, bool quant_next = true, int attn_batch = 0) {
-  const float* next_n1 = (quant_next && l + 1 < k_dec_layers) ? (sw.norm1 + std::size_t(l + 1) * k_dec_dim) : nullptr;
-  const linear::int8::CodedBuf cur8 = linear::int8::coded_at(buf_cur, total_rows, k_dec_dim);
-  const linear::int8::CodedBuf alt8 = linear::int8::coded_at(buf_alt, total_rows, k_dec_dim);
-
-  linear::int8::multiply(cur8.view(), lw.qkv, ws.buf_qkv, stream);
-  if (quant_attn) {
-    const int ab = (attn_batch > 0) ? std::min(attn_batch, B) : B;
-    for (int t0 = 0; t0 < B; t0 += ab) {
-      const int nb = std::min(ab, B - t0), r0 = t0 * rows_per_tile;
-      launch_dec_attend_bf16(ws.buf_qkv + std::size_t(r0) * k_dec_qkv_dim, ws.buf_rope, nb, rows_per_tile,
-                             ws.buf_attn_ws, ws.buf_attn + std::size_t(r0) * k_dec_dim, stream);
+template <bool IsInt4, class LaunchAttn>
+void run_transformer_layer(nn::Ctx& c, int l, const StaticWeights& sw, const Layer& lw, nn::Tensor<__half> x_buf,
+                           void* buf_cur, void* buf_alt, int rows, int ff_cap, const float* next_n1,
+                           std::size_t attn_ws_bytes, LaunchAttn&& launch_attn) {
+  const auto cur = coded_view(IsInt4, buf_cur, rows, k_dec_dim, k_w4_group);
+  const auto alt = coded_view(IsInt4, buf_alt, rows, k_dec_dim, k_w4_group);
+  if constexpr (IsInt4) {
+    const auto out4 = coded_view(true, buf_cur, rows, k_dec_dim, k_w4_out_group);
+    {
+      auto attn_scope = c.scope();
+      auto qkv = c.alloc<__nv_bfloat16>(rows, k_dec_qkv_dim);
+      auto attn_ws = c.alloc_ws(attn_ws_bytes);
+      lw.qkv.forward_coded(c, cur, qkv);
+      launch_attn(qkv, attn_ws, out4, nn::Tensor<__nv_bfloat16>{});
     }
+    run_layer_int4_tail(c, l, sw, lw, x_buf, cur, out4, alt, rows, ff_cap, next_n1);
   } else {
-    flash::attend({.q = ws.buf_qkv, .k = ws.buf_qkv + k_dec_head_dim, .v = ws.buf_qkv + 2 * k_dec_head_dim,
-                   .row_stride = k_dec_qkv_dim, .head_stride = 3 * k_dec_head_dim, .rows = total_rows,
-                   .q_heads = k_dec_heads, .kv_heads = k_dec_heads, .head_dim = k_dec_head_dim,
-                   .norm = flash::Norm::rms, .eps = k_dec_eps, .rope = ws.buf_rope, .rope_pairs = k_dec_rope_pairs,
-                   .mask = flash::Mask::full, .segments = ws.buf_segs, .segment_count = B, .out = ws.buf_attn}, stream);
+    {
+      auto attn_scope = c.scope();
+      auto attn_out = c.alloc<__nv_bfloat16>(rows, k_dec_dim);
+      {
+        auto qkv_scope = c.scope();
+        auto qkv = c.alloc<__nv_bfloat16>(rows, k_dec_qkv_dim);
+        auto attn_ws = c.alloc_ws(attn_ws_bytes);
+        lw.qkv.forward_coded(c, cur, qkv);
+        launch_attn(qkv, attn_ws, nn::CodedTensor{}, attn_out);
+      }
+      auto out_y = lw.out(c, attn_out);
+      if (!c.is_measuring()) {
+        const std::size_t vec_off = std::size_t(l) * k_dec_dim;
+        launch_add_scaled_norm_quant(rows, x_buf.data, out_y.data, sw.scale1 + vec_off, sw.norm2 + vec_off,
+                                     static_cast<std::int8_t*>(cur.codes), cur.scale, c.stream);
+      }
+    }
+    run_layer_int8_mlp(c, l, sw, lw, x_buf, cur, alt, rows, ff_cap, next_n1);
   }
-  run_layer_int8_tail(l, sw, lw, ws, ws.buf_x, cur8, alt8, total_rows, std::min(ff_slice, B) * rows_per_tile,
-                      next_n1, stream);
 }
 
 template <bool IsInt4>
-void run_layer_tileshare(int l, const StaticWeights& sw, const LayerWeights& lw, const DecodeScratch& ws,
-                         std::byte* buf_cur, std::byte* buf_alt, const DecodePlan& p, int ct, int rows_per_tile,
-                         int n_shared, cudaStream_t stream) {
+void run_layer(nn::Ctx& c, int l, const StaticWeights& sw, const Layer& lw, const PersistentDecode& pers,
+               nn::Tensor<__half> x_buf, void* buf_cur, void* buf_alt, int B, int ff_slice, int rows_per_tile,
+               int total_rows, bool quant_attn = false, bool quant_next = true, int attn_batch = 0) {
+  const float* next_n1 = (quant_next && l + 1 < k_dec_layers) ? (sw.norm1 + std::size_t(l + 1) * k_dec_dim) : nullptr;
+  const int ab = (attn_batch > 0) ? std::min(attn_batch, B) : B;
+  const std::size_t ws_bytes = (IsInt4 || quant_attn) ? dec_attn_workspace_bytes(ab, rows_per_tile) : 0;
+  run_transformer_layer<IsInt4>(
+      c, l, sw, lw, x_buf, buf_cur, buf_alt, total_rows, std::min(ff_slice, B) * rows_per_tile, next_n1, ws_bytes,
+      [&](nn::Tensor<__nv_bfloat16> qkv, nn::Workspace attn_ws, const nn::CodedTensor& out4,
+          nn::Tensor<__nv_bfloat16> attn_out) {
+        if constexpr (IsInt4) {
+          if (c.is_measuring()) return;
+          for (int t0 = 0; t0 < B; t0 += ab) {
+            const int nb = std::min(ab, B - t0), r0 = t0 * rows_per_tile;
+            launch_dec_attend_quant(qkv.row(r0), pers.buf_rope, nb, rows_per_tile, attn_ws.data,
+                                    static_cast<std::uint8_t*>(out4.codes) + std::size_t(r0) * (k_dec_dim / 2),
+                                    out4.group_scale + r0, out4.scale_stride, c.stream);
+          }
+        } else if (quant_attn) {
+          if (c.is_measuring()) return;
+          for (int t0 = 0; t0 < B; t0 += ab) {
+            const int nb = std::min(ab, B - t0), r0 = t0 * rows_per_tile;
+            launch_dec_attend_bf16(qkv.row(r0), pers.buf_rope, nb, rows_per_tile, attn_ws.data,
+                                   attn_out.row(r0), c.stream);
+          }
+        } else {
+          flash::Args a = nn::interleaved_qkv(qkv, attn_out, k_dec_heads, k_dec_head_dim,
+                                              pers.buf_rope, k_dec_rope_pairs);
+          a.norm = flash::Norm::rms;
+          a.eps = k_dec_eps;
+          a.segments = pers.buf_segs;
+          a.segment_count = B;
+          nn::attend(c, a);
+        }
+      });
+}
+
+template <bool IsInt4>
+void run_layer_tileshare(nn::Ctx& c, int l, const StaticWeights& sw, const Layer& lw, const PersistentDecode& pers,
+                         void* buf_cur, void* buf_alt, const DecodePlan& p, int ct, int rows_per_tile, int n_shared) {
   const float* next_n1 = (l + 1 < k_dec_layers) ? (sw.norm1 + std::size_t(l + 1) * k_dec_dim) : nullptr;
   const int tile_hw = p.th_lat * p.tw_lat;
   const int ab = std::max(1, std::min(p.attn_batch, p.B_max));
   const int raw_ff = std::min(p.ff_rows, std::max(p.total_rows, p.n_shared));
-  auto attend_all = [&](auto&& launch_attn) {
-    for (int tg = 0; tg < p.total_tiles; tg += ab) {
-      const int B = std::min(ab, p.total_tiles - tg);
-      const TileShareGather gather{
-          ws.dev_tile_yx + tg * 2, ws.dev_ts_owned_counts + tg, ws.dev_ts_owned_lyx + std::size_t(tg) * tile_hw,
-          p.max_owned, tg, ct, p.h_lat, p.w_lat, p.th_lat, p.tw_lat};
-      launch_attn(B, gather);
-    }
-  };
-  if constexpr (IsInt4) {
-    const CodedInt4Buf cur4 = coded_int4_at(buf_cur, n_shared, k_dec_dim, k_w4_group);
-    const CodedInt4Buf out4 = coded_int4_at(buf_cur, n_shared, k_dec_dim, k_w4_out_group);
-    const CodedInt4Buf alt4 = coded_int4_at(buf_alt, n_shared, k_dec_dim, k_w4_group);
-    linear::int4::multiply(cur4.view(), lw.qkv, ws.buf_qkv, stream);
-    attend_all([&](int B, const TileShareGather& g) {
-      launch_dec_attend_quant(ws.buf_qkv, ws.buf_rope, B, rows_per_tile, ws.buf_attn_ws,
-                              out4.codes, out4.scale, out4.stride, stream, g);
-    });
-    run_layer_int4_tail(l, sw, lw, ws.buf_attn, ws.buf_x_shared, cur4, out4, alt4, n_shared, raw_ff, next_n1, stream);
-  } else {
-    const linear::int8::CodedBuf cur8 = linear::int8::coded_at(buf_cur, n_shared, k_dec_dim);
-    const linear::int8::CodedBuf alt8 = linear::int8::coded_at(buf_alt, n_shared, k_dec_dim);
-    linear::int8::multiply(cur8.view(), lw.qkv, ws.buf_qkv, stream);
-    attend_all([&](int B, const TileShareGather& g) {
-      launch_dec_attend_bf16(ws.buf_qkv, ws.buf_rope, B, rows_per_tile, ws.buf_attn_ws, ws.buf_attn, stream, g);
-    });
-    const int ff_cap = (raw_ff >= n_shared) ? n_shared : std::max(8, (raw_ff / 8) * 8);
-    run_layer_int8_tail(l, sw, lw, ws, ws.buf_x_shared, cur8, alt8, n_shared, ff_cap, next_n1, stream);
-  }
+  const int ff_cap = (!IsInt4 && raw_ff < n_shared) ? std::max(8, (raw_ff / 8) * 8) : raw_ff;
+  run_transformer_layer<IsInt4>(
+      c, l, sw, lw, pers.x_shared.slice(0, n_shared), buf_cur, buf_alt, n_shared, ff_cap, next_n1,
+      dec_attn_workspace_bytes(ab, rows_per_tile),
+      [&](nn::Tensor<__nv_bfloat16> qkv, nn::Workspace attn_ws, const nn::CodedTensor& out4,
+          nn::Tensor<__nv_bfloat16> attn_out) {
+        if (c.is_measuring()) return;
+        for (int tg = 0; tg < p.total_tiles; tg += ab) {
+          const int B = std::min(ab, p.total_tiles - tg);
+          const TileShareGather g{pers.dev_tile_yx + tg * 2, pers.dev_ts_owned_counts + tg,
+                                  pers.dev_ts_owned_lyx + std::size_t(tg) * tile_hw,
+                                  p.max_owned, tg, ct, p.h_lat, p.w_lat, p.th_lat, p.tw_lat};
+          if constexpr (IsInt4) {
+            launch_dec_attend_quant(qkv.data, pers.buf_rope, B, rows_per_tile, attn_ws.data,
+                                    static_cast<std::uint8_t*>(out4.codes), out4.group_scale, out4.scale_stride,
+                                    c.stream, g);
+          } else {
+            launch_dec_attend_bf16(qkv.data, pers.buf_rope, B, rows_per_tile, attn_ws.data, attn_out.data,
+                                   c.stream, g);
+          }
+        }
+      });
 }
 
 template <bool IsInt4>
-void run_chunk_tileshare(Ring* ring, const CudaEvent* layer_ready, int ch, int& piece_idx, const DecodePlan& p,
-                         const DecodeScratch& ws, std::size_t static_bytes, std::size_t slot_bytes, int t_slice,
-                         int ct, int kept_count, cudaStream_t stream) {
+void run_chunk_tileshare(nn::Ctx& c, Ring* ring, const gpu::Event* layer_ready, int ch, int& piece_idx,
+                         const DecodePlan& p, const PersistentDecode& pers, std::size_t static_bytes,
+                         std::size_t slot_bytes, int t_slice, int ct) {
   const int tile_hw = p.th_lat * p.tw_lat;
-  const int num_patches = ct * tile_hw;
-  const int rows_per_tile = num_patches + k_dec_suffix_tokens;
-  const int hw = p.h_lat * p.w_lat;
-  const int n_unique = ct * hw;
-  const int n_shared = n_unique + p.total_tiles * k_dec_suffix_tokens;
+  const int rows_per_tile = ct * tile_hw + k_dec_suffix_tokens;
+  const int n_shared = ct * p.h_lat * p.w_lat + p.total_tiles * k_dec_suffix_tokens;
   const int k_split = p.tileshare_k;
 
-  launch_build_rope(1, ct, p.th_lat, p.tw_lat, ws.buf_rope, ws.buf_segs, stream);
-  Bump sb = Bump::over(ws.dev_static, static_bytes);
-  const StaticWeights sw = carve_static(sb);
-  std::byte *buf_cur = ws.buf_coded_a, *buf_alt = ws.buf_coded_b;
+  StaticWeights sw{};
+  if (!c.is_measuring()) {
+    launch_build_rope(1, ct, p.th_lat, p.tw_lat, pers.buf_rope, pers.buf_segs, c.stream);
+    Bump sb = Bump::over(pers.dev_static, static_bytes);
+    sw = carve_static(sb);
+  }
+
+  auto layers_scope = c.scope();
+  const int max_rows = std::max(p.total_rows, p.n_shared);
+  const std::size_t coded_b = coded_bytes(IsInt4, max_rows, k_dec_dim, k_w4_out_group);
+  auto coded_a = c.alloc_ws(coded_b);
+  auto coded_b_ws = IsInt4 ? c.alloc_ws(coded_b) : coded_a;
+  void *buf_cur = coded_a.data, *buf_alt = coded_b_ws.data;
+
+  if (c.is_measuring()) {
+    Bump lb = Bump::measure();
+    const Layer lw = carve_layer(lb, IsInt4);
+    {
+      auto tile_scope = c.scope();
+      auto x_tile = c.alloc<__half>(p.total_rows, k_dec_dim);
+      if (p.B_max < p.total_tiles) c.alloc<float>(n_shared, k_dec_dim);
+      run_layer<IsInt4>(c, 0, sw, lw, pers, x_tile, nullptr, nullptr, p.B_max, p.ff_slice, rows_per_tile,
+                        p.total_rows, true, true, p.attn_batch);
+    }
+    run_layer_tileshare<IsInt4>(c, k_split, sw, lw, pers, nullptr, nullptr, p, ct, rows_per_tile, n_shared);
+    return;
+  }
 
   auto with_layer = [&](int l, bool wait_ready, auto&& fn) {
-    if (wait_ready && layer_ready) CUDA_CHECK(cudaStreamWaitEvent(stream, layer_ready[l].ev, 0));
+    if (wait_ready && layer_ready) layer_ready[l].wait_on(c.stream);
     const int piece = piece_idx++;
-    std::byte* layer_ptr = ws.dev_layers ? (ws.dev_layers + std::size_t(l) * slot_bytes)
-                                         : const_cast<std::byte*>(ring->acquire(piece));
+    Ring::Guard lease = ring ? ring->lease(piece) : Ring::Guard{};
+    std::byte* layer_ptr = pers.dev_layers ? (pers.dev_layers + std::size_t(l) * slot_bytes)
+                                           : const_cast<std::byte*>(lease.ptr);
     Bump lb = Bump::over(layer_ptr, slot_bytes);
     fn(carve_layer(lb, IsInt4));
-    if (ring) ring->release(piece);
     std::swap(buf_cur, buf_alt);
   };
 
-  for (int tg = 0; tg < p.total_tiles; tg += p.B_max) {
-    const int B = std::min(p.B_max, p.total_tiles - tg);
-    const int total_rows = B * rows_per_tile;
-    launch_denorm_pack_tiles(ws.dev_latent, ws.dev_mean, ws.dev_std, ws.dev_tile_yx + tg * 2, B, t_slice, 0, ct,
-                             p.h_lat, p.w_lat, p.th_lat, p.tw_lat, ws.dev_z, stream);
-    buf_cur = ws.buf_coded_a;
-    buf_alt = ws.buf_coded_b;
-    if constexpr (IsInt4) {
-      const CodedInt4Buf c0 = coded_int4_at(buf_cur, total_rows, k_dec_dim, k_w4_group);
-      launch_embed_norm0_quant_int4(ws.dev_z, B, ct, p.th_lat, p.tw_lat, true, sw, k_w4_group, ws.buf_x,
-                                    c0.codes, c0.scale, c0.stride, stream);
-    } else {
-      const linear::int8::CodedBuf c0 = linear::int8::coded_at(buf_cur, total_rows, k_dec_dim);
-      launch_embed_norm0_quant(ws.dev_z, B, ct, p.th_lat, p.tw_lat, true, sw, ws.buf_x, c0.codes, c0.scale, stream);
-    }
+  {
+    auto tile_scope = c.scope();
+    auto x_tile = c.alloc<__half>(p.total_rows, k_dec_dim);
+    auto x_accum = (p.B_max < p.total_tiles) ? c.alloc<float>(n_shared, k_dec_dim) : nn::Tensor<float>{};
+    for (int tg = 0; tg < p.total_tiles; tg += p.B_max) {
+      const int B = std::min(p.B_max, p.total_tiles - tg);
+      const int total_rows = B * rows_per_tile;
+      launch_denorm_pack_tiles(pers.dev_latent, pers.dev_mean, pers.dev_std, pers.dev_tile_yx + tg * 2, B, t_slice, 0,
+                               ct, p.h_lat, p.w_lat, p.th_lat, p.tw_lat, pers.dev_z, c.stream);
+      buf_cur = coded_a.data;
+      buf_alt = coded_b_ws.data;
+      const auto c0 = coded_view(IsInt4, buf_cur, total_rows, k_dec_dim, k_w4_group);
+      if constexpr (IsInt4) {
+        launch_embed_norm0_quant_int4(pers.dev_z, B, ct, p.th_lat, p.tw_lat, true, sw, k_w4_group, x_tile.data,
+                                      static_cast<std::uint8_t*>(c0.codes), c0.group_scale, c0.scale_stride, c.stream);
+      } else {
+        launch_embed_norm0_quant(pers.dev_z, B, ct, p.th_lat, p.tw_lat, true, sw, x_tile.data,
+                                 static_cast<std::int8_t*>(c0.codes), c0.scale, c.stream);
+      }
 
-    for (int l = 0; l < k_split; ++l) {
-      with_layer(l, ch == 0 && tg == 0, [&](const LayerWeights& lw) {
-        if constexpr (IsInt4)
-          run_layer_int4(l, sw, lw, ws, buf_cur, buf_alt, B, p.ff_slice, rows_per_tile, total_rows, stream,
-                         l + 1 < k_split, p.attn_batch);
-        else
-          run_layer_int8(l, sw, lw, ws, buf_cur, buf_alt, B, p.ff_slice, rows_per_tile, total_rows, stream,
-                         true, l + 1 < k_split, p.attn_batch);
-      });
-    }
+      for (int l = 0; l < k_split; ++l) {
+        with_layer(l, ch == 0 && tg == 0, [&](const Layer& lw) {
+          run_layer<IsInt4>(c, l, sw, lw, pers, x_tile.slice(0, total_rows), buf_cur, buf_alt, B, p.ff_slice,
+                            rows_per_tile, total_rows, true, l + 1 < k_split, p.attn_batch);
+        });
+      }
 
-    const TileShareBlend blend{ws.buf_x, ws.dev_ts_offsets, ws.dev_ts_covers, tg, B, ct, p.h_lat, p.w_lat,
-                               tile_hw, rows_per_tile, p.total_tiles,
-                               sw.norm1 + std::size_t(k_split) * k_dec_dim, ws.buf_x_accum, ws.buf_x_shared};
-    if constexpr (IsInt4) {
-      const CodedInt4Buf cs = coded_int4_at(buf_cur, n_shared, k_dec_dim, k_w4_group);
-      launch_tileshare_blend_norm_quant(blend, cs.codes, cs.scale, cs.stride, stream);
-    } else {
-      const linear::int8::CodedBuf cs = linear::int8::coded_at(buf_cur, n_shared, k_dec_dim);
-      launch_tileshare_blend_norm_quant(blend, cs.codes, cs.scale, stream);
+      const TileShareBlend blend{x_tile.data, pers.dev_ts_offsets, pers.dev_ts_covers, tg, B, ct, p.h_lat, p.w_lat,
+                                 tile_hw, rows_per_tile, p.total_tiles,
+                                 sw.norm1 + std::size_t(k_split) * k_dec_dim, x_accum.data, pers.x_shared.data};
+      const auto cs = coded_view(IsInt4, buf_cur, n_shared, k_dec_dim, k_w4_group);
+      if constexpr (IsInt4) {
+        launch_tileshare_blend_norm_quant(blend, static_cast<std::uint8_t*>(cs.codes), cs.group_scale,
+                                          cs.scale_stride, c.stream);
+      } else {
+        launch_tileshare_blend_norm_quant(blend, static_cast<std::int8_t*>(cs.codes), cs.scale, c.stream);
+      }
     }
   }
 
   for (int l = k_split; l < k_dec_layers; ++l) {
-    with_layer(l, ch == 0, [&](const LayerWeights& lw) {
-      run_layer_tileshare<IsInt4>(l, sw, lw, ws, buf_cur, buf_alt, p, ct, rows_per_tile, n_shared, stream);
+    with_layer(l, ch == 0, [&](const Layer& lw) {
+      run_layer_tileshare<IsInt4>(c, l, sw, lw, pers, buf_cur, buf_alt, p, ct, rows_per_tile, n_shared);
     });
-  }
-
-  launch_layernorm_patches(ws.buf_x_shared, n_unique, n_unique, n_unique, sw.norm_out_w, sw.norm_out_b,
-                           ws.buf_ln_shared, stream);
-  for (int t0 = 0; t0 < ct; t0 += p.proj_t_slice) {
-    const int tc = std::min(p.proj_t_slice, ct - t0);
-    proj_out(ws.buf_ln_shared + std::size_t(t0 * hw) * k_dec_dim, sw.proj_out_w, tc * hw, ws.buf_proj_shared,
-             ws.dev_blas_ws, stream);
-    launch_unpatchify_kept(ws.buf_proj_shared, sw.proj_out_b, ws.dev_kept, kept_count, 1, tc, p.h_lat, p.w_lat,
-                           ws.dev_canvas, stream, t0, tc);
   }
 }
 
-void run_vit_batch(Ring* ring, const CudaEvent* layer_ready, bool is_int4, int pass_idx,
-                   const DecodeScratch& ws, std::size_t static_bytes, std::size_t slot_bytes, int B, int ff_slice,
+void run_vit_batch(nn::Ctx& c, Ring* ring, const gpu::Event* layer_ready, bool is_int4, int pass_idx,
+                   const PersistentDecode& pers, std::size_t static_bytes, std::size_t slot_bytes, int B, int ff_slice,
                    int T, int H_lat, int W_lat, bool apply_post_quant, int kept_count, __half* out_tiles_fp16,
-                   DecodeTap* tap, cudaStream_t stream) {
+                   DecodeTap* tap) {
   const int num_patches = T * H_lat * W_lat, rows_per_tile = num_patches + k_dec_suffix_tokens;
   const int total_rows = B * rows_per_tile;
-  launch_build_rope(is_int4 ? 1 : B, T, H_lat, W_lat, ws.buf_rope, ws.buf_segs, stream);
-
-  Bump sb = Bump::over(ws.dev_static, static_bytes);
-  const StaticWeights sw = carve_static(sb);
-  std::byte *buf_cur = ws.buf_coded_a, *buf_alt = ws.buf_coded_b;
-
-  if (is_int4) {
-    const CodedInt4Buf c0 = coded_int4_at(buf_cur, total_rows, k_dec_dim, k_w4_group);
-    launch_embed_norm0_quant_int4(ws.dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, k_w4_group, ws.buf_x,
-                                  c0.codes, c0.scale, c0.stride, stream);
-  } else {
-    const linear::int8::CodedBuf c0 = linear::int8::coded_at(buf_cur, total_rows, k_dec_dim);
-    launch_embed_norm0_quant(ws.dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, ws.buf_x, c0.codes, c0.scale, stream);
+  StaticWeights sw{};
+  if (!c.is_measuring()) {
+    launch_build_rope(is_int4 ? 1 : B, T, H_lat, W_lat, pers.buf_rope, pers.buf_segs, c.stream);
+    Bump sb = Bump::over(pers.dev_static, static_bytes);
+    sw = carve_static(sb);
   }
 
-  std::vector<__half> tap_row_h;
-  if (tap) {
-    tap->blocks.resize(std::size_t(k_dec_layers) * rows_per_tile * k_dec_dim);
-    tap_row_h.resize(std::size_t(rows_per_tile) * k_dec_dim);
-  }
+  auto batch_scope = c.scope();
+  auto x = c.alloc<__half>(total_rows, k_dec_dim);
 
-  for (int l = 0; l < k_dec_layers; ++l) {
-    const int piece = pass_idx * k_dec_layers + l;
-    if (layer_ready && pass_idx == 0) CUDA_CHECK(cudaStreamWaitEvent(stream, layer_ready[l].ev, 0));
-    std::byte* layer_ptr = ws.dev_layers ? (ws.dev_layers + std::size_t(l) * slot_bytes)
-                                         : const_cast<std::byte*>(ring->acquire(piece));
-    Bump lb = Bump::over(layer_ptr, slot_bytes);
-    const LayerWeights lw = carve_layer(lb, is_int4);
+  {
+    auto layers_scope = c.scope();
+    const std::size_t coded_b = coded_bytes(is_int4, total_rows, k_dec_dim, k_w4_out_group);
+    auto coded_a = c.alloc_ws(coded_b);
+    auto coded_b_ws = is_int4 ? c.alloc_ws(coded_b) : coded_a;
+    void *buf_cur = coded_a.data, *buf_alt = coded_b_ws.data;
 
-    if (is_int4) run_layer_int4(l, sw, lw, ws, buf_cur, buf_alt, B, ff_slice, rows_per_tile, total_rows, stream);
-    else run_layer_int8(l, sw, lw, ws, buf_cur, buf_alt, B, ff_slice, rows_per_tile, total_rows, stream);
+    if (c.is_measuring()) {
+      Bump lb = Bump::measure();
+      const Layer lw = carve_layer(lb, is_int4);
+      if (is_int4)
+        run_layer<true>(c, 0, sw, lw, pers, x, nullptr, nullptr, B, ff_slice, rows_per_tile, total_rows);
+      else
+        run_layer<false>(c, 0, sw, lw, pers, x, nullptr, nullptr, B, ff_slice, rows_per_tile, total_rows);
+    } else {
+      const auto c0 = coded_view(is_int4, buf_cur, total_rows, k_dec_dim, k_w4_group);
+      if (is_int4) {
+        launch_embed_norm0_quant_int4(pers.dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, k_w4_group, x.data,
+                                      static_cast<std::uint8_t*>(c0.codes), c0.group_scale, c0.scale_stride, c.stream);
+      } else {
+        launch_embed_norm0_quant(pers.dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, x.data,
+                                 static_cast<std::int8_t*>(c0.codes), c0.scale, c.stream);
+      }
 
-    if (ring) ring->release(piece);
-    std::swap(buf_cur, buf_alt);
+      std::vector<__half> tap_row_h;
+      if (tap) {
+        tap->blocks.resize(std::size_t(k_dec_layers) * rows_per_tile * k_dec_dim);
+        tap_row_h.resize(std::size_t(rows_per_tile) * k_dec_dim);
+      }
 
-    if (tap) {
-      CUDA_CHECK(cudaMemcpyAsync(tap_row_h.data(), ws.buf_x, tap_row_h.size() * sizeof(__half), cudaMemcpyDeviceToHost, stream));
-      gpu::sync_diagnostic(stream);
-      float* dst = tap->blocks.data() + std::size_t(l) * rows_per_tile * k_dec_dim;
-      for (std::size_t i = 0; i < tap_row_h.size(); ++i) dst[i] = __half2float(tap_row_h[i]);
+      for (int l = 0; l < k_dec_layers; ++l) {
+        const int piece = pass_idx * k_dec_layers + l;
+        if (layer_ready && pass_idx == 0) layer_ready[l].wait_on(c.stream);
+        Ring::Guard lease = ring ? ring->lease(piece) : Ring::Guard{};
+        std::byte* layer_ptr = pers.dev_layers ? (pers.dev_layers + std::size_t(l) * slot_bytes)
+                                               : const_cast<std::byte*>(lease.ptr);
+        Bump lb = Bump::over(layer_ptr, slot_bytes);
+        const Layer lw = carve_layer(lb, is_int4);
+
+        if (is_int4)
+          run_layer<true>(c, l, sw, lw, pers, x, buf_cur, buf_alt, B, ff_slice, rows_per_tile, total_rows);
+        else
+          run_layer<false>(c, l, sw, lw, pers, x, buf_cur, buf_alt, B, ff_slice, rows_per_tile, total_rows);
+
+        std::swap(buf_cur, buf_alt);
+
+        if (tap) {
+          CUDA_CHECK(cudaMemcpyAsync(tap_row_h.data(), x.data, tap_row_h.size() * sizeof(__half),
+                                     cudaMemcpyDeviceToHost, c.stream));
+          gpu::sync_diagnostic(c.stream);
+          float* dst = tap->blocks.data() + std::size_t(l) * rows_per_tile * k_dec_dim;
+          for (std::size_t i = 0; i < tap_row_h.size(); ++i) dst[i] = __half2float(tap_row_h[i]);
+        }
+      }
     }
   }
 
-  auto* buf_ln = reinterpret_cast<__half*>(ws.buf_attn);
-  launch_layernorm_patches(ws.buf_x, B * num_patches, num_patches, rows_per_tile, sw.norm_out_w, sw.norm_out_b, buf_ln, stream);
-  auto* buf_proj = reinterpret_cast<float*>(ws.buf_qkv);
+  const nn::LayerNorm<__half, float> norm_out{sw.norm_out_w, sw.norm_out_b, k_dec_eps};
   if (tap) {
-    proj_out(buf_ln, sw.proj_out_w, num_patches, buf_proj, ws.dev_blas_ws, stream);
-    const std::size_t px_elems = std::size_t(k_rgb_channels) * (T * k_vae_ratio_t) * (H_lat * k_vae_ratio) * (W_lat * k_vae_ratio);
-    auto* dev_px = reinterpret_cast<float*>(buf_cur);
-    launch_unpatchify_tile_f32(buf_proj, sw.proj_out_b, T, H_lat, W_lat, dev_px, stream);
-    tap->pixels.resize(px_elems);
-    CUDA_CHECK(cudaMemcpyAsync(tap->pixels.data(), dev_px, px_elems * sizeof(float), cudaMemcpyDeviceToHost, stream));
-    gpu::sync_diagnostic(stream);
+    auto buf_proj = c.alloc<float>(num_patches, k_dec_proj_out_dim);
+    {
+      auto ln_scope = c.scope();
+      auto buf_ln = norm_out(c, x.slice(0, num_patches));
+      proj_out(c, buf_ln, sw.proj_out_w, buf_proj, pers.dev_blas_ws);
+    }
+    auto dev_px = c.alloc<float>(k_rgb_channels * (T * k_vae_ratio_t) * (H_lat * k_vae_ratio), W_lat * k_vae_ratio);
+    if (!c.is_measuring()) {
+      launch_unpatchify_tile_f32(buf_proj.data, sw.proj_out_b, T, H_lat, W_lat, dev_px.data, c.stream);
+      tap->pixels.resize(dev_px.numel());
+      CUDA_CHECK(cudaMemcpyAsync(tap->pixels.data(), dev_px.data, dev_px.bytes(), cudaMemcpyDeviceToHost, c.stream));
+      gpu::sync_diagnostic(c.stream);
+    }
     return;
   }
 
+  auto buf_ln = c.alloc<__half>(B * num_patches, k_dec_dim);
+  for (int bi = 0; bi < B; ++bi)
+    norm_out.forward(c, x.slice(bi * rows_per_tile, num_patches), buf_ln.slice(bi * num_patches, num_patches));
   const int slice_tiles = std::min(ff_slice, B);
-  const std::size_t tile_px_elems = std::size_t(kept_count) * k_rgb_channels * (H_lat * k_vae_ratio) * (W_lat * k_vae_ratio);
+  auto buf_proj = c.alloc<float>(slice_tiles * num_patches, k_dec_proj_out_dim);
+  const std::size_t tile_px_elems =
+      std::size_t(kept_count) * k_rgb_channels * (H_lat * k_vae_ratio) * (W_lat * k_vae_ratio);
   for (int t0 = 0; t0 < B; t0 += slice_tiles) {
     const int nt = std::min(slice_tiles, B - t0);
-    proj_out(buf_ln + std::size_t(t0 * num_patches) * k_dec_dim, sw.proj_out_w, nt * num_patches, buf_proj, ws.dev_blas_ws, stream);
-    launch_unpatchify_kept(buf_proj, sw.proj_out_b, ws.dev_kept, kept_count, nt, T, H_lat, W_lat,
-                           out_tiles_fp16 + std::size_t(t0) * tile_px_elems, stream);
+    proj_out(c, buf_ln.slice(t0 * num_patches, nt * num_patches), sw.proj_out_w,
+             buf_proj.slice(0, nt * num_patches), pers.dev_blas_ws);
+    if (!c.is_measuring()) {
+      launch_unpatchify_kept(buf_proj.data, sw.proj_out_b, pers.dev_kept, kept_count, nt, T, H_lat, W_lat,
+                             out_tiles_fp16 + std::size_t(t0) * tile_px_elems, c.stream);
+    }
   }
+}
+
+std::size_t measure_decode(const DecodePlan& p, std::size_t static_bytes, std::size_t slot_bytes, bool resident,
+                           bool is_int4, bool need_f32) {
+  nn::Ctx c = nn::Ctx::measure();
+  const PersistentDecode pers = carve_persistent(c, p, static_bytes, slot_bytes, resident, is_int4);
+  auto measure_emit = [&] {
+    auto emit_scope = c.scope();
+    c.alloc<std::uint8_t>(k_clip_length * p.H, p.W * k_rgb_channels);
+    if (need_f32) c.alloc<float>(k_clip_length * p.H, p.W * k_rgb_channels);
+  };
+  if (p.tileshare) {
+    int piece = 0;
+    if (is_int4)
+      run_chunk_tileshare<true>(c, nullptr, nullptr, 0, piece, p, pers, static_bytes, slot_bytes, p.T_chunk, p.T_chunk);
+    else
+      run_chunk_tileshare<false>(c, nullptr, nullptr, 0, piece, p, pers, static_bytes, slot_bytes, p.T_chunk, p.T_chunk);
+    auto post_scope = c.scope();
+    auto canvas = c.alloc<__half>(p.kept_max * k_rgb_channels * p.H, p.W);
+    project_tileshare_to_canvas(c, p, pers, StaticWeights{}, p.T_chunk, p.kept_max, canvas);
+    measure_emit();
+  } else {
+    DecodeTap dummy_tap;
+    run_vit_batch(c, nullptr, nullptr, is_int4, 0, pers, static_bytes, slot_bytes, p.B_max, p.ff_slice,
+                  p.T_chunk, p.th_lat, p.tw_lat, !p.single_tile, p.kept_max, nullptr,
+                  p.single_tile ? &dummy_tap : nullptr);
+    if (!p.single_tile) {
+      auto blend_scope = c.scope();
+      carve_blend_buffers(c, p);
+      measure_emit();
+    }
+  }
+  return c.total_bytes();
+}
+
+struct DecodeChoice {
+  DecodePlan plan;
+  bool resident = true;
+  std::size_t bytes = 0;
+};
+
+DecodeChoice select_decode_choice(int t, int h_lat, int w_lat, std::size_t static_bytes, std::size_t slot_bytes,
+                                  bool is_int4, std::size_t limit_bytes, bool need_f32) {
+  const DecodePlan full = make_decode_plan(t, h_lat, w_lat, false, k_max_tile_batch, k_ff_tile_slice, true, 0);
+  const std::size_t full_bytes = measure_decode(full, static_bytes, slot_bytes, true, is_int4, need_f32);
+  if (limit_bytes == 0 || full_bytes <= limit_bytes) return {full, true, full_bytes};
+
+  auto try_cfg = [&](bool resident, int b_lim, int ff_lim, bool ts, int proj_t, DecodeChoice& out) -> bool {
+    const DecodePlan p = make_decode_plan(t, h_lat, w_lat, false, b_lim, ff_lim, ts, proj_t);
+    const std::size_t bytes = measure_decode(p, static_bytes, slot_bytes, resident, is_int4, need_f32);
+    if (bytes <= limit_bytes) { out = {p, resident, bytes}; return true; }
+    return false;
+  };
+
+  DecodeChoice choice{};
+  if (full.tileshare) {
+    const std::size_t ts_cap_bytes =
+        (limit_bytes <= (std::size_t(1024) << 20)) ? std::min(limit_bytes, std::size_t(800) << 20) : limit_bytes;
+    auto try_ts = [&](bool resident, int b_lim, int ff_lim, int proj_t) -> bool {
+      const DecodePlan p = make_decode_plan(t, h_lat, w_lat, false, b_lim, ff_lim, true, proj_t);
+      const std::size_t bytes = measure_decode(p, static_bytes, slot_bytes, resident, is_int4, need_f32);
+      if (bytes <= ts_cap_bytes) { choice = {p, resident, bytes}; return true; }
+      return false;
+    };
+    for (int b_cand : {full.B_max, 8, 4}) {
+      if (b_cand > full.B_max) continue;
+      if (try_ts(true, b_cand, k_ff_tile_slice, 0)) return choice;
+      if (try_ts(true, b_cand, std::min(b_cand, 4), 1)) return choice;
+    }
+    for (int b_cand : {full.B_max, 8, 4, 2, 1}) {
+      if (b_cand > full.B_max) continue;
+      if (try_ts(false, b_cand, std::min(b_cand, 4), 1)) return choice;
+    }
+  }
+
+  for (int b_cand : {full.B_max, 8, 4}) {
+    if (b_cand > full.B_max) continue;
+    if (try_cfg(true, b_cand, k_ff_tile_slice, false, 0, choice)) return choice;
+  }
+  for (int b_cand : {full.B_max, 8, 4, 2, 1}) {
+    if (b_cand > full.B_max) continue;
+    const int ff_lim = (!is_int4 && b_cand > 4) ? 4 : k_ff_tile_slice;
+    if (try_cfg(false, b_cand, ff_lim, false, 0, choice)) return choice;
+    if (ff_lim > 4 && try_cfg(false, b_cand, 4, false, 0, choice)) return choice;
+  }
+  const DecodePlan min_p = make_decode_plan(t, h_lat, w_lat, false, 1, 1, false, 0);
+  return {min_p, false, measure_decode(min_p, static_bytes, slot_bytes, false, is_int4, need_f32)};
 }
 
 class D2hStager {
  public:
-  explicit D2hStager(std::byte* pinned_base) : base_(pinned_base) {}
+  explicit D2hStager(std::byte* pinned_base) : base_(pinned_base) {
+    for (auto& slot : slots_) slot.ev = gpu::Event::create();
+  }
+  D2hStager(const D2hStager&) = delete;
+  D2hStager& operator=(const D2hStager&) = delete;
 
   void copy_async(std::uint8_t* dst, const std::uint8_t* dev_src, std::size_t bytes, cudaStream_t stream) {
-    if (bytes > k_half) {
+    if (bytes > k_half_bytes) {
       CUDA_CHECK(cudaMemcpyAsync(dst, dev_src, bytes, cudaMemcpyDeviceToHost, stream));
       return;
     }
     flush(slot_);
-    std::byte* stage = base_ + std::size_t(slot_) * k_half;
+    std::byte* stage = base_ + std::size_t(slot_) * k_half_bytes;
     CUDA_CHECK(cudaMemcpyAsync(stage, dev_src, bytes, cudaMemcpyDeviceToHost, stream));
-    CUDA_CHECK(cudaEventRecord(slots_[slot_].ev.ev, stream));
+    slots_[slot_].ev.record(stream);
     slots_[slot_].dst = dst;
     slots_[slot_].src = stage;
     slots_[slot_].bytes = bytes;
@@ -832,9 +904,9 @@ class D2hStager {
   void flush_all() { flush(0); flush(1); }
 
  private:
-  static constexpr std::size_t k_half = k_pinned_io_bytes / 2;
+  static constexpr std::size_t k_half_bytes = k_pinned_io_bytes / 2;
   struct Pending {
-    CudaEvent ev;
+    gpu::Event ev{};
     std::uint8_t* dst = nullptr;
     const std::byte* src = nullptr;
     std::size_t bytes = 0;
@@ -842,7 +914,7 @@ class D2hStager {
   };
   void flush(int idx) {
     if (!slots_[idx].active) return;
-    CUDA_CHECK(cudaEventSynchronize(slots_[idx].ev.ev));
+    slots_[idx].ev.sync();
     std::memcpy(slots_[idx].dst, slots_[idx].src, slots_[idx].bytes);
     slots_[idx].active = false;
   }
@@ -853,18 +925,16 @@ class D2hStager {
 
 struct DecodeChunkState {
   const DecodePlan& p;
-  const DecodeScratch& ws;
+  const PersistentDecode& pers;
   Ring* ring = nullptr;
-  const CudaEvent* layer_ready = nullptr;
+  const gpu::Event* layer_ready = nullptr;
   D2hStager& stager;
   std::vector<std::uint8_t>& out_u8;
   std::vector<float>* frames_f32 = nullptr;
   int out_f = 0;
-  float* pinned_lat = nullptr;
-  std::size_t slot_elems = 0, slot_stride_f = 0;
-  CudaEvent lat_ev[2];
-  bool lat_busy[2] = {false, false}, has_prev_overlap = false;
-  int lat_slot = 0, pass_idx = 0, write_pos = 0, prev_overlap_frames = 0;
+  std::vector<float> lat_stage{};
+  bool has_prev_overlap = false;
+  int pass_idx = 0, write_pos = 0, prev_overlap_frames = 0;
 
   void ensure_out_u8() {
     if (!out_u8.empty()) return;
@@ -874,18 +944,20 @@ struct DecodeChunkState {
   }
 };
 
-void emit_decode_frames(DecodeChunkState& st, const __half* dev_frames, int n_frames, cudaStream_t stream) {
+void emit_decode_frames(nn::Ctx& c, DecodeChunkState& st, const __half* dev_frames, int n_frames) {
   const int copy_f = std::min(n_frames, std::max(0, st.out_f - st.write_pos));
   if (copy_f <= 0) return;
-  const std::size_t u8_bytes = std::size_t(copy_f) * st.p.H * st.p.W * k_rgb_channels;
-  launch_finalize_frames(dev_frames, copy_f, st.p.H, st.p.W, st.ws.dev_out_u8,
-                         st.frames_f32 ? st.ws.dev_out_f32 : nullptr, stream);
+  auto emit_scope = c.scope();
+  auto dev_out_u8 = c.alloc<std::uint8_t>(copy_f * st.p.H, st.p.W * k_rgb_channels);
+  auto dev_out_f32 = st.frames_f32 ? c.alloc<float>(copy_f * st.p.H, st.p.W * k_rgb_channels) : nn::Tensor<float>{};
+  launch_finalize_frames(dev_frames, copy_f, st.p.H, st.p.W, dev_out_u8.data, dev_out_f32.data, c.stream);
   st.ensure_out_u8();
   const std::size_t byte_off = std::size_t(st.write_pos) * st.p.H * st.p.W * k_rgb_channels;
-  st.stager.copy_async(st.out_u8.data() + byte_off, st.ws.dev_out_u8, u8_bytes, stream);
-  if (st.frames_f32)
-    CUDA_CHECK(cudaMemcpyAsync(st.frames_f32->data() + byte_off, st.ws.dev_out_f32, u8_bytes * sizeof(float),
-                               cudaMemcpyDeviceToHost, stream));
+  st.stager.copy_async(st.out_u8.data() + byte_off, dev_out_u8.data, dev_out_u8.bytes(), c.stream);
+  if (st.frames_f32) {
+    CUDA_CHECK(cudaMemcpyAsync(st.frames_f32->data() + byte_off, dev_out_f32.data, dev_out_f32.bytes(),
+                               cudaMemcpyDeviceToHost, c.stream));
+  }
   st.write_pos += copy_f;
 }
 
@@ -907,52 +979,28 @@ void blend_tiles_2d(const Tiles& ty, const Tiles& tx, int th, int tw, int H, int
     if (i > 0) launch_blend_strip_y(strip, tile, fc, th, tw, oy_prev, W, tx.start[j], stream);
     if (j > 0) launch_blend_left_x(left, tile, fc, th, tw, ox_prev, stream);
     if (j < nx - 1) launch_copy_rect(tile, th, tw, 0, keep_w, left, th, ox_next, 0, 0, fc, th, ox_next, stream);
-    if (i < ny - 1) launch_copy_rect(tile, th, tw, keep_h, 0, new_strip, oy_next, W, 0, out_x, fc, oy_next, keep_w, stream);
+    if (i < ny - 1)
+      launch_copy_rect(tile, th, tw, keep_h, 0, new_strip, oy_next, W, 0, out_x, fc, oy_next, keep_w, stream);
     launch_copy_rect(tile, th, tw, 0, 0, canvas, H, W, out_y, out_x, fc, keep_h, keep_w, stream);
     out_x += keep_w;
-    if (j == nx - 1) {
-      std::swap(strip, new_strip);
-      out_y += keep_h;
-    }
+    if (j == nx - 1) { std::swap(strip, new_strip); out_y += keep_h; }
   }
 }
 
 struct Decoder::Impl {
   bool is_int4 = false;
   std::size_t vram_budget_bytes = 0;
-  std::size_t static_bytes = static_weights_bytes(), slot_bytes = 0, layers_base_off = 0;
+  std::size_t static_bytes = static_weights_bytes(), slot_bytes = 0, layers_base_off_bytes = 0;
   std::array<float, k_latent_channels> latents_mean{}, latents_std{};
   std::unique_ptr<Pinned> pinned;
   std::unique_ptr<Pinned> pinned_io = pin_checked(k_pinned_io_bytes, "vae decoder io");
-  mutable std::unique_ptr<Pinned> pinned_latent;
-  mutable std::size_t pinned_latent_bytes = 0;
-
-  float* ensure_pinned_latent(std::size_t bytes) const {
-    if (!pinned_latent || pinned_latent_bytes < bytes) {
-      pinned_latent.reset();
-      pinned_latent_bytes = 0;
-      pinned_latent = pin_checked(bytes, "vae decoder latent");
-      pinned_latent_bytes = bytes;
-    }
-    return reinterpret_cast<float*>(pinned_latent->data());
-  }
-
-  Pieces build_pieces(int passes) const {
-    Pieces p;
-    p.slot_bytes = slot_bytes;
-    p.copies.reserve(std::size_t(passes) * k_dec_layers);
-    const std::byte* base = pinned->data() + layers_base_off;
-    for (int pass = 0; pass < passes; ++pass)
-      for (int l = 0; l < k_dec_layers; ++l)
-        p.copies.push_back({Copy{base + std::size_t(l) * slot_bytes, 0, slot_bytes}});
-    return p;
-  }
+  mutable PinnedUploader uploader{"vae_dec_uploader", k_upload_slot_bytes};
 
   Pieces build_tileshare_pieces(int chunks, int tile_groups, int k_split) const {
     Pieces p;
     p.slot_bytes = slot_bytes;
     p.copies.reserve(std::size_t(chunks) * (std::size_t(tile_groups) * k_split + (k_dec_layers - k_split)));
-    const std::byte* base = pinned->data() + layers_base_off;
+    const std::byte* base = pinned->data() + layers_base_off_bytes;
     for (int ch = 0; ch < chunks; ++ch) {
       for (int tg = 0; tg < tile_groups; ++tg)
         for (int l = 0; l < k_split; ++l)
@@ -963,154 +1011,186 @@ struct Decoder::Impl {
     return p;
   }
 
-  void upload_decode_inputs(DecodePlan& p, const DecodeScratch& ws, bool resident,
-                            std::unique_ptr<CopyStream>& copy_stream, CudaEvent& start_ev,
-                            std::array<CudaEvent, k_dec_layers>& layer_ready, cudaStream_t stream) const {
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_static, pinned->data(), static_bytes, cudaMemcpyHostToDevice, stream));
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_mean, latents_mean.data(), k_latent_channels * sizeof(float), cudaMemcpyHostToDevice, stream));
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_std, latents_std.data(), k_latent_channels * sizeof(float), cudaMemcpyHostToDevice, stream));
+  void upload_decode_inputs(DecodePlan& p, const PersistentDecode& pers, bool resident, gpu::Stream& copy_stream,
+                            gpu::Event& start_ev, std::array<gpu::Event, k_dec_layers>& layer_ready,
+                            cudaStream_t stream) const {
+    CUDA_CHECK(cudaMemcpyAsync(pers.dev_static, pinned->data(), static_bytes, cudaMemcpyHostToDevice, stream));
+    CUDA_CHECK(cudaMemcpyAsync(pers.dev_mean, latents_mean.data(), k_latent_channels * sizeof(float),
+                               cudaMemcpyHostToDevice, stream));
+    CUDA_CHECK(cudaMemcpyAsync(pers.dev_std, latents_std.data(), k_latent_channels * sizeof(float),
+                               cudaMemcpyHostToDevice, stream));
     std::vector<int> tile_yx_host(std::size_t(p.total_tiles) * 2);
     for (int ti = 0; ti < p.ny; ++ti)
       for (int tj = 0; tj < p.nx; ++tj) {
         tile_yx_host[(ti * p.nx + tj) * 2] = p.ty.start[ti] / k_vae_ratio;
         tile_yx_host[(ti * p.nx + tj) * 2 + 1] = p.tx.start[tj] / k_vae_ratio;
       }
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_tile_yx, tile_yx_host.data(), tile_yx_host.size() * sizeof(int), cudaMemcpyHostToDevice, stream));
-    if (p.tileshare) build_tileshare_tables(p, ws, stream);
+    CUDA_CHECK(cudaMemcpyAsync(pers.dev_tile_yx, tile_yx_host.data(), tile_yx_host.size() * sizeof(int),
+                               cudaMemcpyHostToDevice, stream));
+    if (p.tileshare) build_tileshare_tables(p, pers, stream);
     if (!resident) return;
-    copy_stream = std::make_unique<CopyStream>();
-    CUDA_CHECK(cudaEventRecord(start_ev.ev, stream));
-    CUDA_CHECK(cudaStreamWaitEvent(copy_stream->s, start_ev.ev, 0));
-    const std::byte* host_layers = pinned->data() + layers_base_off;
+    copy_stream = gpu::Stream::create(true, true);
+    start_ev = gpu::Event::create();
+    start_ev.record(stream);
+    start_ev.wait_on(copy_stream);
+    const std::byte* host_layers = pinned->data() + layers_base_off_bytes;
     for (int l = 0; l < k_dec_layers; ++l) {
-      CUDA_CHECK(cudaMemcpyAsync(ws.dev_layers + std::size_t(l) * slot_bytes,
+      layer_ready[l] = gpu::Event::create();
+      CUDA_CHECK(cudaMemcpyAsync(pers.dev_layers + std::size_t(l) * slot_bytes,
                                  host_layers + std::size_t(l) * slot_bytes, slot_bytes,
-                                 cudaMemcpyHostToDevice, copy_stream->s));
-      CUDA_CHECK(cudaEventRecord(layer_ready[l].ev, copy_stream->s));
+                                 cudaMemcpyHostToDevice, copy_stream));
+      layer_ready[l].record(copy_stream);
     }
   }
 
-  void run_decode_chunk(DecodeChunkState& st, int ch, const float* latent, int t, int h_lat, int w_lat,
-                        cudaStream_t stream) const {
+  void emit_chunk_temporal(nn::Ctx& c, DecodeChunkState& st, int ch, const __half* canvas, int part0_len,
+                           int part1_len) const {
     const DecodePlan& p = st.p;
-    const DecodeScratch& ws = st.ws;
+    const PersistentDecode& pers = st.pers;
+    const std::size_t frame_elems = std::size_t(k_rgb_channels) * p.H * p.W;
+    if (p.still) { emit_decode_frames(c, st, canvas, 1); return; }
+    if (part0_len > 0) {
+      if (st.has_prev_overlap) {
+        launch_blend_temporal(pers.dev_prev_overlap, const_cast<__half*>(canvas),
+                              std::min({st.prev_overlap_frames, part0_len, k_frame_overlap}), int(frame_elems),
+                              c.stream);
+        st.has_prev_overlap = false;
+      }
+      emit_decode_frames(c, st, canvas, part0_len);
+    }
+    if (part1_len > 0) {
+      CUDA_CHECK(cudaMemcpyAsync(pers.dev_prev_overlap, canvas + std::size_t(part0_len) * frame_elems,
+                                 std::size_t(part1_len) * frame_elems * sizeof(__half), cudaMemcpyDeviceToDevice,
+                                 c.stream));
+      st.has_prev_overlap = true;
+      st.prev_overlap_frames = part1_len;
+    }
+    if (ch == p.num_chunks - 1 && st.has_prev_overlap) {
+      emit_decode_frames(c, st, pers.dev_prev_overlap, st.prev_overlap_frames);
+      st.has_prev_overlap = false;
+    }
+  }
+
+  void run_decode_chunk(nn::Ctx& c, DecodeChunkState& st, int ch, const float* latent, int t, int h_lat,
+                        int w_lat) const {
+    const DecodePlan& p = st.p;
+    const PersistentDecode& pers = st.pers;
     int kept_host[32], kept_count = 0, t0_lat = 0, ct = p.T_chunk, part0_len = 1, part1_len = 0;
     if (p.still) {
       kept_host[kept_count++] = k_frame_pre_padding;
     } else {
       const ChunkFrames cf = chunk_frames(ch, p.z_t);
-      t0_lat = cf.t0_lat, ct = cf.t1_lat - cf.t0_lat, part0_len = cf.part0, part1_len = cf.part1;
+      t0_lat = cf.t0_lat;
+      ct = cf.t1_lat - cf.t0_lat;
+      part0_len = cf.part0;
+      part1_len = cf.part1;
       for (int k = 0; k < cf.part0; ++k) kept_host[kept_count++] = k_frame_pre_padding + k;
       for (int k = 0; k < cf.part1; ++k) kept_host[kept_count++] = k_chunk_dec + k_frame_pre_padding + k;
     }
 
     const std::size_t lat_hw = std::size_t(h_lat) * w_lat;
     const int t_start = std::min(t0_lat, t - 1), t_slice = std::min(ct, t - t_start);
-    if (st.lat_busy[st.lat_slot]) CUDA_CHECK(cudaEventSynchronize(st.lat_ev[st.lat_slot].ev));
-    float* stage = st.pinned_lat + std::size_t(st.lat_slot) * st.slot_stride_f;
-    int* pinned_kept = reinterpret_cast<int*>(stage + st.slot_elems);
-    std::memcpy(pinned_kept, kept_host, std::size_t(kept_count) * sizeof(int));
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_kept, pinned_kept, std::size_t(kept_count) * sizeof(int), cudaMemcpyHostToDevice, stream));
-    const std::size_t slice_bytes = std::size_t(t_slice) * lat_hw * sizeof(float);
-    for (int c = 0; c < k_latent_channels; ++c)
-      std::memcpy(stage + std::size_t(c) * t_slice * lat_hw, latent + (std::size_t(c) * t + t_start) * lat_hw, slice_bytes);
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_latent, stage, std::size_t(k_latent_channels) * slice_bytes, cudaMemcpyHostToDevice, stream));
-    CUDA_CHECK(cudaEventRecord(st.lat_ev[st.lat_slot].ev, stream));
-    st.lat_busy[st.lat_slot] = true;
-    st.lat_slot ^= 1;
+    CUDA_CHECK(cudaMemcpyAsync(pers.dev_kept, kept_host, std::size_t(kept_count) * sizeof(int),
+                               cudaMemcpyHostToDevice, c.stream));
+    const std::size_t slice_elems = std::size_t(t_slice) * lat_hw;
+    st.lat_stage.resize(std::size_t(k_latent_channels) * slice_elems);
+    for (int ch_c = 0; ch_c < k_latent_channels; ++ch_c) {
+      std::memcpy(st.lat_stage.data() + std::size_t(ch_c) * slice_elems,
+                  latent + (std::size_t(ch_c) * t + t_start) * lat_hw, slice_elems * sizeof(float));
+    }
+    uploader.upload(pers.dev_latent, st.lat_stage.data(), st.lat_stage.size() * sizeof(float), c.stream);
 
     if (p.tileshare) {
       if (is_int4)
-        run_chunk_tileshare<true>(st.ring, st.layer_ready, ch, st.pass_idx, p, ws, static_bytes, slot_bytes, t_slice,
-                                  ct, kept_count, stream);
+        run_chunk_tileshare<true>(c, st.ring, st.layer_ready, ch, st.pass_idx, p, pers, static_bytes, slot_bytes,
+                                  t_slice, ct);
       else
-        run_chunk_tileshare<false>(st.ring, st.layer_ready, ch, st.pass_idx, p, ws, static_bytes, slot_bytes, t_slice,
-                                   ct, kept_count, stream);
+        run_chunk_tileshare<false>(c, st.ring, st.layer_ready, ch, st.pass_idx, p, pers, static_bytes, slot_bytes,
+                                   t_slice, ct);
+      Bump sb = Bump::over(pers.dev_static, static_bytes);
+      const StaticWeights sw = carve_static(sb);
+      auto post_scope = c.scope();
+      auto canvas = c.alloc<__half>(p.kept_max * k_rgb_channels * p.H, p.W);
+      project_tileshare_to_canvas(c, p, pers, sw, ct, kept_count, canvas);
       if (ch == 0) st.ensure_out_u8();
-    } else {
-      const std::size_t tile_px_elems = std::size_t(kept_count) * k_rgb_channels * p.th * p.tw;
-      for (int tg = 0; tg < p.total_tiles; tg += p.B_max, ++st.pass_idx) {
-        const int B = std::min(p.B_max, p.total_tiles - tg);
-        launch_denorm_pack_tiles(ws.dev_latent, ws.dev_mean, ws.dev_std, ws.dev_tile_yx + tg * 2, B, t_slice, 0, ct,
-                                 h_lat, w_lat, p.th_lat, p.tw_lat, ws.dev_z, stream);
-        run_vit_batch(st.ring, st.layer_ready, is_int4, st.pass_idx, ws, static_bytes, slot_bytes, B, p.ff_slice, ct,
-                      p.th_lat, p.tw_lat, true, kept_count, ws.dev_tiles_px + std::size_t(tg) * tile_px_elems, nullptr, stream);
-      }
-      if (ch == 0) st.ensure_out_u8();
-      __half *strip = ws.dev_strip_a, *new_strip = ws.dev_strip_b;
-      int out_y = 0, out_x = 0;
-      blend_tiles_2d(p.ty, p.tx, p.th, p.tw, p.H, p.W, kept_count * k_rgb_channels,
-                     ws.dev_canvas, ws.dev_left, strip, new_strip, out_y, out_x, ws.dev_tiles_px, 0, p.total_tiles, stream);
+      emit_chunk_temporal(c, st, ch, canvas.data, part0_len, part1_len);
+      return;
     }
 
-    const std::size_t frame_elems = std::size_t(k_rgb_channels) * p.H * p.W;
-    if (p.still) { emit_decode_frames(st, ws.dev_canvas, 1, stream); return; }
-    if (part0_len > 0) {
-      if (st.has_prev_overlap) {
-        launch_blend_temporal(ws.dev_prev_overlap, ws.dev_canvas,
-                              std::min({st.prev_overlap_frames, part0_len, k_frame_overlap}), int(frame_elems), stream);
-        st.has_prev_overlap = false;
-      }
-      emit_decode_frames(st, ws.dev_canvas, part0_len, stream);
+    const std::size_t tile_px_elems = std::size_t(kept_count) * k_rgb_channels * p.th * p.tw;
+    for (int tg = 0; tg < p.total_tiles; tg += p.B_max, ++st.pass_idx) {
+      const int B = std::min(p.B_max, p.total_tiles - tg);
+      launch_denorm_pack_tiles(pers.dev_latent, pers.dev_mean, pers.dev_std, pers.dev_tile_yx + tg * 2, B, t_slice, 0,
+                               ct, h_lat, w_lat, p.th_lat, p.tw_lat, pers.dev_z, c.stream);
+      run_vit_batch(c, st.ring, st.layer_ready, is_int4, st.pass_idx, pers, static_bytes, slot_bytes, B, p.ff_slice,
+                    ct, p.th_lat, p.tw_lat, true, kept_count, pers.dev_tiles_px + std::size_t(tg) * tile_px_elems,
+                    nullptr);
     }
-    if (part1_len > 0) {
-      CUDA_CHECK(cudaMemcpyAsync(ws.dev_prev_overlap, ws.dev_canvas + std::size_t(part0_len) * frame_elems,
-                                 std::size_t(part1_len) * frame_elems * sizeof(__half), cudaMemcpyDeviceToDevice, stream));
-      st.has_prev_overlap = true, st.prev_overlap_frames = part1_len;
-    }
-    if (ch == p.num_chunks - 1 && st.has_prev_overlap) {
-      emit_decode_frames(st, ws.dev_prev_overlap, st.prev_overlap_frames, stream);
-      st.has_prev_overlap = false;
-    }
+    if (ch == 0) st.ensure_out_u8();
+    auto blend_scope = c.scope();
+    const BlendBuffers bb = carve_blend_buffers(c, p);
+    __half *strip = bb.strip_a.data, *new_strip = bb.strip_b.data;
+    int out_y = 0, out_x = 0;
+    blend_tiles_2d(p.ty, p.tx, p.th, p.tw, p.H, p.W, kept_count * k_rgb_channels, bb.canvas.data, bb.left.data, strip,
+                   new_strip, out_y, out_x, pers.dev_tiles_px, 0, p.total_tiles, c.stream);
+    emit_chunk_temporal(c, st, ch, bb.canvas.data, part0_len, part1_len);
   }
 };
 
-Decoder::Decoder(const std::filesystem::path& checkpoint, DecodePrecision precision) : impl_(std::make_unique<Impl>()) {
+Decoder::Decoder(const std::filesystem::path& checkpoint, DecodePrecision precision)
+    : impl_(std::make_unique<Impl>()) {
   impl_->is_int4 = (precision == DecodePrecision::int4);
   impl_->slot_bytes = layer_slot_bytes(impl_->is_int4);
   const Safetensors st(checkpoint);
-  read_into(st, "latents_mean", impl_->latents_mean.data(), k_latent_channels);
-  read_into(st, "latents_std", impl_->latents_std.data(), k_latent_channels);
+  load_float(st, "latents_mean", {k_latent_channels}, impl_->latents_mean.data(), k_latent_channels);
+  load_float(st, "latents_std", {k_latent_channels}, impl_->latents_std.data(), k_latent_channels);
 
-  impl_->layers_base_off = round_up(impl_->static_bytes, std::size_t(256));
-  impl_->pinned = pin_checked(impl_->layers_base_off + std::size_t(k_dec_layers) * impl_->slot_bytes,
+  impl_->layers_base_off_bytes = round_up(impl_->static_bytes, std::size_t(256));
+  impl_->pinned = pin_checked(impl_->layers_base_off_bytes + std::size_t(k_dec_layers) * impl_->slot_bytes,
                               "vae decoder weights");
   Bump sb = Bump::over(impl_->pinned->data(), impl_->static_bytes);
   const StaticWeights sw = carve_static(sb);
-  read_into(st, "post_quant_conv.weight", sw.post_q_w, k_latent_channels * k_latent_channels);
-  read_into(st, "post_quant_conv.bias", sw.post_q_b, k_latent_channels);
+  load_float(st, "post_quant_conv.weight", {k_latent_channels, k_latent_channels, 1, 1, 1}, sw.post_q_w,
+             std::size_t(k_latent_channels) * k_latent_channels);
+  load_float(st, "post_quant_conv.bias", {k_latent_channels}, sw.post_q_b, k_latent_channels);
   {
     std::vector<float> tmp_emb(std::size_t(k_dec_dim) * k_latent_channels);
-    read_into(st, "decoder.x_embedder.weight", tmp_emb.data(), tmp_emb.size());
+    load_float(st, "decoder.x_embedder.weight", {k_dec_dim, k_latent_channels}, tmp_emb.data(), tmp_emb.size());
     for (int ch = 0; ch < k_dec_dim; ++ch)
       for (int c = 0; c < k_latent_channels; ++c)
         sw.x_emb_w[std::size_t(c) * k_dec_dim + ch] = tmp_emb[std::size_t(ch) * k_latent_channels + c];
   }
-  read_into(st, "decoder.x_embedder.bias", sw.x_emb_b, k_dec_dim);
-  read_into(st, "decoder.register_tokens", sw.reg_tokens, std::size_t(k_dec_reg_tokens) * k_dec_dim);
-  read_into(st, "decoder.norm_out.weight", sw.norm_out_w, k_dec_dim);
-  read_into(st, "decoder.norm_out.bias", sw.norm_out_b, k_dec_dim);
-  read_into(st, "decoder.proj_out.weight", sw.proj_out_w, std::size_t(k_dec_proj_out_dim) * k_dec_dim);
-  read_into(st, "decoder.proj_out.bias", sw.proj_out_b, k_dec_proj_out_dim);
+  load_float(st, "decoder.x_embedder.bias", {k_dec_dim}, sw.x_emb_b, k_dec_dim);
+  load_float(st, "decoder.register_tokens", {1, k_dec_reg_tokens, k_dec_dim}, sw.reg_tokens,
+             std::size_t(k_dec_reg_tokens) * k_dec_dim);
+  load_float(st, "decoder.norm_out.weight", {k_dec_dim}, sw.norm_out_w, k_dec_dim);
+  load_float(st, "decoder.norm_out.bias", {k_dec_dim}, sw.norm_out_b, k_dec_dim);
+  load_float(st, "decoder.proj_out.weight", {k_dec_proj_out_dim, k_dec_dim}, sw.proj_out_w,
+             std::size_t(k_dec_proj_out_dim) * k_dec_dim);
+  load_float(st, "decoder.proj_out.bias", {k_dec_proj_out_dim}, sw.proj_out_b, k_dec_proj_out_dim);
 
   std::unique_ptr<W4WeightConverter> w4_conv;
   if (impl_->is_int4) w4_conv = std::make_unique<W4WeightConverter>();
 
   for (int l = 0; l < k_dec_layers; ++l) {
     const std::string p = "decoder.transformer_blocks." + std::to_string(l);
-    read_into(st, p + ".norm1.weight", sw.norm1 + std::size_t(l) * k_dec_dim, k_dec_dim);
-    read_into(st, p + ".norm2.weight", sw.norm2 + std::size_t(l) * k_dec_dim, k_dec_dim);
-    read_into(st, p + ".scale1", sw.scale1 + std::size_t(l) * k_dec_dim, k_dec_dim);
-    read_into(st, p + ".scale2", sw.scale2 + std::size_t(l) * k_dec_dim, k_dec_dim);
+    load_float(st, p + ".norm1.weight", {k_dec_dim}, sw.norm1 + std::size_t(l) * k_dec_dim, k_dec_dim);
+    load_float(st, p + ".norm2.weight", {k_dec_dim}, sw.norm2 + std::size_t(l) * k_dec_dim, k_dec_dim);
+    load_float(st, p + ".scale1", {k_dec_dim}, sw.scale1 + std::size_t(l) * k_dec_dim, k_dec_dim);
+    load_float(st, p + ".scale2", {k_dec_dim}, sw.scale2 + std::size_t(l) * k_dec_dim, k_dec_dim);
 
-    Bump lb = Bump::over(impl_->pinned->data() + impl_->layers_base_off + std::size_t(l) * impl_->slot_bytes, impl_->slot_bytes);
-    const LayerWeights lw = carve_layer(lb, impl_->is_int4);
-    auto load_lin = [&](const char* sub, const linear::Weight& w) {
+    Bump lb = Bump::over(impl_->pinned->data() + impl_->layers_base_off_bytes + std::size_t(l) * impl_->slot_bytes,
+                         impl_->slot_bytes);
+    const Layer lw = carve_layer(lb, impl_->is_int4);
+    auto load_lin = [&](const char* sub, const nn::Linear& lin) {
+      const linear::Weight& w = lin.w;
       const std::string key = p + sub;
-      read_into(st, key + ".bias", const_cast<__nv_bfloat16*>(w.bias), w.rows);
+      load_float(st, key + ".bias", {w.rows}, const_cast<__nv_bfloat16*>(w.bias), w.rows);
       if (w4_conv) {
-        w4_conv->load(st, key, w);
+        w4_conv->load(st, key, w, impl_->uploader);
       } else {
+        expect_tensor(st, key + ".weight", Dtype::i8, {w.rows, w.cols});
+        expect_scale_float(st, key + ".weight_scale", w.rows);
         read_into(st, key + ".weight", static_cast<std::int8_t*>(w.codes), std::size_t(w.rows) * w.cols);
         read_into(st, key + ".weight_scale", w.scale, w.rows);
       }
@@ -1149,35 +1229,36 @@ std::size_t Decoder::scratch_bytes(int t, int h, int w) const {
 DecodeTap Decoder::decode_tile(const float* post_quant_z, int t, int h, int w, void* scratch, std::size_t scratch_bytes,
                                cudaStream_t stream) const {
   const DecodePlan p = make_decode_plan(t, h, w, true);
-  const std::size_t limit =
+  const std::size_t limit_bytes =
       impl_->vram_budget_bytes > 0 ? std::min(impl_->vram_budget_bytes, scratch_bytes) : scratch_bytes;
   const bool resident =
-      limit >= measure_decode(p, impl_->static_bytes, impl_->slot_bytes, true, impl_->is_int4, false);
-  Bump b = Bump::over(scratch, scratch_bytes);
-  const DecodeScratch ws = carve_decode(b, p, impl_->static_bytes, impl_->slot_bytes, resident, impl_->is_int4, false);
+      limit_bytes >= measure_decode(p, impl_->static_bytes, impl_->slot_bytes, true, impl_->is_int4, false);
+  gpu::StreamSyncGuard stream_guard{stream};
+  nn::Ctx c = nn::Ctx::over(scratch, scratch_bytes, stream);
+  const PersistentDecode pers =
+      carve_persistent(c, p, impl_->static_bytes, impl_->slot_bytes, resident, impl_->is_int4);
 
-  CUDA_CHECK(cudaMemcpyAsync(ws.dev_static, impl_->pinned->data(), impl_->static_bytes, cudaMemcpyHostToDevice, stream));
+  CUDA_CHECK(cudaMemcpyAsync(pers.dev_static, impl_->pinned->data(), impl_->static_bytes, cudaMemcpyHostToDevice,
+                             stream));
   if (resident) {
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_layers, impl_->pinned->data() + impl_->layers_base_off,
+    CUDA_CHECK(cudaMemcpyAsync(pers.dev_layers, impl_->pinned->data() + impl_->layers_base_off_bytes,
                                std::size_t(k_dec_layers) * impl_->slot_bytes, cudaMemcpyHostToDevice, stream));
   }
   const std::size_t z_bytes = std::size_t(k_latent_channels) * t * h * w * sizeof(float);
-  if (z_bytes <= k_pinned_io_bytes) {
-    std::memcpy(impl_->pinned_io->data(), post_quant_z, z_bytes);
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_z, impl_->pinned_io->data(), z_bytes, cudaMemcpyHostToDevice, stream));
-  } else {
-    CUDA_CHECK(cudaMemcpyAsync(ws.dev_z, post_quant_z, z_bytes, cudaMemcpyHostToDevice, stream));
-  }
+  impl_->uploader.upload(pers.dev_z, post_quant_z, z_bytes, stream);
 
   Pieces ring_pieces;
   std::unique_ptr<Ring> ring;
   if (!resident) {
-    ring_pieces = impl_->build_pieces(1);
-    ring = std::make_unique<Ring>(ring_pieces, k_ring_slots, ws.dev_ring, stream);
+    ring_pieces = Pieces::uniform(impl_->pinned->data() + impl_->layers_base_off_bytes, impl_->slot_bytes,
+                                  k_dec_layers, 1);
+    ring = std::make_unique<Ring>(ring_pieces, k_ring_slots, pers.dev_ring, stream);
   }
   DecodeTap tap;
-  run_vit_batch(ring.get(), nullptr, impl_->is_int4, 0, ws, impl_->static_bytes, impl_->slot_bytes, 1, 1, t, h, w,
-                false, 0, nullptr, &tap, stream);
+  run_vit_batch(c, ring.get(), nullptr, impl_->is_int4, 0, pers, impl_->static_bytes, impl_->slot_bytes, 1, 1, t, h, w,
+                false, 0, nullptr, &tap);
+  impl_->uploader.drain();
+  stream_guard.dismiss();
   return tap;
 }
 
@@ -1185,47 +1266,48 @@ std::vector<std::uint8_t> Decoder::decode(const float* latent, int t, int h_lat,
                                           std::size_t scratch_bytes, cudaStream_t stream,
                                           std::vector<float>* frames_f32) const {
   const bool need_f32 = (frames_f32 != nullptr);
-  const std::size_t limit =
+  const std::size_t limit_bytes =
       impl_->vram_budget_bytes > 0 ? std::min(impl_->vram_budget_bytes, scratch_bytes) : scratch_bytes;
-  DecodeChoice choice =
-      select_decode_choice(t, h_lat, w_lat, impl_->static_bytes, impl_->slot_bytes, impl_->is_int4, limit, need_f32);
+  DecodeChoice choice = select_decode_choice(t, h_lat, w_lat, impl_->static_bytes, impl_->slot_bytes, impl_->is_int4,
+                                             limit_bytes, need_f32);
   DecodePlan& p = choice.plan;
   if (!p.tileshare && p.total_tiles > 1)
     log("[tela:perf]", "event=vae_tileshare_fallback reason=vram_budget impact=independent_tiles");
   const bool resident = choice.resident;
-  Bump b = Bump::over(scratch, scratch_bytes);
-  const DecodeScratch ws = carve_decode(b, p, impl_->static_bytes, impl_->slot_bytes, resident, impl_->is_int4, need_f32);
 
-  CudaEvent start_ev;
-  std::array<CudaEvent, k_dec_layers> layer_ready;
-  std::unique_ptr<CopyStream> copy_stream;
-  impl_->upload_decode_inputs(p, ws, resident, copy_stream, start_ev, layer_ready, stream);
+  nn::Ctx c = nn::Ctx::over(scratch, scratch_bytes, stream);
+  const PersistentDecode pers =
+      carve_persistent(c, p, impl_->static_bytes, impl_->slot_bytes, resident, impl_->is_int4);
+
+  gpu::Event start_ev;
+  std::array<gpu::Event, k_dec_layers> layer_ready;
+  gpu::Stream copy_stream;
+  impl_->upload_decode_inputs(p, pers, resident, copy_stream, start_ev, layer_ready, stream);
 
   Pieces ring_pieces;
   std::unique_ptr<Ring> ring;
   if (!resident) {
-    ring_pieces = p.tileshare ? impl_->build_tileshare_pieces(p.num_chunks, p.tile_groups, p.tileshare_k)
-                              : impl_->build_pieces(p.num_chunks * p.tile_groups);
-    ring = std::make_unique<Ring>(ring_pieces, k_ring_slots, ws.dev_ring, stream);
+    ring_pieces = p.tileshare
+                      ? impl_->build_tileshare_pieces(p.num_chunks, p.tile_groups, p.tileshare_k)
+                      : Pieces::uniform(impl_->pinned->data() + impl_->layers_base_off_bytes, impl_->slot_bytes,
+                                        k_dec_layers, p.num_chunks * p.tile_groups);
+    ring = std::make_unique<Ring>(ring_pieces, k_ring_slots, pers.dev_ring, stream);
   }
 
   std::vector<std::uint8_t> out_u8;
-  StreamSyncGuard stream_guard{stream};
+  gpu::StreamSyncGuard stream_guard{stream};
   D2hStager stager(impl_->pinned_io->data());
-  const std::size_t slot_elems = std::size_t(k_latent_channels) * p.T_chunk * std::size_t(h_lat) * w_lat;
-  const std::size_t slot_stride_f = round_up(slot_elems + 32, std::size_t(64));
-  DecodeChunkState state{.p = p, .ws = ws, .ring = ring.get(),
+  DecodeChunkState state{.p = p, .pers = pers, .ring = ring.get(),
                          .layer_ready = resident ? layer_ready.data() : nullptr,
                          .stager = stager, .out_u8 = out_u8, .frames_f32 = frames_f32,
-                         .out_f = output_frames(t),
-                         .pinned_lat = impl_->ensure_pinned_latent(2 * slot_stride_f * sizeof(float)),
-                         .slot_elems = slot_elems, .slot_stride_f = slot_stride_f};
-  for (int ch = 0; ch < p.num_chunks; ++ch) impl_->run_decode_chunk(state, ch, latent, t, h_lat, w_lat, stream);
+                         .out_f = output_frames(t)};
+  for (int ch = 0; ch < p.num_chunks; ++ch) impl_->run_decode_chunk(c, state, ch, latent, t, h_lat, w_lat);
 
   stager.flush_all();
   gpu::sync_download(stream);
-  stream_guard.synced = true;
-  if (copy_stream) gpu::sync_download(copy_stream->s);
+  impl_->uploader.drain();
+  stream_guard.dismiss();
+  if (copy_stream) gpu::sync_download(copy_stream);
   return out_u8;
 }
 

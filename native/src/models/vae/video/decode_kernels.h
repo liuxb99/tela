@@ -79,8 +79,6 @@ void launch_rms_norm_quant_int4(int rows, int group, const __half* x, const floa
 void launch_denorm_pack_tiles(const float* latent, const float* mean, const float* stdv,
                               const int* tile_yx, int B, int t_src, int t0_lat, int ct,
                               int h_lat, int w_lat, int th_lat, int tw_lat, float* dev_z, cudaStream_t stream);
-void launch_layernorm_patches(const __half* x, int total_patches, int num_patches, int rows_per_tile,
-                              const float* weight, const float* bias, __half* out, cudaStream_t stream);
 void launch_unpatchify_kept(const float* proj, const float* bias, const int* kept_frames, int kept_count, int n_tiles,
                             int T, int H, int W, __half* out, cudaStream_t stream, int t_off = 0, int t_cnt = 0);
 struct TileShareBlend {
@@ -107,6 +105,15 @@ void launch_copy_rect(const __half* src, int sh, int sw, int sy0, int sx0, __hal
 void launch_blend_temporal(const __half* prev, __half* cur, int ext, int CHW, cudaStream_t stream);
 void launch_finalize_frames(const __half* src, int F, int H, int W, std::uint8_t* out_u8, float* out_f32,
                             cudaStream_t stream);
+
+struct TileCoord {
+  int y0;
+  int x0;
+};
+
+void launch_extract_tiles(const void* raw_src, bool is_model_in, int valid_t, int height, int width,
+                          const TileCoord* coords, int count, int d, int th, int tw, __half* out,
+                          cudaStream_t stream);
 
 struct Tiles;
 
