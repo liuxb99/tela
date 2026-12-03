@@ -7,10 +7,8 @@
 #include "../text_encoder_test.h"
 #include "core/check.h"
 #include "core/ring.h"
-#include "models/text/config.h"
-#include "models/text/layer.h"
-#include "models/text/tokens.h"
-#include "models/text/weights.h"
+#include "models/qwen3vl/qwen3vl.h"
+#include "models/qwen3vl/qwen3vl_tokens.h"
 
 #include <cstdio>
 

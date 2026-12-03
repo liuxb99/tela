@@ -11,10 +11,10 @@
 #include "engine/request.h"
 #include "engine/stages.h"
 #include "kernels/linear/calibrate_int4.h"
-#include "models/dit/graph.h"
-#include "models/dit/hessian_capture.h"
-#include "models/dit/sampler.h"
-#include "models/vae/video/vae.h"
+#include "models/h3/dit_graph.h"
+#include "models/common/hessian.h"
+#include "models/h3/dit_sampler.h"
+#include "models/h3/video_vae.h"
 
 #include <algorithm>
 #include <chrono>

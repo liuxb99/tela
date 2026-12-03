@@ -8,7 +8,7 @@
 #include "kernels/linear/calibrate_int4.h"
 #include "kernels/linear/hessian_gptq.h"
 #include "kernels/linear/linear.h"
-#include "models/dit/hessian_capture.h"
+#include "models/common/hessian.h"
 
 #include <nlohmann/json.hpp>
 

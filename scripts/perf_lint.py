@@ -30,7 +30,7 @@ PIN_DIRS = (
     "native/src/nn/",
     "native/src/core/pinned_uploader.",
 )
-DIT_DIRS = ("native/src/models/dit/", "native/src/nn/")
+DIT_PREFIXES = ("native/src/models/h3/dit", "native/src/models/common/", "native/src/nn/")
 
 ALLOW_RE = re.compile(r"//\s*(?:perf-lint-ok:\s*(.+)|perf-lint:\s*allow\s*\(([^)]+)\))")
 STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"')
@@ -86,7 +86,7 @@ def scan_file(path: Path) -> list[Finding]:
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     out: list[Finding] = []
     in_block = in_encode = False
-    is_hot, is_dit, is_pin = rel.startswith(HOT_DIRS), rel.startswith(DIT_DIRS), rel.startswith(PIN_DIRS)
+    is_hot, is_dit, is_pin = rel.startswith(HOT_DIRS), rel.startswith(DIT_PREFIXES), rel.startswith(PIN_DIRS)
     is_codecs = rel == "native/src/engine/codecs.cpp"
 
     for idx, raw in enumerate(lines):
@@ -158,6 +158,7 @@ def scan_tree() -> tuple[list[Finding], dict[str, int]]:
     counts = {
         "h3_dit_files": 0,
         "nn_files": 0,
+        "common_files": 0,
         "hot_files": 0,
         "pin_files": 0,
         "codecs_files": 0,
@@ -170,10 +171,12 @@ def scan_tree() -> tuple[list[Finding], dict[str, int]]:
             if path.suffix not in {".cpp", ".cu", ".h", ".cuh"} or not path.is_file():
                 continue
             rel = path.relative_to(ROOT).as_posix()
-            if rel.startswith("native/src/models/dit/"):
+            if rel.startswith("native/src/models/h3/dit"):
                 counts["h3_dit_files"] += 1
             if rel.startswith("native/src/nn/"):
                 counts["nn_files"] += 1
+            if rel.startswith("native/src/models/common/"):
+                counts["common_files"] += 1
             if rel.startswith(HOT_DIRS):
                 counts["hot_files"] += 1
             if rel.startswith(PIN_DIRS):

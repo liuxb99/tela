@@ -5,7 +5,7 @@
 #include "gpu/profile.h"
 #include "kernels/linear/linear.h"
 #include "kernels/linear/nvfp4_format.h"
-#include "models/dit/model.h"
+#include "models/h3/dit.h"
 
 #include <atomic>
 #include <cstdint>
