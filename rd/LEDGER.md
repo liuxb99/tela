@@ -108,7 +108,7 @@
 - 速度現況：DiT 74.2s **已達第二階段 <80s 門檻**；單鏡全鏈 <100s 需消掉 TE load/encode（探针實驗進行中：rename-TE 強制 miss × env pin 判定）
 
 ### R07 serve 常駐模式 — **第一階段 <100s/鏡 達成（93.2s）**（2026-12-03）
-命令：`h3.exe serve --models … --checkpoint <int8_convrot> --lora pika_flex:1 --spark on --port 8765`；客戶端 POST /render JSON（prompt/out/seed/cfg/steps/size/frames/audio/refs[]，媒體欄位見 `apps/h3/serve.h parse_media_fields`）
+命令：`h3.exe serve --models … --checkpoint minimax_h3_ref2va_pruned_int8_convrot.safetensors全路径 --lora pika_h3_flex_ref2va_v1_bf16:1 --spark on --port 8765`（坑：`--lora` 名稱必須完整 stem，速記縮寫 `pika_flex` 會報 LoRA not found）；客戶端 POST /render JSON（prompt/out/seed/cfg/steps/size/frames/audio/refs[]，媒體欄位見 `apps/h3/serve.h parse_media_fields`）
 | 請求 | 條件 | wall | encode | sample | decode |
 |---|---|---|---|---|---|
 | 冷啟動 | 服務載入 | **341s 一次性** | — | — | — |

@@ -1,0 +1,100 @@
+# -*- coding: utf-8 -*-
+"""R11 驗收執行器：讀 manifest，串行 POST /render，ffprobe 驗證，寫 results.json。"""
+import sys, json, os, time, math, argparse, subprocess, urllib.request
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENDPOINT = 'http://127.0.0.1:8765/render'
+
+def ffprobe_video(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                        '-count_frames', '-show_entries',
+                        'stream=nb_read_frames,width,height:format=duration',
+                        '-print_format', 'json', path], capture_output=True)
+    try:
+        j = json.loads(r.stdout.decode('utf-8', 'replace') or '{}')
+    except Exception:
+        return None
+    st = (j.get('streams') or [{}])[0]
+    dur = (j.get('format') or {}).get('duration')
+    return dict(nb_frames=st.get('nb_read_frames'), w=st.get('width'),
+                h=st.get('height'), duration_s=float(dur) if dur else None)
+
+def median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    n = len(xs)
+    return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+
+def p95(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    k = 0.95 * (len(xs) - 1)
+    f, c = int(math.floor(k)), int(math.ceil(k))
+    return xs[f] if f == c else xs[f] + (xs[c] - xs[f]) * (k - f)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dry-run', action='store_true', help='只印計畫，不 POST')
+    args = ap.parse_args()
+
+    man = json.load(open(HERE + '/manifest.json', encoding='utf-8'))
+    results = []
+    for m in man:
+        frames = min(int(m['orig_nb_frames']), 124)
+        body = dict(prompt=m['prompt'], ref=m['ref'], size='832x480',
+                    frames=frames, seed=m['seed'], cfg=5.0, audio=m['audio'],
+                    guide=m.get('guide'), out=m['out'],
+                    frames_out=m['dir'] + '/frames',
+                    request=f"r11-{m['idx']:02d}-{m['job_id'][:20]}")
+        if args.dry_run:
+            print(f"[dry-run] {m['idx']:02d} POST {ENDPOINT} "
+                  f"audio={m['audio']} frames={frames} seed={m['seed']} "
+                  f"guide={'yes' if m.get('guide') else 'null'} out={m['out']}")
+            continue
+        t0 = time.time()
+        code, resp_ms, note = None, None, ''
+        try:
+            req = urllib.request.Request(
+                ENDPOINT, data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
+                headers={'Content-Type': 'application/json'}, method='POST')
+            with urllib.request.urlopen(req, timeout=900) as r:
+                code = r.status
+                raw = r.read().decode('utf-8', 'replace')
+            try:
+                resp_ms = json.loads(raw).get('elapsed_ms')
+            except Exception:
+                note = 'resp_not_json:' + raw[:120]
+        except Exception as e:
+            note = type(e).__name__ + ':' + str(e)[:160]
+        wall = round(time.time() - t0, 2)
+        v = ffprobe_video(m['out']) if os.path.isfile(m['out']) else None
+        rec = dict(idx=m['idx'], job_id=m['job_id'], audio=m['audio'],
+                   frames_req=frames, http_code=code, wall_s=wall,
+                   resp_elapsed_ms=resp_ms, note=note, out=m['out'],
+                   verify=v, ok=bool(v and v.get('duration_s') and str(v.get('nb_frames', '')).isdigit()
+                                    and int(v['nb_frames']) > 0))
+        results.append(rec)
+        print(f"{m['idx']:02d} http={code} wall={wall}s resp_ms={resp_ms} "
+              f"verify={v} ok={rec['ok']}" + (' note=' + note if note else ''))
+
+    if args.dry_run:
+        print(f"dry-run 計畫共 {len(man)} 鏡")
+        return
+    walls = [r['wall_s'] for r in results if r['http_code'] == 200]
+    summary = dict(shots=len(results), fail_count=sum(1 for r in results if not r['ok']),
+                   median_wall_s=median(walls), p95_wall_s=p95(walls),
+                   median_resp_ms=median([r['resp_elapsed_ms'] for r in results
+                                          if r.get('resp_elapsed_ms') is not None]))
+    json.dump(dict(summary=summary, results=results),
+              open(HERE + '/results.json', 'w', encoding='utf-8'),
+              ensure_ascii=False, indent=1)
+    print('summary:', json.dumps(summary, ensure_ascii=False))
+
+if __name__ == '__main__':
+    main()
