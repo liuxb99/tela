@@ -2,6 +2,7 @@
 
 #include "core/arena.h"
 #include "core/ring.h"
+#include "models/vae/audio/resample.h"
 
 #include <cuda_runtime.h>
 
@@ -9,7 +10,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace h3::audio_vae {
@@ -24,13 +27,18 @@ struct Wave {
   std::vector<float> samples;
 };
 
-Wave resample(const float* pcm, int count, int channels, int rate);
+inline Wave resample(const float* pcm, int count, int channel_count, int rate) {
+  if (channel_count < 1 || channel_count > 2)
+    throw std::invalid_argument("resample: the sound needs one or two channels");
+  media::ResampledAudio r = media::resample_polyphase(pcm, count, channel_count, rate, streams, sample_rate);
+  return {r.count, std::move(r.samples)};
+}
 
 struct Crop {
   int first_sample = 0, steps = 0;
 };
 
-Crop reference_crop(int count);
+inline Crop reference_crop(int count) { return {(count % step_samples) / 2, count / step_samples}; }
 
 enum class Math : std::uint8_t { fp32, tf32 };
 
@@ -124,9 +132,7 @@ struct DecoderHostModel : DecoderLayout {
 };
 
 std::size_t scratch_bytes(int steps);
-
 std::size_t scratch_bytes(const HostModel& model, int steps);
-
 std::size_t decode_scratch_bytes(const DecoderHostModel& model, int steps);
 
 struct Stage {

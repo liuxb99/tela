@@ -155,9 +155,11 @@ foreach(spec "text_encoder:models/text" "vae:models/vae/video" "audio_vae:models
     target_link_libraries(h3_engine PUBLIC h3_${target})
   endif()
 endforeach()
-if(TARGET h3_vae)
-  target_link_libraries(h3_vae PUBLIC h3_nn)
-endif()
+foreach(target vae audio_vae)
+  if(TARGET h3_${target})
+    target_link_libraries(h3_${target} PUBLIC h3_nn)
+  endif()
+endforeach()
 
 add_library(h3 SHARED $<TARGET_OBJECTS:h3_engine>)  # the C API for servers and other languages
 target_include_directories(h3 PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
