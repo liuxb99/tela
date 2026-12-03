@@ -1,0 +1,63 @@
+[0/2] Re-checking globbed directories...
+[1/65] Linking CXX shared library tela_w4a4.dll
+[2/65] Linking CXX executable test_model_linears.exe
+[3/65] Linking CXX executable test_lora_kohya.exe
+[4/65] Linking CXX executable test_layout_regroup.exe
+[5/65] Linking CXX executable test_vae_fit.exe
+[6/65] Linking CXX executable test_text_encoder_tokenizer.exe
+[7/65] Linking CXX executable test_text_encoder_tokens.exe
+[8/65] Linking CXX executable test_kernels_w4a4_c.exe
+[9/65] Linking CXX executable test_gpu_read.exe
+[10/65] Linking CXX executable test_core_heap.exe
+[11/65] Linking CXX executable test_kernels_attn_oracle.exe
+[12/65] Linking CXX executable test_kernels_attn_dense.exe
+[13/65] Linking CXX executable test_kernels_attn_spark.exe
+[14/65] Linking CXX executable test_kernels_embed.exe
+[15/65] Linking CXX executable test_kernels_linear_int4_hsvd.exe
+[16/65] Linking CXX executable test_kernels_conv_prepare.exe
+[17/65] Linking CXX executable test_model_sampler_names.exe
+[18/65] Linking CXX executable test_model_modulation.exe
+[19/65] Linking CXX executable test_model_w4a4_checkpoint.exe
+[20/65] Linking CXX executable test_model_pih3_adapter.exe
+[21/65] Linking CXX executable test_gpu_pick.exe
+[22/65] Linking CXX executable test_engine_serve.exe
+[23/65] Linking CXX executable test_plan_make.exe
+[24/65] Linking CXX executable test_model_pdd.exe
+[25/65] Linking CXX executable test_engine_request.exe
+[26/65] Linking CXX executable test_kernels_nvfp4_format.exe
+[27/65] Linking CXX executable test_engine_preview.exe
+[28/65] Linking CXX executable test_kernels_flash.exe
+[29/65] Linking CXX executable test_kernels_linear_bf16.exe
+[30/65] Linking CXX executable test_kernels_linear_int4.exe
+[31/65] Linking CXX executable test_kernels_linear_norm.exe
+[32/65] Linking CXX executable test_core_ring.exe
+[33/65] Linking CXX executable test_kernels_linear_int8.exe
+[34/65] Linking CXX executable test_kernels_linear_nvfp4.exe
+[35/65] Linking CXX executable test_audio_vae_decode.exe
+[36/65] Linking CXX executable test_kernels_norm.exe
+[37/65] Linking CXX executable test_kernels_linear_w4a8.exe
+[38/65] Linking CXX executable test_lora_ref_branch.exe
+[39/65] Linking CXX shared library h3.dll
+FAILED: [code=4294967295] h3.dll h3.lib 
+C:\WINDOWS\system32\cmd.exe /C "cd . && "C:\Program Files\CMake\bin\cmake.exe" -E vs_link_dll --msvc-ver=1951 --intdir=CMakeFiles\h3.dir --rc="C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\rc.exe" --mt="C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\mt.exe" --manifests  -- "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x64\link.exe" /nologo CMakeFiles\h3_engine.dir\src\engine\banner.cpp.obj CMakeFiles\h3_engine.dir\src\engine\c_api.cpp.obj CMakeFiles\h3_engine.dir\src\engine\cache.cpp.obj CMakeFiles\h3_engine.dir\src\engine\codecopsd.cpp.obj CMakeFiles\h3_engine.dir\src\engine\codecs.cpp.obj CMakeFiles\h3_engine.dir\src\engine\engine.cpp.obj CMakeFiles\h3_engine.dir\src\engine\geometry.cpp.obj CMakeFiles\h3_engine.dir\src\engine\media.cpp.obj CMakeFiles\h3_engine.dir\src\engine\options.cpp.obj CMakeFiles\h3_engine.dir\src\engine\pack.cpp.obj CMakeFiles\h3_engine.dir\src\engine\request.cpp.obj  /out:h3.dll /implib:h3.lib /pdb:h3.pdb /dll /version:0.0 /machine:x64 /INCREMENTAL:NO -LIBPATH:C:\PROGRA~1\NVIDIA~2\CUDA\v13.3\lib\x64 h3_model.lib  h3_text_encoder.lib  h3_vae.lib  h3_audio_vae.lib  h3_plan.lib  h3_layout.lib  h3_lora.lib  h3_gpu.lib  h3_kernels.lib  h3_core.lib  "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cudart.lib"  "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cublasLt.lib"  cudadevrt.lib  cudart.lib  kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib && cd ."
+LINK: command "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x64\link.exe /nologo CMakeFiles\h3_engine.dir\src\engine\banner.cpp.obj CMakeFiles\h3_engine.dir\src\engine\c_api.cpp.obj CMakeFiles\h3_engine.dir\src\engine\cache.cpp.obj CMakeFiles\h3_engine.dir\src\engine\codecopsd.cpp.obj CMakeFiles\h3_engine.dir\src\engine\codecs.cpp.obj CMakeFiles\h3_engine.dir\src\engine\engine.cpp.obj CMakeFiles\h3_engine.dir\src\engine\geometry.cpp.obj CMakeFiles\h3_engine.dir\src\engine\media.cpp.obj CMakeFiles\h3_engine.dir\src\engine\options.cpp.obj CMakeFiles\h3_engine.dir\src\engine\pack.cpp.obj CMakeFiles\h3_engine.dir\src\engine\request.cpp.obj /out:h3.dll /implib:h3.lib /pdb:h3.pdb /dll /version:0.0 /machine:x64 /INCREMENTAL:NO -LIBPATH:C:\PROGRA~1\NVIDIA~2\CUDA\v13.3\lib\x64 h3_model.lib h3_text_encoder.lib h3_vae.lib h3_audio_vae.lib h3_plan.lib h3_layout.lib h3_lora.lib h3_gpu.lib h3_kernels.lib h3_core.lib C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cudart.lib C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cublasLt.lib cudadevrt.lib cudart.lib kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib /MANIFEST:EMBED,ID=2" failed (exit code 1104) with the following output:
+   正在建立程式庫 h3.lib 和物件 h3.exp
+LINK : fatal error LNK1104: 無法開啟檔案 'h3.exp'
+[40/65] Linking CXX executable test_kernels_attn_reblock.exe
+[41/65] Linking CXX executable test_audio_vae_encode.exe
+[42/65] Linking CXX executable test_kernels_embed_golden.exe
+[43/65] Linking CXX executable test_plan_cache.exe
+[44/65] Linking CXX executable test_model_block.exe
+[45/65] Linking CXX executable test_model_sampler.exe
+[46/65] Linking CXX executable test_kernels_linear_bf16_golden.exe
+[47/65] Linking CXX executable test_kernels_norm_golden.exe
+[48/65] Linking CXX executable test_model_lora_fold.exe
+[49/65] Linking CXX executable test_model_load.exe
+[50/65] Linking CXX executable test_kernels_conv_convolve.exe
+[51/65] Linking CXX executable test_engine_render.exe
+[52/65] Linking CXX executable test_model_reuse.exe
+[53/65] Linking CXX executable h3.exe
+[54/65] Linking CXX executable test_vae_image.exe
+[55/65] Linking CXX executable test_kernels_linear_int8_golden.exe
+[56/65] Linking CXX executable test_text_encoder_encode.exe
+ninja: build stopped: subcommand failed.

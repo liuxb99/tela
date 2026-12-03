@@ -1,0 +1,81 @@
+{
+  "abi_version": 2,
+  "assets": {
+    "act_scales": "D:\\AI-Design\\tela-native\\native\\build\\sm120\\../../assets/h3-act-scales.safetensors",
+    "default_preset": "D:\\AI-Design\\tela-native\\native\\presets\\default.txt"
+  },
+  "cache": {
+    "dir": "C:\\Users\\cyliu99\\.cache\\h3\\w4a4",
+    "keys": [],
+    "writable": true
+  },
+  "gpu": {
+    "cc": 120,
+    "device": 0,
+    "driver_version": 13030,
+    "max_resident_blocks": {
+      "12gb": 36,
+      "16gb": 50,
+      "24gb": 50,
+      "6gb": 7,
+      "8gb": 17
+    },
+    "name": "RTX 5060 Ti",
+    "ok": true,
+    "runtime_version": 13030,
+    "support": "supported",
+    "vram_free_mb": 15172,
+    "vram_total_mb": 16310
+  },
+  "host": {
+    "ram_avail_mb": 20887,
+    "ram_total_mb": 64837
+  },
+  "media": {
+    "ffmpeg": true,
+    "ffprobe": true,
+    "version": "ffmpeg version 8.1.2 Copyright (c) 2000-2026 the FFmpeg developers"
+  },
+  "models": {
+    "audio_vae": true,
+    "checkpoints": [
+      {
+        "bytes": 16005009056,
+        "format": "INT8",
+        "name": "minimax_h3_fl2va_hyperflow_flash_14b-int8_convrot.safetensors"
+      },
+      {
+        "bytes": 34038892334,
+        "format": "INT8",
+        "name": "minimax_h3_fl2va_int8_convrot.safetensors"
+      },
+      {
+        "bytes": 11663443448,
+        "format": "NVFP4",
+        "name": "minimax_h3_fl2va_nvfp4_dmitrydb.safetensors"
+      },
+      {
+        "bytes": 20970379616,
+        "format": "INT8",
+        "name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
+      },
+      {
+        "bytes": 34038894550,
+        "format": "INT8",
+        "name": "minimax_h3_ref2va_int8_convrot.safetensors"
+      },
+      {
+        "bytes": 20970379616,
+        "format": "INT8",
+        "name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+      }
+    ],
+    "dir": "D:/Comfy-Desktop/ComfyUI-Shared/models",
+    "image_vae": "",
+    "text_encoder": false,
+    "video_vae_dec": true,
+    "video_vae_dec_file": "minimax_h3_video_vae_int8_convrot.safetensors",
+    "video_vae_enc": true
+  },
+  "ok": false
+}

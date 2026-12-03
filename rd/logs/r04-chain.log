@@ -1,0 +1,22 @@
+### ARM A_int8 start=11:07:43 ckpt=D:/Comfy-Desktop/ComfyUI-Shared/models/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors extras=
+   : = +####   gpu        RTX 5060 Ti (sm_120, 17.1 GB) | int8.base.mma_fp8.mma_fp8
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (decode_vram); text_weights_unpinned(x1: host_ram_budget_mmap); text_d2h_pageable(x1: low_host_ram)
+  -> exit=0 wall=513s render_exit=0 wall_s=513
+### ARM B_w4a8 start=11:16:16 ckpt=D:/Comfy-Desktop/ComfyUI-Shared/models/diffusion_models/r04_int4_from_int8.safetensors extras=
+w4a4 self-contained (11.8 GB · loaded in 25.29 s · r04_int4_from_int8.safetensors)
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); text_weights_unpinned(x1: host_ram_budget_mmap)
+  -> exit=0 wall=379s render_exit=0 wall_s=379
+### ARM C_nvfp4 start=11:22:35 ckpt=D:/Comfy-Desktop/ComfyUI-Shared/models/diffusion_models/r04_nvfp4_from_int8.safetensors extras=--quant dit=nvfp4
+nvfp4 loaded (12.53 GB · 134.41 s · hadamard=none · smooth=on · resident=50/50 · r04_nvfp4_from_int8.safetensors)
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); text_weights_unpinned(x1: host_ram_budget_mmap)
+  -> exit=0 wall=352s render_exit=0 wall_s=352
+### ARM D_nvfp4a8 start=11:28:27 ckpt=D:/Comfy-Desktop/ComfyUI-Shared/models/diffusion_models/r04_nvfp4_from_int8.safetensors extras=--quant dit=nvfp4a8
+nvfp4 loaded (12.53 GB · 134.50 s · hadamard=none · smooth=on · resident=50/50 · r04_nvfp4_from_int8.safetensors)
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); text_weights_unpinned(x1: host_ram_budget_mmap)
+  -> exit=0 wall=412s render_exit=0 wall_s=412
+### CHAIN DONE 11:35:19
+A_int8|0|513|int8.base.mma_fp8.mma_fp8 | perf=('111934.462400', '151153.376400', '15764.356600', '291.681607')
+B_w4a8|0|379|int8.safetensors | perf=('163544.611900', '161479.503600', '15721.423700', '351.048847')
+C_nvfp|0|352|int8.safetensors | perf=('50201.255500', '138627.862500', '15713.688600', '214.612387')
+D_nvfp|0|412|int8.safetensors | perf=('52838.952800', '175580.708600', '15764.246100', '273.952790')
+chain_exit=0

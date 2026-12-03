@@ -1,0 +1,23 @@
+dit_load budget_mib=14404 refiner=pinned resident=27/50 heap_mapped_mib=10046.0 heap_used_mib=18555.6
+  . : = +###   sfumato - tela v0.3.2  ready in 439.7 s
+   : = +####   gpu        RTX 5060 Ti (sm_120, 17.1 GB) | int8.base.mma_fp8.mma_fp8
+  . : = +###   weights    minimax_h3_ref2va_pruned_int8_convrot | 19.5 GB streamed (27/50)
+   : = +####   LoRAs      none
+  . : = +###   attention  dense
+               memory     10.5 GB of 17.1 GB in use | arena 0.0 GB
+text_encoder prefix=miss
+tela: GPU 0 (RTX 5060 Ti) out of memory: 5.5 / 15.9 GiB free (10.2 GiB used) [cudaMemGetInfo(&free_vram, &total_vram)]
+
+  top processes holding VRAM on GPU 0:
+    PID              VRAM  PROCESS
+    2020              n/a  [Insufficient Permissions]
+    8460              n/a  fdm.exe
+    9748              n/a  explorer.exe
+    10068             n/a  wetype_update.exe
+    11152             n/a  WindowsTerminal.exe
+    11496             n/a  CrossDeviceResume.exe
+    15188             n/a  msedgewebview2.exe
+    17136             n/a  TextInputHost.exe
+    ... and 4 more
+
+  lower --vram-budget (e.g. 6gb/12gb) or pass --device <n>

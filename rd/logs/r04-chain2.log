@@ -1,0 +1,4 @@
+== A2_int8 done [tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+== C2_nvfp4 done [tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+== D2_nvfp4a8 done [tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+chain2_exit=0

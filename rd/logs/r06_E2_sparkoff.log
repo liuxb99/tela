@@ -1,0 +1,20 @@
+dit_load budget_mib=14404 refiner=pinned resident=27/50 heap_mapped_mib=10046.0 heap_used_mib=18555.6
+  . : = +###   sfumato - tela v0.3.2  ready in 337.1 s
+   : = +####   gpu        RTX 5060 Ti (sm_120, 17.1 GB) | int8.base.mma_fp8.mma_fp8
+  . : = +###   weights    minimax_h3_ref2va_pruned_int8_convrot | 19.5 GB streamed (27/50)
+   : = +####   LoRAs      pika_h3_flex_ref2va_v1_bf16 1.0 fold
+  . : = +###   attention  dense
+               memory     10.5 GB of 17.1 GB in use | arena 0.0 GB
+text_encoder prefix=miss
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+cache prompt=miss sheet=miss guide=miss sound=miss
+codecs evicted text_encoder after encode
+video_vae loaded ViT3DDecoder file=minimax_h3_video_vae_int8_convrot.safetensors prec=int8
+dit_stream resident=30/50 streamed=20 ring_mib=739.2 arena_mib=3238.3 heap_mib=11156.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=110967.3 sheet_ms=226.4 guide_ms=5691.1 sound_ms=1809.6 pack_ms=140.0 restore_ms=6918.5 sample_ms=91776.1 decode_ms=5816.7
+render · render · 5.2 s at 0.38 MP · 227.7 s (DiT 91.7 · encode 119.6 · decode 5.8 · other 10.6) · 44.1 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=0 streamed_blocks=20/50 overlap_encode=OFF enc=119.62s dit=91.67s vae=5.82s total=227.72s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); text_weights_unpinned(x1: host_ram_budget_mmap)
+clip i=1/1 guide=D:/AI-Design/tela-native/rd/r05/guide.mp4 out=D:/AI-Design/tela-native/rd/out\r06_E2_sparkoff.mp4 hit=0 encode_ms=119620.595000 sample_ms=91776.141600 decode_ms=5816.650600 s=228.534479

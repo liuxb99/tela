@@ -1,0 +1,689 @@
+[0/2] Re-checking globbed directories...
+[1/265] Building CXX object CMakeFiles\h3_core.dir\src\core\log.cpp.obj
+[2/265] Building CXX object CMakeFiles\h3_core.dir\src\core\arena.cpp.obj
+[3/265] Building CXX object CMakeFiles\h3_core.dir\src\core\ring.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[4/265] Building CXX object CMakeFiles\h3_core.dir\src\core\os.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[5/265] Building CXX object CMakeFiles\h3_core.dir\src\core\perf.cpp.obj
+[6/265] Building CXX object CMakeFiles\h3_core.dir\src\core\check.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[7/265] Building CXX object CMakeFiles\h3_core.dir\src\core\safetensors.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[8/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\reuse.cu.obj
+reuse.cu
+tmpxft_0000d2a4_00000000-10_reuse.cudafe1.cpp
+[9/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\route.cu.obj
+route.cu
+tmpxft_0000faac_00000000-10_route.cudafe1.cpp
+[10/265] Building CXX object CMakeFiles\h3_kernels.dir\src\kernels\linear\blas.cpp.obj
+[11/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\attn.cu.obj
+attn.cu
+tmpxft_0001068c_00000000-10_attn.cudafe1.cpp
+[12/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\prepare.cu.obj
+prepare.cu
+tmpxft_00004094_00000000-10_prepare.cudafe1.cpp
+[13/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\quantize.cu.obj
+quantize.cu
+tmpxft_000091f0_00000000-10_quantize.cudafe1.cpp
+[14/265] Building CXX object CMakeFiles\h3_kernels.dir\src\kernels\linear\linear.cpp.obj
+[15/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\embed\embed.cu.obj
+embed.cu
+tmpxft_0000d920_00000000-10_embed.cudafe1.cpp
+[16/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\spark.cu.obj
+spark.cu
+tmpxft_0000b0c4_00000000-10_spark.cudafe1.cpp
+[17/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\summarize.cu.obj
+summarize.cu
+tmpxft_0000a390_00000000-10_summarize.cudafe1.cpp
+[18/265] Building CUDA object CMakeFiles\h3_core.dir\src\core\heap.cu.obj
+heap.cu
+tmpxft_000090d0_00000000-10_heap.cudafe1.cpp
+[19/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\conv\prepare.cu.obj
+prepare.cu
+tmpxft_000106e8_00000000-10_prepare.cudafe1.cpp
+[20/265] Linking CXX static library h3_core.lib
+[21/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\chunked.cu.obj
+chunked.cu
+tmpxft_00005040_00000000-10_chunked.cudafe1.cpp
+[22/265] Building CXX object CMakeFiles\h3_layout.dir\src\layout\layout.cpp.obj
+[23/265] Linking CXX static library h3_layout.lib
+[24/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\exact.cu.obj
+exact.cu
+tmpxft_00010ce8_00000000-10_exact.cudafe1.cpp
+[25/265] Building CXX object CMakeFiles\h3_plan.dir\src\plan\dense.cpp.obj
+[26/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\bf16.cu.obj
+bf16.cu
+tmpxft_00001c38_00000000-10_bf16.cudafe1.cpp
+[27/265] Building CXX object CMakeFiles\h3_gpu.dir\src\gpu\profile.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[28/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\flash\flash.cu.obj
+flash.cu
+tmpxft_00010d74_00000000-10_flash.cudafe1.cpp
+[29/265] Building CXX object CMakeFiles\h3_plan.dir\src\plan\make.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[30/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\dense.cu.obj
+dense.cu
+tmpxft_0000b810_00000000-10_dense.cudafe1.cpp
+[31/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\reblock.cu.obj
+reblock.cu
+tmpxft_0001096c_00000000-10_reblock.cudafe1.cpp
+[32/265] Building CXX object CMakeFiles\h3_lora.dir\src\lora\stack.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[33/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\w4a8_swiglu.cu.obj
+w4a8_swiglu.cu
+tmpxft_00007f14_00000000-10_w4a8_swiglu.cudafe1.cpp
+[34/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\norm\norm.cu.obj
+norm.cu
+tmpxft_00008b58_00000000-10_norm.cudafe1.cpp
+[35/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\int4_swiglu.cu.obj
+int4_swiglu.cu
+tmpxft_0000e188_00000000-10_int4_swiglu.cudafe1.cpp
+[36/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\block.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[37/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\evaluate.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[38/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\modulation.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[39/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\names.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[40/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\refiner.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[41/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\calibrate_int4.cu.obj
+calibrate_int4.cu
+tmpxft_0000fe80_00000000-10_calibrate_int4.cudafe1.cpp
+[42/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\weights_nvfp4.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[43/265] Building CUDA object CMakeFiles\h3_plan.dir\src\plan\spark.cu.obj
+spark.cu
+tmpxft_0000ed88_00000000-10_spark.cudafe1.cpp
+[44/265] Building CUDA object CMakeFiles\h3_plan.dir\src\plan\cache.cu.obj
+cache.cu
+tmpxft_00006d40_00000000-10_cache.cudafe1.cpp
+[45/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\sampler.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[46/265] Building CUDA object CMakeFiles\h3_lora.dir\src\lora\fold.cu.obj
+fold.cu
+tmpxft_000111a0_00000000-10_fold.cudafe1.cpp
+[47/265] Building CUDA object CMakeFiles\h3_lora.dir\src\lora\branch.cu.obj
+branch.cu
+tmpxft_0000b690_00000000-10_branch.cudafe1.cpp
+[48/265] Building CXX object CMakeFiles\h3_text_encoder.dir\src\models\text\layer.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[49/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\weights_w4a4.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[50/265] Building CXX object CMakeFiles\h3_text_encoder.dir\src\models\text\tokens.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[51/265] Building CUDA object CMakeFiles\h3_lora.dir\src\lora\ref_branch.cu.obj
+ref_branch.cu
+tmpxft_00004498_00000000-10_ref_branch.cudafe1.cpp
+[52/265] Building CUDA object CMakeFiles\h3_kernels_120a.dir\src\kernels\linear\nvfp4_gemm_120a.cu.obj
+nvfp4_gemm_120a.cu
+tmpxft_0000fe0c_00000000-10_nvfp4_gemm_120a.cudafe1.cpp
+[53/265] Building CXX object CMakeFiles\h3_text_encoder.dir\src\models\text\vision.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[54/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\windowed.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[55/265] Building CXX object CMakeFiles\h3_text_encoder.dir\src\models\text\encoder.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[56/265] Building CXX object CMakeFiles\h3_vae.dir\src\models\vae\video\decode.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[57/265] Building CXX object CMakeFiles\h3_text_encoder.dir\src\models\text\weights.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[58/265] Building CXX object CMakeFiles\h3_model.dir\src\models\dit\weights.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[59/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\int4_gemm.cu.obj
+int4_gemm.cu
+tmpxft_00000858_00000000-10_int4_gemm.cudafe1.cpp
+[60/265] Building CXX object CMakeFiles\h3_vae.dir\src\models\vae\video\fit.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[61/265] Building CXX object CMakeFiles\h3_text_encoder.dir\src\models\text\tokenizer.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[62/265] Building CXX object CMakeFiles\h3_vae.dir\src\models\vae\video\tile.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[63/265] Building CXX object CMakeFiles\h3_audio_vae.dir\src\models\vae\audio\resample.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[64/265] Building CUDA object CMakeFiles\h3_model.dir\src\models\dit\dwd_head.cu.obj
+dwd_head.cu
+tmpxft_0001076c_00000000-10_dwd_head.cudafe1.cpp
+[65/265] Building CUDA object CMakeFiles\h3_model.dir\src\models\dit\sampler.cu.obj
+sampler.cu
+tmpxft_000094a8_00000000-10_sampler.cudafe1.cpp
+[66/265] Building CXX object CMakeFiles\h3_audio_vae.dir\src\models\vae\audio\weights.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[67/265] Building CUDA object CMakeFiles\h3_text_encoder.dir\src\models\text\vision.cu.obj
+vision.cu
+tmpxft_0000e53c_00000000-10_vision.cudafe1.cpp
+[68/265] Building CUDA object CMakeFiles\h3_vae.dir\src\models\vae\video\decode_attn.cu.obj
+decode_attn.cu
+tmpxft_0000ae78_00000000-10_decode_attn.cudafe1.cpp
+[69/265] Building CUDA object CMakeFiles\h3_vae.dir\src\models\vae\video\decode_quant.cu.obj
+decode_quant.cu
+tmpxft_0000a3dc_00000000-10_decode_quant.cudafe1.cpp
+[70/265] Building CUDA object CMakeFiles\h3_vae.dir\src\models\vae\video\decode_patch.cu.obj
+decode_patch.cu
+tmpxft_0000d118_00000000-10_decode_patch.cudafe1.cpp
+[71/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\banner.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[72/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\c_api.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[73/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\codecopsd.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[74/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\cache.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[75/265] Building CUDA object CMakeFiles\h3_vae.dir\src\models\vae\video\decode_w4a4.cu.obj
+decode_w4a4.cu
+tmpxft_00001858_00000000-10_decode_w4a4.cudafe1.cpp
+[76/265] Building CUDA object CMakeFiles\h3_text_encoder.dir\src\models\text\layer.cu.obj
+layer.cu
+tmpxft_0000195c_00000000-10_layer.cudafe1.cpp
+[77/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\geometry.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[78/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\pack.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[79/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\request.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[80/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\media.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[81/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\options.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[82/265] Building CXX object CMakeFiles\tela_w4a4.dir\src\core\check.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[83/265] Building CUDA object CMakeFiles\h3_vae.dir\src\models\vae\video\encode.cu.obj
+encode.cu
+tmpxft_00004b28_00000000-10_encode.cudafe1.cpp
+[84/265] Building CXX object CMakeFiles\tela_w4a4.dir\src\core\os.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[85/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\engine.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[86/265] Building CXX object CMakeFiles\tela_w4a4.dir\src\kernels\linear\blas.cpp.obj
+[87/265] Building CUDA object CMakeFiles\h3_audio_vae.dir\src\models\vae\audio\decode.cu.obj
+decode.cu
+tmpxft_00011004_00000000-10_decode.cudafe1.cpp
+[88/265] Building CUDA object CMakeFiles\h3_vae.dir\src\models\vae\video\image_vae.cu.obj
+image_vae.cu
+tmpxft_0000b918_00000000-10_image_vae.cudafe1.cpp
+[89/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\w4a8_gemm.cu.obj
+w4a8_gemm.cu
+tmpxft_0000eaec_00000000-10_w4a8_gemm.cudafe1.cpp
+[90/265] Building CXX object CMakeFiles\h3-cli.dir\apps\h3\preview.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[91/265] Building CXX object CMakeFiles\h3_engine.dir\src\engine\codecs.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[92/265] Building CXX object CMakeFiles\h3-bench.dir\apps\bench\main.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[93/265] Building CXX object CMakeFiles\h3-validate.dir\apps\validate\main.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[94/265] Building CUDA object CMakeFiles\h3_audio_vae.dir\src\models\vae\audio\encode.cu.obj
+encode.cu
+tmpxft_00010b00_00000000-10_encode.cudafe1.cpp
+[95/265] Building CXX object CMakeFiles\test_audio_vae_resample.dir\tests\cpu\audio_vae_resample.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[96/265] Building CXX object CMakeFiles\test_core_oom_report.dir\tests\cpu\core_oom_report.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[97/265] Building CXX object CMakeFiles\test_core_arena.dir\tests\cpu\core_arena.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[98/265] Building CXX object CMakeFiles\test_core_os.dir\tests\cpu\core_os.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[99/265] Building CXX object CMakeFiles\test_core_safetensors.dir\tests\cpu\core_safetensors.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[100/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\nvfp4_quant.cu.obj
+nvfp4_quant.cu
+tmpxft_0000243c_00000000-10_nvfp4_quant.cudafe1.cpp
+[101/265] Building CXX object CMakeFiles\test_engine_cache.dir\tests\cpu\engine_cache.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[102/265] Building CXX object CMakeFiles\test_engine_codecopsd.dir\tests\cpu\engine_codecopsd.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[103/265] Building CXX object CMakeFiles\test_engine_media.dir\tests\cpu\engine_media.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[104/265] Building CXX object CMakeFiles\test_engine_banner.dir\tests\cpu\engine_banner.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[105/265] Building CXX object CMakeFiles\h3-cli.dir\apps\h3\serve.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[106/265] Building CXX object CMakeFiles\test_kernels_linear_int4_hsvd.dir\tests\cpu\kernels_linear_int4_hsvd.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[107/265] Building CXX object CMakeFiles\test_engine_request.dir\tests\cpu\engine_request.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[108/265] Building CXX object CMakeFiles\test_engine_modalities_samplers.dir\tests\cpu\engine_modalities_samplers.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[109/265] Building CXX object CMakeFiles\test_engine_pack.dir\tests\cpu\engine_pack.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+D:\AI-Design\tela-native\native\tests\cpu\engine_pack.cpp(251): warning C4456: 'r2' 的宣告會隱藏先前的區域宣告
+D:\AI-Design\tela-native\native\tests\cpu\engine_pack.cpp(195): note: 請參閱 'r2' 的宣告
+[110/265] Building CXX object CMakeFiles\test_kernels_w4a4_c.dir\tests\cpu\kernels_w4a4_c.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[111/265] Building CXX object CMakeFiles\test_kernels_nvfp4_format.dir\tests\cpu\kernels_nvfp4_format.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[112/265] Building CXX object CMakeFiles\test_lora_kohya.dir\tests\cpu\lora_kohya.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[113/265] Building CXX object CMakeFiles\test_gpu_pick.dir\tests\cpu\gpu_pick.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[114/265] Building CXX object CMakeFiles\test_model_sampler_names.dir\tests\cpu\model_sampler_names.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[115/265] Building CXX object CMakeFiles\test_model_linears.dir\tests\cpu\model_linears.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[116/265] Building CXX object CMakeFiles\test_model_modulation.dir\tests\cpu\model_modulation.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[117/265] Building CXX object CMakeFiles\test_engine_output_name.dir\tests\cpu\engine_output_name.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[118/265] Building CXX object CMakeFiles\test_model_pdd.dir\tests\cpu\model_pdd.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[119/265] Building CUDA object CMakeFiles\tela_w4a4.dir\src\kernels\linear\w4a4_c.cu.obj
+w4a4_c.cu
+tmpxft_0000ec70_00000000-10_w4a4_c.cudafe1.cpp
+[120/265] Building CXX object CMakeFiles\test_engine_geometry.dir\tests\cpu\engine_geometry.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[121/265] Building CXX object CMakeFiles\test_model_pih3_adapter.dir\tests\cpu\model_pih3_adapter.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[122/265] Building CXX object CMakeFiles\h3-cli.dir\apps\h3\main.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[123/265] Building CXX object CMakeFiles\test_vae_fit.dir\tests\cpu\vae_fit.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[124/265] Building CXX object CMakeFiles\test_engine_serve.dir\tests\cpu\engine_serve.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[125/265] Building CXX object CMakeFiles\test_layout_regroup.dir\tests\cpu\layout_regroup.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[126/265] Building CXX object CMakeFiles\test_gpu_read.dir\tests\l0\gpu_read.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[127/265] Building CXX object CMakeFiles\test_kernels_attn_oracle.dir\tests\l0\kernels_attn_oracle.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(44): warning C4477: 'fprintf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 1 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(44): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(44): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(44): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(44): note: 請考慮在格式字串中使用 '%ws'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(50): warning C4477: 'fprintf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 1 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(50): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(50): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(50): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_oracle.cpp(50): note: 請考慮在格式字串中使用 '%ws'
+[128/265] Building CXX object CMakeFiles\test_kernels_attn_dense.dir\tests\l0\kernels_attn_dense.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(323): warning C4477: 'fprintf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 1 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(323): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(323): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(323): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(323): note: 請考慮在格式字串中使用 '%ws'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(338): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 2 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(338): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(338): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(338): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_attn_dense.cpp(338): note: 請考慮在格式字串中使用 '%ws'
+[129/265] Building CXX object CMakeFiles\test_engine_preview.dir\tests\cpu\engine_preview.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[130/265] Building CXX object CMakeFiles\test_kernels_attn_spark.dir\tests\l0\kernels_attn_spark.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[131/265] Building CXX object CMakeFiles\test_model_w4a4_checkpoint.dir\tests\cpu\model_w4a4_checkpoint.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[132/265] Building CXX object CMakeFiles\test_kernels_embed.dir\tests\l0\kernels_embed.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[133/265] Building CXX object CMakeFiles\test_plan_make.dir\tests\cpu\plan_make.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[134/265] Building CXX object CMakeFiles\test_text_encoder_tokenizer.dir\tests\cpu\text_encoder_tokenizer.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[135/265] Building CXX object CMakeFiles\test_text_encoder_tokens.dir\tests\cpu\text_encoder_tokens.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[136/265] Building CXX object CMakeFiles\test_kernels_conv_convolve.dir\tests\l0\kernels_conv_convolve.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+D:\AI-Design\tela-native\native\tests\l0\kernels_conv_convolve.cpp(297): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 2 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_conv_convolve.cpp(297): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_conv_convolve.cpp(297): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_conv_convolve.cpp(297): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_conv_convolve.cpp(297): note: 請考慮在格式字串中使用 '%ws'
+[137/265] Building CXX object CMakeFiles\test_kernels_linear_int4.dir\tests\l0\kernels_linear_int4.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+D:\AI-Design\tela-native\native\tests\l0\kernels_linear_int4.cpp(533): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 1 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_linear_int4.cpp(533): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_linear_int4.cpp(533): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_linear_int4.cpp(533): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_linear_int4.cpp(533): note: 請考慮在格式字串中使用 '%ws'
+[138/265] Building CXX object CMakeFiles\test_kernels_conv_prepare.dir\tests\l0\kernels_conv_prepare.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[139/265] Building CXX object CMakeFiles\test_kernels_linear_norm.dir\tests\l0\kernels_linear_norm.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[140/265] Building CXX object CMakeFiles\test_kernels_norm.dir\tests\l0\kernels_norm.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[141/265] Building CXX object CMakeFiles\test_kernels_linear_int8.dir\tests\l0\kernels_linear_int8.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[142/265] Building CXX object CMakeFiles\test_audio_vae_decode.dir\tests\l1\audio_vae_decode.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[143/265] Building CXX object CMakeFiles\test_kernels_linear_nvfp4.dir\tests\l0\kernels_linear_nvfp4.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[144/265] Building CXX object CMakeFiles\test_audio_vae_encode.dir\tests\l1\audio_vae_encode.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[145/265] Building CXX object CMakeFiles\test_kernels_flash.dir\tests\l0\kernels_flash.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 1 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%ws'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 2 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(517): note: 請考慮在格式字串中使用 '%ws'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 1 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%ws'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 2 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l0\kernels_flash.cpp(521): note: 請考慮在格式字串中使用 '%ws'
+[146/265] Building CXX object CMakeFiles\test_vae_image.dir\tests\cpu\vae_image.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[147/265] Building CUDA object CMakeFiles\tela_w4a4.dir\src\kernels\linear\int4_gemm.cu.obj
+int4_gemm.cu
+tmpxft_0000f2ec_00000000-10_int4_gemm.cudafe1.cpp
+[148/265] Building CXX object CMakeFiles\test_kernels_attn_reblock.dir\tests\l1\kernels_attn_reblock.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[149/265] Building CXX object CMakeFiles\test_engine_render.dir\tests\l1\engine_render.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[150/265] Building CXX object CMakeFiles\test_kernels_embed_golden.dir\tests\l1\kernels_embed_golden.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[151/265] Building CXX object CMakeFiles\test_model_reuse.dir\tests\l1\model_reuse.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[152/265] Building CXX object CMakeFiles\test_model_block.dir\tests\l1\model_block.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[153/265] Building CXX object CMakeFiles\test_model_sampler.dir\tests\l1\model_sampler.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[154/265] Building CXX object CMakeFiles\test_kernels_norm_golden.dir\tests\l1\kernels_norm_golden.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[155/265] Building CXX object CMakeFiles\test_model_load.dir\tests\l1\model_load.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[156/265] Building CXX object CMakeFiles\test_kernels_linear_int8_golden.dir\tests\l1\kernels_linear_int8_golden.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[157/265] Building CUDA object CMakeFiles\test_core_heap.dir\tests\l0\core_heap.cu.obj
+core_heap.cu
+tmpxft_0000d920_00000000-10_core_heap.cudafe1.cpp
+[158/265] Building CUDA object CMakeFiles\tela_w4a4.dir\src\kernels\linear\w4a8_gemm.cu.obj
+w4a8_gemm.cu
+tmpxft_000091a8_00000000-10_w4a8_gemm.cudafe1.cpp
+[159/265] Building CXX object CMakeFiles\test_vae_decode.dir\tests\l1\vae_decode.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[160/265] Building CXX object CMakeFiles\test_text_encoder_weights.dir\tests\l1\text_encoder_weights.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[161/265] Building CUDA object CMakeFiles\test_kernels_linear_bf16.dir\tests\l0\kernels_linear_bf16.cu.obj
+kernels_linear_bf16.cu
+tmpxft_000058d4_00000000-10_kernels_linear_bf16.cudafe1.cpp
+[162/265] Building CXX object CMakeFiles\test_vae_image_decode.dir\tests\l1\vae_image_decode.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+D:\AI-Design\tela-native\native\tests\l1\vae_image_decode.cpp(98): warning C4477: 'printf' : 格式字串 '%s' 需要 'char *' 類型的引數，但 variadic 引數 2 的類型為 'const std::filesystem::path::value_type *'
+D:\AI-Design\tela-native\native\tests\l1\vae_image_decode.cpp(98): note: 請考慮在格式字串中使用 '%ls'
+D:\AI-Design\tela-native\native\tests\l1\vae_image_decode.cpp(98): note: 請考慮在格式字串中使用 '%lls'
+D:\AI-Design\tela-native\native\tests\l1\vae_image_decode.cpp(98): note: 請考慮在格式字串中使用 '%Ls'
+D:\AI-Design\tela-native\native\tests\l1\vae_image_decode.cpp(98): note: 請考慮在格式字串中使用 '%ws'
+[163/265] Building CXX object CMakeFiles\test_text_encoder_layer.dir\tests\l1\text_encoder_layer.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[164/265] Building CUDA object CMakeFiles\test_core_ring.dir\tests\l1\core_ring.cu.obj
+core_ring.cu
+tmpxft_00010cf0_00000000-10_core_ring.cudafe1.cpp
+[165/265] Building CXX object CMakeFiles\test_vae_encode.dir\tests\l1\vae_encode.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[166/265] Building CXX object CMakeFiles\test_text_encoder_vision.dir\tests\l1\text_encoder_vision.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[167/265] Building CXX object CMakeFiles\test_text_encoder_encode.dir\tests\l1\text_encoder_encode.cpp.obj
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/include\chrono(2387): warning C4530: 已使用 C++ 例外狀況處理常式，但沒有啟用回溯語意 (Unwind Semantics)。請指定 /EHsc
+[168/265] Building CUDA object CMakeFiles\test_lora_ref_branch.dir\tests\l0\lora_ref_branch.cu.obj
+lora_ref_branch.cu
+tmpxft_00002fc8_00000000-10_lora_ref_branch.cudafe1.cpp
+[169/265] Building CUDA object CMakeFiles\test_kernels_linear_w4a8.dir\tests\l0\kernels_linear_w4a8.cu.obj
+kernels_linear_w4a8.cu
+tmpxft_0000a084_00000000-10_kernels_linear_w4a8.cudafe1.cpp
+[170/265] Building CUDA object CMakeFiles\test_kernels_linear_bf16_golden.dir\tests\l1\kernels_linear_bf16_golden.cu.obj
+kernels_linear_bf16_golden.cu
+tmpxft_0000d9bc_00000000-10_kernels_linear_bf16_golden.cudafe1.cpp
+[171/265] Building CUDA object CMakeFiles\test_plan_cache.dir\tests\l1\plan_cache.cu.obj
+plan_cache.cu
+tmpxft_0000f33c_00000000-10_plan_cache.cudafe1.cpp
+[172/265] Building CUDA object CMakeFiles\test_model_lora_fold.dir\tests\l1\model_lora_fold.cu.obj
+model_lora_fold.cu
+tmpxft_0000e46c_00000000-10_model_lora_fold.cudafe1.cpp
+[173/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\conv\convolve.cu.obj
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+         ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+                                   ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+         ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+                                   ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(221): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      pad_d(std ::get<0>(padding)[0]), stride_d(stride[0]), dilation_d(dilation[0])
+            ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(224): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        Z = ((D + pad_d + std ::get<1>(padding)[0] - T * dilation_d) / stride_d) + 1;
+                          ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+                     ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+                                               ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+                     ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+                                               ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(221): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      pad_d(std ::get<0>(padding)[0]), stride_d(stride[0]), dilation_d(dilation[0])
+                        ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(224): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        Z = ((D + pad_d + std ::get<1>(padding)[0] - T * dilation_d) / stride_d) + 1;
+                                      ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/threadblock/conv3d_fprop_filter_tile_access_iterator_analytic.h(242): warning #177-D: variable "output_channels" was declared but never referenced
+      auto output_channels = (IsDeconv ? problem_size.C : problem_size.K);
+           ^
+
+convolve.cu
+tmpxft_00009a48_00000000-10_convolve.cudafe1.cpp
+[174/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\int8.cu.obj
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/kernel/sm100_static_tile_scheduler.hpp(53): warning #20012-D: __device__ annotation is ignored on a non-virtual function("StaticPersistentTileScheduler100") that is explicitly defaulted on its first declaration
+    __forceinline __declspec(__device__) __declspec(__host__) 
+                             ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/kernel/sm100_static_tile_scheduler.hpp(53): warning #20012-D: __host__ annotation is ignored on a non-virtual function("StaticPersistentTileScheduler100") that is explicitly defaulted on its first declaration
+    __forceinline __declspec(__device__) __declspec(__host__) 
+                                                    ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/kernel/sm100_static_tile_scheduler.hpp(53): warning #20012-D: __device__ annotation is ignored on a non-virtual function("StaticPersistentTileScheduler100") that is explicitly defaulted on its first declaration
+    __forceinline __declspec(__device__) __declspec(__host__) 
+                             ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/kernel/sm100_static_tile_scheduler.hpp(53): warning #20012-D: __host__ annotation is ignored on a non-virtual function("StaticPersistentTileScheduler100") that is explicitly defaulted on its first declaration
+    __forceinline __declspec(__device__) __declspec(__host__) 
+                                                    ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+         ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+                                   ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+         ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+                                   ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(221): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      pad_d(std ::get<0>(padding)[0]), stride_d(stride[0]), dilation_d(dilation[0])
+            ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(224): warning #20013-D: calling a constexpr __host__ function("get") from a __host__ __device__ function("Conv3dProblemSize") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        Z = ((D + pad_d + std ::get<1>(padding)[0] - T * dilation_d) / stride_d) + 1;
+                          ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+                     ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(215): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        {std ::get<0>(padding)[1], std ::get<1>(padding)[1],
+                                               ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+                     ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(216): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+         std ::get<0>(padding)[2], std ::get<1>(padding)[2]},
+                                               ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(221): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+      pad_d(std ::get<0>(padding)[0]), stride_d(stride[0]), dilation_d(dilation[0])
+                        ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/conv/conv3d_problem_size.h(224): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+        Z = ((D + pad_d + std ::get<1>(padding)[0] - T * dilation_d) / stride_d) + 1;
+                                      ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20013-D: calling a constexpr __host__ function("operator()") from a __host__ __device__ function("tapply") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+    return g(f(get<I>(static_cast<T0&&>(t0)),
+            ^
+          detected during:
+            instantiation of "auto cute::detail::tapply(T0 &&, T1 &&, F &&, G &&, cute::seq<I...>) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto &, G=lambda [](auto &&...)->auto &, I=<>]" at line 144
+            instantiation of "auto cute::transform_apply(T0 &&, T1 &&, F &&, G &&) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto, G=lambda [](auto &&...)->auto]" at line 540 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "size_t cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::get_workspace_size(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::Arguments &) [with Ops=<>, ProblemShape=cutlass::gemm::GemmCoord]" at line 1117 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "size_t cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::get_workspace_size(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &) [with Op0=h3::linear::<unnamed>::GemmBase::Accumulator, Op1=h3::linear::<unnamed>::GemmBase::RowScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1117 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "size_t cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::get_workspace_size(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &) [with Op0=h3::linear::<unnamed>::GemmBase::ByRow, Op1=h3::linear::<unnamed>::GemmBase::ColumnScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1117 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            [ 4 instantiation contexts not shown ]
+            instantiation of "dim3 cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::get_grid_shape(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 276 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_base.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::can_implement(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 723 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_adapter.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::can_implement(const cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 549 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::<unnamed>::run_gemm<Adapter>(const Adapter::Arguments &, cudaStream_t, const char *) [with Adapter=cutlass::gemm::device::GemmUniversalAdapter<cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>, void>]" at line 609 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::int8::launch_multiply<SwizzleN>(const h3::linear::Coded &, const h3::linear::Weight &, __nv_bfloat16 *, cudaStream_t) [with SwizzleN=4]" at line 616 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20013-D: calling a constexpr __host__ function("operator()") from a __host__ __device__ function("tapply") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+    return g(f(get<I>(static_cast<T0&&>(t0)),
+            ^
+          detected during:
+            instantiation of "auto cute::detail::tapply(T0 &&, T1 &&, F &&, G &&, cute::seq<I...>) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto &, G=lambda [](auto &&...)->auto &, I=<>]" at line 144
+            instantiation of "auto cute::transform_apply(T0 &&, T1 &&, F &&, G &&) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto, G=lambda [](auto &&...)->auto]" at line 540 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "size_t cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::get_workspace_size(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::Arguments &) [with Ops=<>, ProblemShape=cutlass::gemm::GemmCoord]" at line 1117 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "size_t cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::get_workspace_size(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &) [with Op0=h3::linear::<unnamed>::GemmBase::Accumulator, Op1=h3::linear::<unnamed>::GemmBase::RowScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1117 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "size_t cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::get_workspace_size(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &) [with Op0=h3::linear::<unnamed>::GemmBase::ByRow, Op1=h3::linear::<unnamed>::GemmBase::ColumnScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1117 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            [ 4 instantiation contexts not shown ]
+            instantiation of "dim3 cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::get_grid_shape(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 276 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_base.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::can_implement(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 723 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_adapter.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::can_implement(const cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 549 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::<unnamed>::run_gemm<Adapter>(const Adapter::Arguments &, cudaStream_t, const char *) [with Adapter=cutlass::gemm::device::GemmUniversalAdapter<cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>, void>]" at line 609 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::int8::launch_multiply<SwizzleN>(const h3::linear::Coded &, const h3::linear::Weight &, __nv_bfloat16 *, cudaStream_t) [with SwizzleN=4]" at line 616 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20013-D: calling a constexpr __host__ function("operator()") from a __host__ __device__ function("tapply") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+    return g(f(get<I>(static_cast<T0&&>(t0)),
+            ^
+          detected during:
+            instantiation of "auto cute::detail::tapply(T0 &&, T1 &&, F &&, G &&, cute::seq<I...>) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto &, G=lambda [](auto &&...)->auto &, I=<>]" at line 144
+            instantiation of "auto cute::transform_apply(T0 &&, T1 &&, F &&, G &&) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto, G=lambda [](auto &&...)->auto]" at line 511 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::Params cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::to_underlying_arguments(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::Arguments &, void *) [with Ops=<>, ProblemShape=cutlass::gemm::GemmCoord]" at line 1099 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Params cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::to_underlying_arguments(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &, void *) [with Op0=h3::linear::<unnamed>::GemmBase::Accumulator, Op1=h3::linear::<unnamed>::GemmBase::RowScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1099 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Params cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::to_underlying_arguments(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &, void *) [with Op0=h3::linear::<unnamed>::GemmBase::ByRow, Op1=h3::linear::<unnamed>::GemmBase::ColumnScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1099 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            [ 4 instantiation contexts not shown ]
+            instantiation of "dim3 cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::get_grid_shape(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 276 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_base.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::can_implement(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 723 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_adapter.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::can_implement(const cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 549 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::<unnamed>::run_gemm<Adapter>(const Adapter::Arguments &, cudaStream_t, const char *) [with Adapter=cutlass::gemm::device::GemmUniversalAdapter<cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>, void>]" at line 609 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::int8::launch_multiply<SwizzleN>(const h3::linear::Coded &, const h3::linear::Weight &, __nv_bfloat16 *, cudaStream_t) [with SwizzleN=4]" at line 616 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20013-D: calling a constexpr __host__ function("operator()") from a __host__ __device__ function("tapply") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+    return g(f(get<I>(static_cast<T0&&>(t0)),
+            ^
+          detected during:
+            instantiation of "auto cute::detail::tapply(T0 &&, T1 &&, F &&, G &&, cute::seq<I...>) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto &, G=lambda [](auto &&...)->auto &, I=<>]" at line 144
+            instantiation of "auto cute::transform_apply(T0 &&, T1 &&, F &&, G &&) [with T0=cute::tuple<>, T1=const cute::tuple<> &, F=lambda [](auto &&, const auto &)->auto, G=lambda [](auto &&...)->auto]" at line 511 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::Params cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::to_underlying_arguments(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Ops...>::Arguments &, void *) [with Ops=<>, ProblemShape=cutlass::gemm::GemmCoord]" at line 1099 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Params cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::to_underlying_arguments(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &, void *) [with Op0=h3::linear::<unnamed>::GemmBase::Accumulator, Op1=h3::linear::<unnamed>::GemmBase::RowScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1099 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            instantiation of "cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Params cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::to_underlying_arguments(const ProblemShape &, const cutlass::epilogue::fusion::detail::Sm90VisitorImplBase<Op0, Op1, Op2>::Arguments &, void *) [with Op0=h3::linear::<unnamed>::GemmBase::ByRow, Op1=h3::linear::<unnamed>::GemmBase::ColumnScale, Op2=h3::linear::<unnamed>::GemmBase::Times, ProblemShape=cutlass::gemm::GemmCoord]" at line 1099 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/epilogue/fusion/sm90_visitor_tma_warpspecialized.hpp
+            [ 4 instantiation contexts not shown ]
+            instantiation of "dim3 cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::get_grid_shape(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 276 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_base.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::can_implement(const cutlass::gemm::device::GemmUniversalBase<GemmKernel_>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 723 of D:/AI-Design/tela-native/native/third_party/cutlass/include\cutlass/gemm/device/gemm_universal_adapter.h
+            instantiation of "cutlass::Status cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::can_implement(const cutlass::gemm::device::GemmUniversalAdapter<GemmKernel_, std::enable_if_t<<expression>, void>>::Arguments &, cutlass::CudaHostAdapter *) [with GemmKernel_=cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>]" at line 549 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::<unnamed>::run_gemm<Adapter>(const Adapter::Arguments &, cudaStream_t, const char *) [with Adapter=cutlass::gemm::device::GemmUniversalAdapter<cutlass::gemm::kernel::DefaultGemmWithVisitor<int8_t, h3::linear::<unnamed>::GemmBase::Layout, cutlass::ComplexTransform::kNone, 16, int8_t, cutlass::layout::ColumnMajor, cutlass::ComplexTransform::kNone, 16, h3::linear::<unnamed>::GemmBase::Output, h3::linear::<unnamed>::GemmBase::Layout, 8, int32_t, float, cutlass::arch::OpClassTensorOp, cutlass::arch::Sm80, h3::linear::<unnamed>::GemmBase::Tile, h3::linear::<unnamed>::GemmBase::WarpTile, h3::linear::<unnamed>::GemmBase::Instruction, cutlass::epilogue::threadblock::TreeVisitor2x<h3::linear::<unnamed>::GemmBase::Store, h3::linear::<unnamed>::GemmBase::WithBias>, cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, 3, cutlass::arch::OpMultiplyAddSaturate, 1>::SelectBase<cutlass::gemm::threadblock::GemmIdentityThreadblockSwizzle<4>, void>, void>]" at line 609 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+            instantiation of "void h3::linear::int8::launch_multiply<SwizzleN>(const h3::linear::Coded &, const h3::linear::Weight &, __nv_bfloat16 *, cudaStream_t) [with SwizzleN=4]" at line 616 of D:\AI-Design\tela-native\native\src\kernels\linear\int8.cu
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+    return g(f(get<I>(static_cast<T0&&>(t0)),
+            ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20015-D: calling a constexpr __host__ function from a __host__ __device__ function is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+    return g(f(get<I>(static_cast<T0&&>(t0)),
+            ^
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20013-D: calling a constexpr __host__ function("auto unsigned long long cutlass::epilogue::fusion::detail::Sm90VisitorImplBase< > ::get_workspace_size< ::cutlass::gemm::GemmCoord> (const T1 &, const  ::cute::tuple< >  &)::[lambda(T1 &&...) (instance 1)]::operator ()< > (T1 &&...) const") from a __host__ __device__ function("cute::detail::tapply< ::cute::tuple< > , const  ::cute::tuple< >  &,  ::unsigned long long cutlass::epilogue::fusion::detail::Sm90VisitorImplBase< > ::get_workspace_size< ::cutlass::gemm::GemmCoord> (const T1 &, const  ::cute::tuple< >  &)   ::[lambda(T1 &&, const T2 &) (instance 1)] &,  ::unsigned long long cutlass::epilogue::fusion::detail::Sm90VisitorImplBase< > ::get_workspace_size< ::cutlass::gemm::GemmCoord> (const T1 &, const  ::cute::tuple< >  &)   ::[lambda(T1 &&...) (instance 1)] &  > ") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/algorithm/tuple_algorithms.hpp(108): warning #20013-D: calling a constexpr __host__ function("auto  ::cute::tuple< >  cutlass::epilogue::fusion::detail::Sm90VisitorImplBase< > ::to_underlying_arguments< ::cutlass::gemm::GemmCoord> (const T1 &, const  ::cute::tuple< >  &, void *)::[lambda(T1 &&...) (instance 1)]::operator ()< > (T1 &&...) const") from a __host__ __device__ function("cute::detail::tapply< ::cute::tuple< > , const  ::cute::tuple< >  &,     ::cute::tuple< >  cutlass::epilogue::fusion::detail::Sm90VisitorImplBase< > ::to_underlying_arguments< ::cutlass::gemm::GemmCoord> (const T1 &, const  ::cute::tuple< >  &, void *)   ::[lambda(T1 &&, const T2 &) (instance 1)] &,     ::cute::tuple< >  cutlass::epilogue::fusion::detail::Sm90VisitorImplBase< > ::to_underlying_arguments< ::cutlass::gemm::GemmCoord> (const T1 &, const  ::cute::tuple< >  &, void *)   ::[lambda(T1 &&...) (instance 1)] &  > ") is not allowed. The experimental flag '--expt-relaxed-constexpr' can be used to allow this (note: for a __tile__/__tile_global__ caller, the flag guarantees support only for calls that are required by language rules to be evaluated at compile time).
+
+int8.cu
+tmpxft_00008900_00000000-10_int8.cudafe1.cpp
+D:/AI-Design/tela-native/native/third_party/cutlass/include\cute/container/array_subbyte.hpp(598): warning C5285: 無法針對 'std::is_reference' 宣告規格: Specializing this standard library template is forbidden by N5014 [meta.rqmts]/4
+C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\include\type_traits(280): note: 請參閱 'std::is_reference' 的宣告
+[175/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\linear\int4_quant.cu.obj
+int4_quant.cu
+tmpxft_0000d5f0_00000000-10_int4_quant.cudafe1.cpp
+[176/265] Linking CXX static library h3_kernels.lib
+[177/265] Linking CXX static library h3_gpu.lib
+[178/265] Linking CXX static library h3_plan.lib
+[179/265] Linking CXX static library h3_lora.lib
+[180/265] Linking CXX static library h3_vae.lib
+[181/265] Linking CXX static library h3_audio_vae.lib
+[182/265] Linking CXX static library h3_text_encoder.lib
+[183/265] Linking CXX static library h3_model.lib
+[184/265] Linking CXX static library h3_engine.lib
+[185/265] Linking CXX executable h3.exe
+FAILED: [code=4294967295] h3.exe 
+C:\WINDOWS\system32\cmd.exe /C "cd . && "C:\Program Files\CMake\bin\cmake.exe" -E vs_link_exe --msvc-ver=1951 --intdir=CMakeFiles\h3-cli.dir --rc="C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\rc.exe" --mt="C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\mt.exe" --manifests  -- "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x64\link.exe" /nologo CMakeFiles\h3-cli.dir\apps\h3\main.cpp.obj CMakeFiles\h3-cli.dir\apps\h3\serve.cpp.obj CMakeFiles\h3-cli.dir\apps\h3\preview.cpp.obj  /out:h3.exe /implib:h3.lib /pdb:h3.pdb /version:0.0 /machine:x64 /INCREMENTAL:NO /subsystem:console -LIBPATH:C:\PROGRA~1\NVIDIA~2\CUDA\v13.3\lib\x64 ws2_32.lib  h3_engine.lib  h3_model.lib  h3_plan.lib  h3_layout.lib  h3_lora.lib  h3_text_encoder.lib  h3_vae.lib  h3_audio_vae.lib  h3_gpu.lib  h3_kernels.lib  h3_core.lib  "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cudart.lib"  "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cublasLt.lib"  cudadevrt.lib  cudart.lib  kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib && cd ."
+LINK: command "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x64\link.exe /nologo CMakeFiles\h3-cli.dir\apps\h3\main.cpp.obj CMakeFiles\h3-cli.dir\apps\h3\serve.cpp.obj CMakeFiles\h3-cli.dir\apps\h3\preview.cpp.obj /out:h3.exe /implib:h3.lib /pdb:h3.pdb /version:0.0 /machine:x64 /INCREMENTAL:NO /subsystem:console -LIBPATH:C:\PROGRA~1\NVIDIA~2\CUDA\v13.3\lib\x64 ws2_32.lib h3_engine.lib h3_model.lib h3_plan.lib h3_layout.lib h3_lora.lib h3_text_encoder.lib h3_vae.lib h3_audio_vae.lib h3_gpu.lib h3_kernels.lib h3_core.lib C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cudart.lib C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64\cublasLt.lib cudadevrt.lib cudart.lib kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib /MANIFEST:EMBED,ID=1" failed (exit code 1104) with the following output:
+   正在建立程式庫 h3.lib 和物件 h3.exp
+LINK : fatal error LNK1104: 無法開啟檔案 'h3.exp'
+[186/265] Linking CXX executable test_core_safetensors.exe
+[187/265] Linking CXX executable test_engine_output_name.exe
+[188/265] Linking CXX executable test_core_arena.exe
+[189/265] Linking CXX executable test_core_os.exe
+[190/265] Linking CXX executable test_engine_media.exe
+[191/265] Linking CXX executable test_audio_vae_resample.exe
+[192/265] Linking CXX executable test_core_oom_report.exe
+[193/265] Linking CXX executable test_engine_banner.exe
+[194/265] Linking CXX executable test_engine_codecopsd.exe
+[195/265] Linking CXX executable test_engine_geometry.exe
+[196/265] Linking CXX executable test_engine_pack.exe
+[197/265] Linking CXX executable h3-bench.exe
+[198/265] Linking CXX executable test_engine_modalities_samplers.exe
+[199/265] Linking CXX executable test_engine_cache.exe
+[200/265] Linking CXX executable h3-validate.exe
+[201/265] Linking CXX shared library h3.dll
+[202/265] Building CUDA object CMakeFiles\tela_w4a4.dir\src\kernels\linear\int4_quant.cu.obj
+int4_quant.cu
+tmpxft_0000a7d4_00000000-10_int4_quant.cudafe1.cpp
+ninja: build stopped: subcommand failed.
+build_exit=127

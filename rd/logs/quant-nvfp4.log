@@ -1,0 +1,7 @@
+nvfp4 exporting [10/50] (6.5 s)
+nvfp4 exporting [20/50] (16.2 s)
+nvfp4 exporting [30/50] (26.4 s)
+nvfp4 exporting [40/50] (36.5 s)
+nvfp4 exporting [50/50] (46.5 s)
+nvfp4 exported self-contained (12.53 GB · smoothquant+awq+4/6 · hadamard=none · act_scales=h3-act-scales.safetensors · folded_loras=0 · 46.51 s · D:/Comfy-Desktop/ComfyUI-Shared/models/diffusion_models/r04_nvfp4_from_int8.safetensors)
+q_nvfp4_exit=0

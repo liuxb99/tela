@@ -1,0 +1,7 @@
+MSVCDIR="C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231"
+SDKDIR="C:/Program Files (x86)/Windows Kits/10"
+CUDADIR="C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3"
+export PATH="$MSVCDIR/bin/Hostx64/x64:$SDKDIR/bin/10.0.26100.0/x64:$CUDADIR/bin:$CUDADIR/nvvm/bin:$PATH"
+export INCLUDE="$MSVCDIR/include;$SDKDIR/Include/10.0.26100.0/ucrt;$SDKDIR/Include/10.0.26100.0/um;$SDKDIR/Include/10.0.26100.0/shared"
+export LIB="$MSVCDIR/lib/x64;$SDKDIR/Lib/10.0.26100.0/ucrt/x64;$SDKDIR/Lib/10.0.26100.0/um/x64"
+export CUDA_PATH="$CUDADIR"

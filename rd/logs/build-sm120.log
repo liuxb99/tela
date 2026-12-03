@@ -1,0 +1,60 @@
+[0/2] Re-checking globbed directories...
+[1/265] Building CXX object CMakeFiles\h3_core.dir\src\core\log.cpp.obj
+[2/265] Building CXX object CMakeFiles\h3_core.dir\src\core\arena.cpp.obj
+[3/265] Building CXX object CMakeFiles\h3_core.dir\src\core\ring.cpp.obj
+[4/265] Building CXX object CMakeFiles\h3_core.dir\src\core\os.cpp.obj
+[5/265] Building CXX object CMakeFiles\h3_core.dir\src\core\perf.cpp.obj
+[6/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\conv\convolve.cu.obj
+FAILED: [code=2] CMakeFiles/h3_kernels.dir/src/kernels/conv/convolve.cu.obj 
+"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\bin\nvcc.exe" -forward-unknown-to-host-compiler -DH3_ASSETS_DIR=\"D:/AI-Design/tela-native/native/assets\" -DH3_HAVE_SM120_ARCH=1 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_CRT_SECURE_NO_WARNINGS -ID:\AI-Design\tela-native\native\src -ID:\AI-Design\tela-native\native\include -isystem D:\AI-Design\tela-native\native\third_party\cutlass\include -isystem "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\include" -isystem "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\include\cccl" -D_WINDOWS -Xcompiler=" /EHsc" -Xcompiler="-O2 -Ob2" -DNDEBUG -std=c++20 "--generate-code=arch=compute_120,code=[compute_120,sm_120]" -Xcompiler=-MD -Xcompiler=/utf-8,/Zc:__cplusplus,/bigobj -MD -MT CMakeFiles\h3_kernels.dir\src\kernels\conv\convolve.cu.obj -MF CMakeFiles\h3_kernels.dir\src\kernels\conv\convolve.cu.obj.d -x cu -c D:\AI-Design\tela-native\native\src\kernels\conv\convolve.cu -o CMakeFiles\h3_kernels.dir\src\kernels\conv\convolve.cu.obj -Xcompiler=-FdCMakeFiles\h3_kernels.dir\h3_kernels.pdb,-FS
+C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\bin/../include/cccl\cuda/std/__cccl/preprocessor.h(20): fatal error C1189: #error:  MSVC/cl.exe with traditional preprocessor is used. This may lead to unexpected compilation errors. Please switch to the standard conforming preprocessor by passing `/Zc:preprocessor` to cl.exe. You can define CCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING to suppress this warning.
+convolve.cu
+[7/265] Building CXX object CMakeFiles\h3_core.dir\src\core\check.cpp.obj
+[8/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\attn.cu.obj
+attn.cu
+tmpxft_0000aa28_00000000-10_attn.cudafe1.cpp
+[9/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\reuse.cu.obj
+reuse.cu
+tmpxft_00010cf0_00000000-10_reuse.cudafe1.cpp
+[10/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\route.cu.obj
+route.cu
+tmpxft_00009cdc_00000000-10_route.cudafe1.cpp
+[11/265] Building CXX object CMakeFiles\h3_core.dir\src\core\safetensors.cpp.obj
+[12/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\quantize.cu.obj
+quantize.cu
+tmpxft_00010130_00000000-10_quantize.cudafe1.cpp
+[13/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\prepare.cu.obj
+prepare.cu
+tmpxft_0000dc5c_00000000-10_prepare.cudafe1.cpp
+[14/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\embed\embed.cu.obj
+embed.cu
+tmpxft_0000bf00_00000000-10_embed.cudafe1.cpp
+[15/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\spark.cu.obj
+spark.cu
+tmpxft_00010bac_00000000-10_spark.cudafe1.cpp
+[16/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\summarize.cu.obj
+summarize.cu
+tmpxft_0000f3f8_00000000-10_summarize.cudafe1.cpp
+[17/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\conv\prepare.cu.obj
+prepare.cu
+tmpxft_0000962c_00000000-10_prepare.cudafe1.cpp
+[18/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\chunked.cu.obj
+chunked.cu
+tmpxft_000070d4_00000000-10_chunked.cudafe1.cpp
+[19/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\exact.cu.obj
+exact.cu
+tmpxft_00006468_00000000-10_exact.cudafe1.cpp
+[20/265] Building CUDA object CMakeFiles\h3_core.dir\src\core\heap.cu.obj
+heap.cu
+tmpxft_00007f74_00000000-10_heap.cudafe1.cpp
+[21/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\flash\flash.cu.obj
+flash.cu
+tmpxft_0000f6f8_00000000-10_flash.cudafe1.cpp
+[22/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\dense.cu.obj
+dense.cu
+tmpxft_0000c4c8_00000000-10_dense.cudafe1.cpp
+[23/265] Building CUDA object CMakeFiles\h3_kernels.dir\src\kernels\attn\spark\reblock.cu.obj
+reblock.cu
+tmpxft_0000a8a0_00000000-10_reblock.cudafe1.cpp
+ninja: build stopped: subcommand failed.
+build_exit=2

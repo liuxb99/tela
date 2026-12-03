@@ -1,0 +1,13 @@
+tela: unexpected a white dove taking flight over a calm lake at sunrise, cinematic
+usage: tela render [--ref <path>[:<size>] ...] --prompt <text|@file> [--prompt-neg <text|@file>] [--cfg <float>] [--sampler <lcm|euler|piflow>] [--steps <n>] [--shift <vid/aud>] [--knots <csv>] [--size <0.92mp|WxH> | --width <w> --height <h>] [--audio forced|generate|none] [--lora none|file[:s[:fold|branch|ref]]] [--ref-tokens full|codec[:drop]|pcrg[:drop[:sigma]]] [--ref-mask <path>] [--dwd-adapter <path>] [--image-vae auto|off|path] [--frames n] [--seed n|-1] [-o out.mp4|out.png|folder/] [--name <template>] [--quant <part>=<type> ...] [--key value ...]
+       tela render --request request.safetensors -o latent.safetensors [--quant <part>=<type> ...] [--key value ...]
+       tela serve [--models <dir>] [--checkpoint <file> | --preset <file>] [--port 8765 | --listen 127.0.0.1:8765] [--key value ...]
+       tela doctor [--json] [--device <n>] [--models <dir>]
+       tela quantize --in <checkpoint> -o <out.safetensors> [--format int4|nvfp4] [--act-scales <file>] [--hadamard none|16] [--lora ...] [--models <dir>] [--device <n>]
+       tela --version
+quant: repeatable --quant <part>=<type> (dit=bf16|int8|int4|w4a8|nvfp4|nvfp4a8 [default: int8, w4a8 for INT4 checkpoints, nvfp4 for NVFP4 checkpoints], dense=f16|fp8|int8, sparse=fp8|int8, vae-enc=int8|fp16 [default: int8], vae-dec=int8|int4 [default: int8], text=int8|int4 [default: int8], audio=fp32)
+output: omit -o (or pass a folder) to auto-name inside $TELA_OUTPUT_DIR (default: ~/tela-output/) using --name / $TELA_OUTPUT_NAME; never overwrites unless TELA_OVERWRITE=1
+vram:  --vram-budget <auto|6gb|8gb|12gb|16gb|24gb|<MiB>mb|<GiB>gb> [--qkv-chunk <auto|off|N>] [--window-frames <0|n>] [--window-overlap <0|n>] [--window-rope local|global] [--window-blend auto|average|pin]
+hud:   --preview <auto|on|off> (default auto: live monochrome Sfumato preview HUD on TTY stderr)
+env:   TELA_MODELS (default ~/.tela/models, fallback ~/ComfyUI/models), TELA_CACHE (default ~/.cache/h3), TELA_OUTPUT_DIR (default ~/tela-output), TELA_OUTPUT_NAME, TELA_OVERWRITE, TELA_VRAM_BUDGET, TELA_PRELOAD_CODECS, TELA_PREVIEW_PROTO (legacy H3_* aliases supported)
+render_exit=1
