@@ -3,30 +3,43 @@
 #include "core/arena.h"
 #include "core/bump.h"
 #include "core/check.h"
+#include "core/cuda_raii.h"
 #include "core/log.h"
+#include "core/math.h"
 #include "core/os.h"
-#include "core/perf.h"
 #include "core/parse.h"
+#include "core/perf.h"
+#include "core/pinned_uploader.h"
 #include "core/safetensors.h"
+#include "kernels/norm/norm.h"
 #include "models/text/config.h"
 #include "models/text/layer.h"
+#include "models/text/qwen3vl_kernels.cuh"
 #include "models/text/tokenizer.h"
 #include "models/text/tokens.h"
 #include "models/text/vision.h"
 #include "models/text/weights.h"
+#include "nn/ctx.h"
+#include "nn/flash.h"
+#include "nn/linear.h"
+#include "nn/mlp.h"
+#include "nn/norm.h"
 
 #include <algorithm>
-#include <atomic>
 #include <condition_variable>
-#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace h3::text_encoder {
+
+namespace vision_ops {
+void gelu_exact(float* x, std::size_t n, cudaStream_t stream) { norm::gelu_exact(x, n, stream); }
+}
 
 struct Encoder {
   Safetensors file;
@@ -35,7 +48,7 @@ struct Encoder {
   std::size_t vram_budget = 0;
   Arena arena;
   mutable std::unique_ptr<Pinned> d2h_stage;
-  mutable std::unique_ptr<Pinned> bounce_stage;
+  mutable std::unique_ptr<PinnedUploader> uploader;
   mutable bool logged_d2h_fallback = false;
   Encoder(const std::filesystem::path& checkpoint, const std::filesystem::path& dir, WeightPrecision precision)
       : file(checkpoint),
@@ -45,11 +58,265 @@ struct Encoder {
 
 namespace {
 
-constexpr std::size_t row_bytes = std::size_t(hidden) * sizeof(__nv_bfloat16);
+constexpr std::size_t k_align = 256;
+constexpr std::size_t k_cublas_workspace = std::size_t(4) << 20;
+constexpr std::size_t k_row_bytes = std::size_t(hidden) * sizeof(__nv_bfloat16);
 constexpr std::size_t k_tight_vram_bytes = std::size_t(12) << 30;
 constexpr std::size_t k_auto_tight_total_vram = std::size_t(13) << 30;
 constexpr std::size_t k_w4_layer_slot_bytes = 274600000ULL;
 constexpr std::size_t k_i8_layer_slot_bytes = 487920000ULL;
+
+std::size_t rgb_bytes(const Picture& p) { return std::size_t(p.h) * p.w * 3; }
+
+bool same_picture(const Picture& a, const Picture& b) { return a.rgb == b.rgb && a.h == b.h && a.w == b.w; }
+
+std::size_t max_rgb_stage(std::span<const Span> spans) {
+  std::size_t peak = 0;
+  for (const Span& s : spans) {
+    const std::size_t bytes =
+        round_up(rgb_bytes(s.first), k_align) + (same_picture(s.first, s.second) ? 0 : round_up(rgb_bytes(s.second), k_align));
+    peak = std::max(peak, bytes);
+  }
+  return peak;
+}
+
+struct SpanChunk {
+  std::size_t span_begin = 0, span_count = 0;
+  int patch_begin = 0, patches = 0;
+  int merged_begin = 0;
+  std::size_t seg_offset = 0;
+};
+
+std::vector<SpanChunk> partition_spans(std::span<const Span> spans, int max_chunk_patches) {
+  std::vector<SpanChunk> chunks;
+  std::size_t seg_off = 0;
+  int patch_off = 0;
+  std::size_t i = 0;
+  while (i < spans.size()) {
+    SpanChunk c;
+    c.span_begin = i;
+    c.patch_begin = patch_off;
+    c.merged_begin = patch_off / (merge * merge);
+    c.seg_offset = seg_off;
+    while (i < spans.size()) {
+      const int p = spans[i].grid.h * spans[i].grid.w;
+      if (c.span_count > 0 && max_chunk_patches > 0 && c.patches + p > max_chunk_patches) break;
+      c.patches += p;
+      ++c.span_count;
+      ++i;
+    }
+    patch_off += c.patches;
+    seg_off += c.span_count + 1;
+    chunks.push_back(c);
+  }
+  return chunks;
+}
+
+struct VisionScratch {
+  nn::Tensor<float> x{};
+  nn::Tensor<float> w_fp32{};
+  nn::Tensor<float> b_fp32{};
+  nn::Workspace ws{};
+  nn::Tensor<float2> rope{};
+  nn::Tensor<std::int32_t> segs{};
+  nn::Tensor<int2> grids{};
+  nn::Workspace rgb{};
+  int work_patches = 0;
+};
+
+VisionScratch alloc_vision_scratch(nn::Ctx& c, std::span<const Span> spans, std::span<const SpanChunk> chunks) {
+  VisionScratch vs;
+  int total_patches = 0;
+  for (const SpanChunk& ch : chunks) {
+    total_patches += ch.patches;
+    vs.work_patches = std::max(vs.work_patches, ch.patches);
+  }
+  vs.x = c.alloc<float>(total_patches, vision_hidden);
+  vs.w_fp32 = c.alloc<float>(hidden, merged_cols);
+  vs.b_fp32 = c.alloc<float>(1, hidden);
+  vs.ws = c.alloc_ws(k_cublas_workspace);
+  vs.rope = c.alloc<float2>(vs.work_patches, vision_head_dim / 2);
+  vs.segs = c.alloc<std::int32_t>(1, int(spans.size() + chunks.size()));
+  vs.grids = c.alloc<int2>(1, int(spans.size()));
+  vs.rgb = c.alloc_ws(max_rgb_stage(spans));
+  return vs;
+}
+
+void tf32_linear_into(nn::Ctx& c, nn::Tensor<const float> x, const linear::Weight& w, nn::Tensor<float> y,
+                      const VisionScratch& vs) {
+  if (x.empty() || c.is_measuring()) return;
+  const int n = w.rows, k = w.cols;
+  vision_ops::widen_bf16(static_cast<const __nv_bfloat16*>(w.codes), vs.w_fp32.data, std::size_t(n) * k, c.stream);
+  if (w.bias) vision_ops::widen_bf16(w.bias, vs.b_fp32.data, std::size_t(n), c.stream);
+  nn::dense_gemm(c, {.w = vs.w_fp32.data,
+                     .x = x.data,
+                     .y = y.data,
+                     .bias = w.bias ? vs.b_fp32.data : nullptr,
+                     .m = x.rows,
+                     .n = n,
+                     .k = k,
+                     .ab_type = CUDA_R_32F,
+                     .cd_type = CUDA_R_32F,
+                     .compute = CUBLAS_COMPUTE_32F_FAST_TF32,
+                     .workspace = vs.ws.data,
+                     .workspace_bytes = vs.ws.bytes});
+}
+
+nn::Tensor<float> tf32_linear(nn::Ctx& c, nn::Tensor<const float> x, const linear::Weight& w, const VisionScratch& vs) {
+  auto y = c.alloc<float>(x.rows, w.rows);
+  tf32_linear_into(c, x, w, y, vs);
+  return y;
+}
+
+void run_vision_block(nn::Ctx& c, const VisionBlock& blk, nn::Tensor<float> x, const float2* rope,
+                      const std::int32_t* segs, int span_count, const VisionScratch& vs) {
+  {
+    auto sc = c.scope();
+    auto qkv_bf16 = c.alloc<__nv_bfloat16>(x.rows, 3 * vision_hidden);
+    auto attn_bf16 = c.alloc<__nv_bfloat16>(x.rows, vision_hidden);
+    {
+      auto qkv_sc = c.scope();
+      auto normed = nn::LayerNorm<float, __nv_bfloat16>{blk.norm1_w, blk.norm1_b, vision_eps}(c, x);
+      auto qkv_f32 = tf32_linear(c, normed, blk.qkv, vs);
+      if (!c.is_measuring()) to_bf16(qkv_f32.data, qkv_bf16.data, qkv_f32.numel(), c.stream);
+    }
+    nn::attend(c, nn::packed_qkv(qkv_bf16, attn_bf16, vision_heads, vision_heads, vision_head_dim,
+                                 rope, vision_head_dim / 2)
+                      .full()
+                      .with_segments(segs, span_count));
+    {
+      auto proj_sc = c.scope();
+      auto attn_f32 = c.alloc<float>(x.rows, vision_hidden);
+      if (!c.is_measuring()) vision_ops::widen_bf16(attn_bf16.data, attn_f32.data, attn_bf16.numel(), c.stream);
+      auto proj = tf32_linear(c, attn_f32, blk.proj, vs);
+      if (!c.is_measuring()) vision_ops::add_residual(x.data, proj.data, x.numel(), c.stream);
+    }
+  }
+  {
+    auto sc = c.scope();
+    auto normed = nn::LayerNorm<float, __nv_bfloat16>{blk.norm2_w, blk.norm2_b, vision_eps}(c, x);
+    auto h = tf32_linear(c, normed, blk.fc1, vs);
+    if (!c.is_measuring()) norm::gelu_tanh(h.data, h.numel(), c.stream);
+    tf32_linear_into(c, h, blk.fc2, normed, vs);
+    if (!c.is_measuring()) vision_ops::add_residual(x.data, normed.data, x.numel(), c.stream);
+  }
+}
+
+void run_merger(nn::Ctx& c, const Merger& m, nn::Tensor<const float> x, int norm_width, __nv_bfloat16* out,
+                const VisionScratch& vs) {
+  auto sc = c.scope();
+  const int merged_rows = x.rows / (merge * merge);
+  const int norm_rows = (norm_width == merged_cols) ? merged_rows : x.rows;
+  auto normed = nn::LayerNorm<float, __nv_bfloat16>{m.norm_w, m.norm_b, vision_eps}(
+      c, x.view_as<const float>(norm_rows, norm_width));
+  auto h = tf32_linear(c, nn::Tensor<const float>(normed).view_as<const float>(merged_rows, merged_cols), m.fc1, vs);
+  if (!c.is_measuring()) norm::gelu_exact(h.data, h.numel(), c.stream);
+  auto y = tf32_linear(c, h, m.fc2, vs);
+  if (!c.is_measuring()) to_bf16(y.data, out, y.numel(), c.stream);
+}
+
+void embed_vision_patches(nn::Ctx& c, const Vision& v, nn::Tensor<const float> patches, nn::Tensor<float> x,
+                          const std::int32_t* segs, const int2* grids, int span_count, const VisionScratch& vs) {
+  auto sc = c.scope();
+  auto patch_out = tf32_linear(c, patches, v.patch, vs);
+  if (!c.is_measuring())
+    vision_ops::add_pos_embed(patch_out.data, v.pos, segs, grids, span_count, x.rows, x.data, c.stream);
+}
+
+void attend_lm(nn::Ctx& c, int kv_slot_index, int real_index, const __nv_bfloat16* q_norm, const __nv_bfloat16* k_norm,
+               const Rows& r, nn::Tensor<__nv_bfloat16> qkv, nn::Tensor<__nv_bfloat16> attn, __nv_bfloat16* prefix_kv,
+               const AttnCapture* capture) {
+  const std::size_t kv_layer = std::size_t(2) * kv_heads * r.cached_rows * head_dim;
+  __nv_bfloat16* cache = prefix_kv ? (prefix_kv + std::size_t(kv_slot_index) * kv_layer) : nullptr;
+  if (r.prefix_rows > 0) {
+    nn::attend(c, nn::packed_qkv(qkv.slice(0, r.prefix_rows), attn.slice(0, r.prefix_rows),
+                                 q_heads, kv_heads, head_dim, r.rope, head_dim / 2)
+                      .causal()
+                      .qk_norm(q_norm, k_norm, eps)
+                      .write_kv(cache));
+  }
+  const int clip_rows = r.rows - r.prefix_rows;
+  const float2* clip_rope = r.rope ? (r.rope + std::size_t(r.prefix_rows) * (head_dim / 2)) : nullptr;
+  nn::attend(c, nn::packed_qkv(qkv.slice(r.prefix_rows, clip_rows), attn.slice(r.prefix_rows, clip_rows),
+                               q_heads, kv_heads, head_dim, clip_rope, head_dim / 2)
+                    .causal()
+                    .qk_norm(q_norm, k_norm, eps)
+                    .with_segments(r.segments, r.clips)
+                    .prefix_kv(cache, r.cached_rows));
+
+  if (!c.is_measuring() && capture && (real_index == 24 || real_index == 40)) {
+    if (float* dst = (real_index == 24) ? capture->l24 : capture->l40) {
+      reduce_prompt_attn(qkv.row(r.prefix_rows), cache, r.cached_rows, capture->clip_rows, capture->prompt_begin, dst,
+                         c.stream);
+    }
+  }
+}
+
+linear::Weight materialize_weight(nn::Ctx&, const linear::Weight& w) { return w; }
+
+linear::Weight materialize_weight(nn::Ctx& c, const W4Linear& w) {
+  auto unpacked = c.alloc<std::int8_t>(w.rows, w.cols);
+  if (!c.is_measuring()) unpack_w4_to_i8(w.codes, w.params, w.rows, w.cols, unpacked.data, c.stream);
+  return {.codes = unpacked.data, .scale = w.scale, .rows = w.rows, .cols = w.cols};
+}
+
+template <class LayerT>
+void forward_lm_layer(nn::Ctx& c, int index, const LayerT& w, const Rows& r, float* h, __nv_bfloat16* prefix_kv,
+                      const AttnCapture* capture, int attn_chunk, int mlp_chunk_rows, bool is_single_kv_slot) {
+  if (r.rows <= 0) return;
+  const int a_step = std::max(attn_chunk, 1);
+  const int m_step = std::max(mlp_chunk_rows, 1);
+  {
+    auto attn_scope = c.scope();
+    auto qkv = c.alloc<__nv_bfloat16>(r.rows, qkv_rows);
+    auto attn = c.alloc<__nv_bfloat16>(r.rows, q_heads * head_dim);
+    {
+      auto sc = c.scope();
+      nn::Linear qkv_proj{.w = materialize_weight(c, w.qkv), .format = linear::Format::int8, .chunk_rows = 0};
+      for (int begin = 0; begin < r.rows; begin += a_step) {
+        auto step = c.scope();
+        const int n = std::min(a_step, r.rows - begin);
+        auto normed = c.alloc<__nv_bfloat16>(n, hidden);
+        if (!c.is_measuring()) rms_norm_bf16(h + std::size_t(begin) * hidden, w.ln1, n, eps, normed.data, c.stream);
+        qkv_proj.forward(c, normed, qkv.slice(begin, n));
+      }
+    }
+    attend_lm(c, is_single_kv_slot ? 0 : index, index, w.q_norm, w.k_norm, r, qkv, attn, prefix_kv, capture);
+    {
+      auto sc = c.scope();
+      nn::Linear o_proj{.w = materialize_weight(c, w.o), .format = linear::Format::int8, .chunk_rows = 0};
+      for (int begin = 0; begin < r.rows; begin += a_step) {
+        auto step = c.scope();
+        const int n = std::min(a_step, r.rows - begin);
+        auto delta = o_proj(c, nn::Tensor<const __nv_bfloat16>(attn).slice(begin, n));
+        if (!c.is_measuring()) add_residual(h + std::size_t(begin) * hidden, delta.data, std::size_t(n) * hidden, c.stream);
+      }
+    }
+  }
+  for (int begin = 0; begin < r.rows; begin += m_step) {
+    auto step = c.scope();
+    const int n = std::min(m_step, r.rows - begin);
+    auto act = c.alloc<__nv_bfloat16>(n, ffn);
+    {
+      auto gate_sc = c.scope();
+      auto normed = c.alloc<__nv_bfloat16>(n, hidden);
+      const linear::Weight iw = materialize_weight(c, w.gate_up);
+      auto coded_ws = c.alloc_ws(linear::coded_bytes(linear::Format::int8, linear::Input::plain, n, hidden));
+      if (!c.is_measuring()) {
+        rms_norm_bf16(h + std::size_t(begin) * hidden, w.ln2, n, eps, normed.data, c.stream);
+        const linear::Coded xq = linear::quantize(linear::Format::int8, linear::Path::base, linear::Input::plain,
+                                                  normed.data, n, iw.cols, coded_ws.data, c.stream);
+        linear::multiply_swiglu(linear::Format::int8, linear::Path::base, xq, iw, act.data, c.stream);
+      }
+    }
+    {
+      auto down_sc = c.scope();
+      nn::Linear down_proj{.w = materialize_weight(c, w.down), .format = linear::Format::int8, .chunk_rows = 0};
+      auto delta = down_proj(c, act);
+      if (!c.is_measuring()) add_residual(h + std::size_t(begin) * hidden, delta.data, std::size_t(n) * hidden, c.stream);
+    }
+  }
+}
 
 std::size_t effective_budget_bytes(std::size_t explicit_budget_bytes) {
   return explicit_budget_bytes > 0 ? explicit_budget_bytes : parse::default_vram_budget_bytes();
@@ -92,7 +359,7 @@ PassPlan make_pass_plan(WeightPrecision precision, int rows, int vision_rows, in
     else if (total_patches > 16384) p.max_vision_patches = 8192;
   }
 
-  const std::size_t ds_one_bytes = std::size_t(vision_rows) * row_bytes;
+  const std::size_t ds_one_bytes = std::size_t(vision_rows) * k_row_bytes;
   p.offload_ds12 = (ds_one_bytes > (std::size_t(64) << 20)) && (is_tight || ds_one_bytes > (std::size_t(100) << 20));
   return p;
 }
@@ -132,13 +399,16 @@ void append_rows(Stack& s, const Tokens& t, std::span<const Picture> pictures, b
   walk_tokens(
       t, vision_keep,
       [&](std::size_t r, bool keep) {
-        if (!keep) { s.vision.push_back(-1); return; }
+        if (!keep) {
+          s.vision.push_back(-1);
+          return;
+        }
         s.vision.push_back(base + kept++);
         s.rope.insert(s.rope.end(), table.begin() + r * pairs, table.begin() + (r + 1) * pairs);
       },
       [&](std::size_t r) {
         s.text.push_back(base + kept++);
-        const auto* row = reinterpret_cast<const __nv_bfloat16*>(embed_table + std::size_t(t.ids[r]) * row_bytes);
+        const auto* row = reinterpret_cast<const __nv_bfloat16*>(embed_table + std::size_t(t.ids[r]) * k_row_bytes);
         s.embeds.insert(s.embeds.end(), row, row + hidden);
         s.rope.insert(s.rope.end(), table.begin() + r * pairs, table.begin() + (r + 1) * pairs);
       });
@@ -204,27 +474,22 @@ std::size_t index_bytes(const Stack& s) {
   return b.bytes();
 }
 
+template <class LayerT>
+std::size_t measure_lm_work_for(int rows, int attn_chunk, int mlp_chunk_rows) {
+  nn::Ctx c = nn::Ctx::measure();
+  LayerT w;
+  w.qkv = {.rows = qkv_rows, .cols = hidden};
+  w.o = {.rows = hidden, .cols = q_heads * head_dim};
+  w.gate_up = {.rows = 2 * ffn, .cols = hidden};
+  w.down = {.rows = hidden, .cols = ffn};
+  const Rows r{.rows = rows};
+  forward_lm_layer(c, 0, w, r, nullptr, nullptr, nullptr, attn_chunk, mlp_chunk_rows, false);
+  return std::max(c.total_bytes(), std::size_t(rows) * k_row_bytes);
+}
+
 std::size_t measure_lm_work(WeightPrecision precision, int rows, int attn_chunk, int mlp_chunk_rows) {
-  const bool w4 = precision == WeightPrecision::int4;
-  Bump ba = Bump::measure();
-  ba.alloc<__nv_bfloat16>(std::size_t(rows) * qkv_rows);
-  ba.alloc<__nv_bfloat16>(std::size_t(rows) * q_heads * head_dim);
-  ba.alloc<__nv_bfloat16>(std::size_t(attn_chunk) * hidden);
-  ba.alloc<std::byte>(linear::coded_bytes(linear::Format::int8, linear::Input::plain, attn_chunk, q_heads * head_dim));
-  if (w4) ba.alloc<std::int8_t>(std::size_t(qkv_rows) * hidden);
-
-  Bump bg = Bump::measure();
-  bg.alloc<__nv_bfloat16>(std::size_t(mlp_chunk_rows) * ffn);
-  if (w4) bg.alloc<std::int8_t>(std::size_t(2) * ffn * hidden);
-  bg.alloc<std::byte>(linear::coded_bytes(linear::Format::int8, linear::Input::plain, mlp_chunk_rows, hidden));
-
-  Bump bd = Bump::measure();
-  bd.alloc<__nv_bfloat16>(std::size_t(mlp_chunk_rows) * ffn);
-  if (w4) bd.alloc<std::int8_t>(std::size_t(hidden) * ffn);
-  bd.alloc<std::byte>(linear::coded_bytes(linear::Format::int8, linear::Input::swiglu, mlp_chunk_rows, ffn));
-
-  const std::size_t out_bf16 = std::size_t(rows) * row_bytes;
-  return std::max({ba.bytes(), bg.bytes(), bd.bytes(), out_bf16});
+  return precision == WeightPrecision::int4 ? measure_lm_work_for<LayerW4>(rows, attn_chunk, mlp_chunk_rows)
+                                            : measure_lm_work_for<Layer>(rows, attn_chunk, mlp_chunk_rows);
 }
 
 struct Layout {
@@ -245,10 +510,10 @@ Layout lay_out(const Host& host, const Stack& s, int cached_rows, const PassPlan
   l.slots[Layout::ring] = all(std::size_t(plan.ring_slots) * host.pieces.slot_bytes);
   l.slots[Layout::prefix_kv] = all(std::size_t(kv_layers) * 2 * kv_heads * cached_rows * head_dim * 2);
   l.slots[Layout::vision_scratch] = Slot{vision_bytes_budgeted(s.spans, plan.max_vision_patches), 0, 0};
-  l.slots[Layout::merged] = Slot{std::size_t(vrows) * row_bytes, 0, 1};
-  l.slots[Layout::ds0] = all(std::size_t(vrows) * row_bytes);
-  l.slots[Layout::ds1] = Slot{std::size_t(vrows) * row_bytes, 0, plan.offload_ds12 ? 0 : 2};
-  l.slots[Layout::ds2] = Slot{std::size_t(vrows) * row_bytes, 0, plan.offload_ds12 ? 0 : 2};
+  l.slots[Layout::merged] = Slot{std::size_t(vrows) * k_row_bytes, 0, 1};
+  l.slots[Layout::ds0] = all(std::size_t(vrows) * k_row_bytes);
+  l.slots[Layout::ds1] = Slot{std::size_t(vrows) * k_row_bytes, 0, plan.offload_ds12 ? 0 : 2};
+  l.slots[Layout::ds2] = Slot{std::size_t(vrows) * k_row_bytes, 0, plan.offload_ds12 ? 0 : 2};
   l.slots[Layout::embeds] = Slot{s.embeds.size() * sizeof(__nv_bfloat16), 1, 1};
   l.slots[Layout::h] = Slot{std::size_t(s.rows) * hidden * sizeof(float), 1, 2};
   l.slots[Layout::lm_work] = lm(measure_lm_work(host.precision, s.rows, plan.attn_chunk, plan.mlp_chunk_rows));
@@ -269,39 +534,28 @@ struct PassOut {
 template <class RunLayerFn>
 void stream_layers_pageable(const Encoder& e, std::byte* ring_device, cudaStream_t compute, RunLayerFn&& run_layer_fn) {
   const std::size_t slot_bytes = e.host.pieces.slot_bytes;
-  if (!e.bounce_stage || e.bounce_stage->size() < 2 * slot_bytes) e.bounce_stage = try_pin(2 * slot_bytes);
-  std::byte* bounce[2] = {e.bounce_stage->data(), e.bounce_stage->data() + slot_bytes};
+  if (!e.uploader) e.uploader = std::make_unique<PinnedUploader>("text_layer_unpinned");
   std::byte* dev[2] = {ring_device, ring_device + slot_bytes};
 
   int cuda_dev = 0;
   CUDA_CHECK(cudaGetDevice(&cuda_dev));
-  struct CudaState {
-    cudaStream_t copy = nullptr;
-    cudaEvent_t start = nullptr, copied[2]{}, freed[2]{};
-    ~CudaState() {
-      gpu::drain_teardown(copy);
-      if (start) cudaEventDestroy(start);
-      for (int i = 0; i < 2; ++i) {
-        if (copied[i]) cudaEventDestroy(copied[i]);
-        if (freed[i]) cudaEventDestroy(freed[i]);
-      }
-      if (copy) cudaStreamDestroy(copy);
-    }
-  } cu;
-  CUDA_CHECK(cudaStreamCreateWithFlags(&cu.copy, cudaStreamNonBlocking));
-  CUDA_CHECK(cudaEventCreateWithFlags(&cu.start, cudaEventDisableTiming));
-  for (int i = 0; i < 2; ++i) {
-    CUDA_CHECK(cudaEventCreateWithFlags(&cu.copied[i], cudaEventDisableTiming));
-    CUDA_CHECK(cudaEventCreateWithFlags(&cu.freed[i], cudaEventDisableTiming));
-  }
-  CUDA_CHECK(cudaEventRecord(cu.start, compute));
-  CUDA_CHECK(cudaStreamWaitEvent(cu.copy, cu.start));
+  gpu::Event start = gpu::Event::create();
+  gpu::Event copied[2] = {gpu::Event::create(), gpu::Event::create()};
+  gpu::Event freed[2] = {gpu::Event::create(), gpu::Event::create()};
+  gpu::Stream copy = gpu::Stream::create(true, true);
+  start.record(compute);
+  start.wait_on(copy);
 
   std::mutex mu;
   std::condition_variable cv;
   int enqueued = 0, released = 0;
   bool stop = false;
   std::exception_ptr err;
+
+  struct DrainGuard {
+    PinnedUploader* up;
+    ~DrainGuard() noexcept { if (up) up->drain(); }
+  } drain_guard{e.uploader.get()};
 
   std::jthread uploader([&] {
     try {
@@ -313,44 +567,39 @@ void stream_layers_pageable(const Encoder& e, std::byte* ring_device, cudaStream
           cv.wait(lk, [&] { return released > layer - 2 || stop; });
           if (stop) return;
           lk.unlock();
-          CUDA_CHECK(cudaEventSynchronize(cu.copied[s]));
-          CUDA_CHECK(cudaStreamWaitEvent(cu.copy, cu.freed[s]));
+          freed[s].wait_on(copy);
         }
-        std::size_t piece_end = 0;
-        struct Chunk { std::byte* dst; const std::byte* src; std::size_t len; };
-        std::vector<Chunk> chunks;
-        constexpr std::size_t k_slice = std::size_t(16) << 20;
-        for (const Copy& c : e.host.pieces.copies[e.host.vision_piece_count + layer]) {
-          piece_end = std::max(piece_end, c.offset + c.bytes);
-          for (std::size_t off = 0; off < c.bytes; off += k_slice)
-            chunks.push_back({bounce[s] + c.offset + off, c.host + off, std::min(k_slice, c.bytes - off)});
+        for (const Copy& c : e.host.pieces.copies[e.host.vision_piece_count + layer])
+          e.uploader->upload(dev[s] + c.offset, c.host, c.bytes, copy);
+        copied[s].record(copy);
+        {
+          std::lock_guard<std::mutex> lk(mu);
+          enqueued = layer + 1;
         }
-        std::atomic<std::size_t> next_c{0};
-        auto copy_loop = [&] {
-          for (std::size_t idx; (idx = next_c.fetch_add(1, std::memory_order_relaxed)) < chunks.size();)
-            std::memcpy(chunks[idx].dst, chunks[idx].src, chunks[idx].len);
-        };
-        if (chunks.size() >= 4) {
-          std::jthread h1(copy_loop), h2(copy_loop), h3(copy_loop);
-          copy_loop();
-        } else {
-          copy_loop();
-        }
-        if (piece_end > 0) CUDA_CHECK(cudaMemcpyAsync(dev[s], bounce[s], piece_end, cudaMemcpyHostToDevice, cu.copy));
-        CUDA_CHECK(cudaEventRecord(cu.copied[s], cu.copy));
-        { std::lock_guard<std::mutex> lk(mu); enqueued = layer + 1; }
         cv.notify_all();
       }
     } catch (...) {
-      { std::lock_guard<std::mutex> lk(mu); err = std::current_exception(); stop = true; }
+      {
+        std::lock_guard<std::mutex> lk(mu);
+        err = std::current_exception();
+        stop = true;
+      }
       cv.notify_all();
     }
   });
 
   struct StopGuard {
-    std::mutex& mu; std::condition_variable& cv; bool& stop;
-    ~StopGuard() { { std::lock_guard<std::mutex> lk(mu); stop = true; } cv.notify_all(); }
-  } guard{mu, cv, stop};
+    std::mutex& mu;
+    std::condition_variable& cv;
+    bool& stop;
+    ~StopGuard() {
+      {
+        std::lock_guard<std::mutex> lk(mu);
+        stop = true;
+      }
+      cv.notify_all();
+    }
+  } stop_guard{mu, cv, stop};
 
   for (int layer = 0; layer < layers; ++layer) {
     const int s = layer & 1;
@@ -359,10 +608,13 @@ void stream_layers_pageable(const Encoder& e, std::byte* ring_device, cudaStream
       cv.wait(lk, [&] { return enqueued > layer || err != nullptr; });
       if (err) std::rethrow_exception(err);
     }
-    CUDA_CHECK(cudaStreamWaitEvent(compute, cu.copied[s]));
+    copied[s].wait_on(compute);
     run_layer_fn(layer, dev[s]);
-    CUDA_CHECK(cudaEventRecord(cu.freed[s], compute));
-    { std::lock_guard<std::mutex> lk(mu); released = layer + 1; }
+    freed[s].record(compute);
+    {
+      std::lock_guard<std::mutex> lk(mu);
+      released = layer + 1;
+    }
     cv.notify_all();
   }
   uploader.join();
@@ -405,49 +657,23 @@ void run_lm_layers(const Encoder& e, Arena& arena, const Layout& l, const Stack&
   const std::size_t lm_bytes = l.slots[Layout::lm_work].bytes;
   std::byte* const lm_base = at(Layout::lm_work);
 
-  Bump ba = Bump::over(lm_base, lm_bytes);
-  Scratch attn_s{};
-  attn_s.h = h_ptr;
-  attn_s.prefix_kv = kv_ptr;
-  attn_s.capture = cap;
-  attn_s.qkv = ba.alloc<__nv_bfloat16>(std::size_t(s.rows) * qkv_rows);
-  attn_s.attn = ba.alloc<__nv_bfloat16>(std::size_t(s.rows) * q_heads * head_dim);
-  attn_s.normed = ba.alloc<__nv_bfloat16>(std::size_t(plan.attn_chunk) * hidden);
-  attn_s.out = attn_s.normed;
-  attn_s.coded = ba.alloc<std::byte>(linear::coded_bytes(linear::Format::int8, linear::Input::plain, plan.attn_chunk, q_heads * head_dim));
-  attn_s.w_unpack = w4 ? ba.alloc<std::int8_t>(std::size_t(qkv_rows) * hidden) : nullptr;
-
-  Bump bg = Bump::over(lm_base, lm_bytes);
-  Scratch gate_s{};
-  gate_s.h = h_ptr;
-  gate_s.gate_up = bg.alloc<__nv_bfloat16>(std::size_t(plan.mlp_chunk_rows) * ffn);
-  gate_s.normed = gate_s.gate_up;
-  gate_s.w_unpack = w4 ? bg.alloc<std::int8_t>(std::size_t(2) * ffn * hidden) : nullptr;
-  gate_s.coded = bg.alloc<std::byte>(linear::coded_bytes(linear::Format::int8, linear::Input::plain, plan.mlp_chunk_rows, hidden));
-
-  Bump bd = Bump::over(lm_base, lm_bytes);
-  Scratch down_s{};
-  down_s.h = h_ptr;
-  down_s.gate_up = bd.alloc<__nv_bfloat16>(std::size_t(plan.mlp_chunk_rows) * ffn);
-  down_s.out = down_s.gate_up;
-  down_s.w_unpack = w4 ? bd.alloc<std::int8_t>(std::size_t(hidden) * ffn) : nullptr;
-  down_s.coded = bd.alloc<std::byte>(linear::coded_bytes(linear::Format::int8, linear::Input::swiglu, plan.mlp_chunk_rows, ffn));
-
   const Rows rows{.rows = s.rows, .prefix_rows = s.prefix_rows, .cached_rows = cached_rows, .segments = segments,
                   .clips = int(s.segments.size()) - 1, .rope = upload(s.rope, at(Layout::rope), stream)};
 
   const auto exec_layer = [&](int layer, const std::byte* slot) {
+    nn::Ctx ctx = nn::Ctx::over(lm_base, lm_bytes, stream);
     if (w4)
-      run_layer_w4_budgeted(layer, layer_w4_at(slot), rows, attn_s, gate_s, down_s, plan.attn_chunk, plan.mlp_chunk_rows,
-                            plan.is_single_kv_slot, stream);
+      forward_lm_layer(ctx, layer, layer_w4_at(slot), rows, h_ptr, kv_ptr, cap, plan.attn_chunk,
+                       plan.mlp_chunk_rows, plan.is_single_kv_slot);
     else
-      run_layer_budgeted(layer, layer_at(slot), rows, attn_s, gate_s, down_s, plan.attn_chunk, plan.mlp_chunk_rows,
-                         plan.is_single_kv_slot, stream);
+      forward_lm_layer(ctx, layer, layer_at(slot), rows, h_ptr, kv_ptr, cap, plan.attn_chunk,
+                       plan.mlp_chunk_rows, plan.is_single_kv_slot);
     if (layer < 3 && !s.vision.empty()) {
       __nv_bfloat16* ds_ptr = vout.deepstack[layer];
       if (plan.offload_ds12 && layer > 0) {
         const auto& src = (layer == 1) ? ds1_host : ds2_host;
-        CUDA_CHECK(cudaMemcpyAsync(vout.deepstack[0], src.data(), src.size() * sizeof(__nv_bfloat16), cudaMemcpyHostToDevice, stream));
+        CUDA_CHECK(cudaMemcpyAsync(vout.deepstack[0], src.data(), src.size() * sizeof(__nv_bfloat16),
+                                   cudaMemcpyHostToDevice, stream));
         ds_ptr = vout.deepstack[0];
       }
       scatter(Scatter::add, h_ptr, ds_ptr, vision, int(s.vision.size()), stream);
@@ -456,9 +682,9 @@ void run_lm_layers(const Encoder& e, Arena& arena, const Layout& l, const Stack&
 
   if (pinned_ring) {
     for (int layer = 0; layer < layers; ++layer) {
-      const std::byte* slot = pinned_ring->acquire(lm_piece_offset + layer);
-      exec_layer(layer, slot);
-      pinned_ring->release(lm_piece_offset + layer);
+      auto slot = pinned_ring->lease(lm_piece_offset + layer);
+      exec_layer(layer, slot.ptr);
+      slot.release();
     }
     pinned_ring.reset();
   } else {
@@ -615,11 +841,197 @@ std::size_t clips_per_pass(const Encoder& e, int prefix_rows, int clip_rows, std
                             kv_layers * 2 * kv_heads * prefix_rows * head_dim * 2 +
                             std::size_t(p.mlp_chunk_rows) * (ffn * 2 + hidden * 2 + hidden) + unpack + (std::size_t(256) << 20);
   const std::size_t per_row =
-      std::size_t(hidden) * sizeof(float) + std::size_t(qkv_rows + q_heads * head_dim) * 2 + 3 * row_bytes;
+      std::size_t(hidden) * sizeof(float) + std::size_t(qkv_rows + q_heads * head_dim) * 2 + 3 * k_row_bytes;
   if (avail <= fixed) return 1;
   return std::clamp<std::size_t>((avail - fixed) / per_row / std::max(clip_rows, 1), 1, clips);
 }
 
+}
+
+std::size_t vision_bytes_budgeted(std::span<const Span> spans, int max_chunk_patches) {
+  if (spans.empty()) return 0;
+  const std::vector<SpanChunk> chunks = partition_spans(spans, max_chunk_patches);
+  nn::Ctx c = nn::Ctx::measure();
+  const VisionScratch vs = alloc_vision_scratch(c, spans, chunks);
+  const nn::Tensor<float> x_chunk = vs.x.slice(0, vs.work_patches);
+
+  Vision v{};
+  v.patch = {.rows = vision_hidden, .cols = patch_cols};
+  v.blocks[0].qkv = {.rows = 3 * vision_hidden, .cols = vision_hidden};
+  v.blocks[0].proj = {.rows = vision_hidden, .cols = vision_hidden};
+  v.blocks[0].fc1 = {.rows = vision_ffn, .cols = vision_hidden};
+  v.blocks[0].fc2 = {.rows = vision_hidden, .cols = vision_ffn};
+  v.deepstack[0].fc1 = {.rows = merged_cols, .cols = merged_cols};
+  v.deepstack[0].fc2 = {.rows = hidden, .cols = merged_cols};
+  v.merger.fc1 = {.rows = merged_cols, .cols = merged_cols};
+  v.merger.fc2 = {.rows = hidden, .cols = merged_cols};
+
+  {
+    auto patch_sc = c.scope();
+    auto patches_buf = c.alloc<float>(vs.work_patches, patch_cols);
+    embed_vision_patches(c, v, patches_buf, x_chunk, nullptr, nullptr, 0, vs);
+  }
+  run_vision_block(c, v.blocks[0], x_chunk, nullptr, nullptr, 0, vs);
+  run_merger(c, v.deepstack[0], x_chunk, merged_cols, nullptr, vs);
+  run_merger(c, v.merger, x_chunk, vision_hidden, nullptr, vs);
+  return c.total_bytes();
+}
+
+std::size_t vision_bytes(std::span<const Span> spans) { return vision_bytes_budgeted(spans, 0); }
+
+void patchify(std::span<const Span> spans, void* rgb_scratch, float* out, cudaStream_t stream) {
+  auto* stage = static_cast<std::uint8_t*>(rgb_scratch);
+  int offset = 0;
+  for (const Span& s : spans) {
+    const std::size_t bytes0 = rgb_bytes(s.first);
+    CUDA_CHECK(cudaMemcpyAsync(stage, s.first.rgb, bytes0, cudaMemcpyHostToDevice, stream));
+    const std::uint8_t* rgb1 = stage;
+    if (!same_picture(s.first, s.second)) {
+      std::uint8_t* stage1 = stage + round_up(bytes0, k_align);
+      CUDA_CHECK(cudaMemcpyAsync(stage1, s.second.rgb, rgb_bytes(s.second), cudaMemcpyHostToDevice, stream));
+      rgb1 = stage1;
+    }
+    vision_ops::patchify_span(stage, s.first.h, s.first.w, rgb1, s.second.h, s.second.w, s.grid.h, s.grid.w,
+                              out + std::size_t(offset) * patch_cols, stream);
+    offset += s.grid.h * s.grid.w;
+  }
+}
+
+void run_vision_pieces(Ring& ring, int v_pieces, std::span<const Span> spans, void* scratch, const VisionOut& out,
+                       int max_chunk_patches, cudaStream_t stream) {
+  if (v_pieces != vision_pieces && v_pieces != vision_pieces_w4)
+    throw std::invalid_argument("run_vision_pieces: unsupported vision piece count " + std::to_string(v_pieces));
+  if (spans.empty()) {
+    for (int p = 0; p < v_pieces; ++p) {
+      auto guard = ring.lease(p);
+      guard.release();
+    }
+    return;
+  }
+
+  const std::vector<SpanChunk> chunks = partition_spans(spans, max_chunk_patches);
+  nn::Ctx c = nn::Ctx::over(scratch, vision_bytes_budgeted(spans, max_chunk_patches), stream);
+  const VisionScratch vs = alloc_vision_scratch(c, spans, chunks);
+
+  std::vector<std::int32_t> all_segs;
+  all_segs.reserve(spans.size() + chunks.size());
+  std::vector<int2> all_grids(spans.size());
+  for (const SpanChunk& ch : chunks) {
+    std::int32_t off = 0;
+    all_segs.push_back(0);
+    for (std::size_t j = 0; j < ch.span_count; ++j) {
+      const Span& s = spans[ch.span_begin + j];
+      off += s.grid.h * s.grid.w;
+      all_segs.push_back(off);
+      all_grids[ch.span_begin + j] = make_int2(s.grid.h, s.grid.w);
+    }
+  }
+  CUDA_CHECK(cudaMemcpyAsync(vs.segs.data, all_segs.data(), all_segs.size() * sizeof(std::int32_t),
+                             cudaMemcpyHostToDevice, stream));
+  CUDA_CHECK(cudaMemcpyAsync(vs.grids.data, all_grids.data(), all_grids.size() * sizeof(int2),
+                             cudaMemcpyHostToDevice, stream));
+
+  const bool single_chunk = chunks.size() == 1;
+  auto single_patch_sc = c.scope();
+  auto single_patches = single_chunk ? c.alloc<float>(vs.work_patches, patch_cols) : nn::Tensor<float>{};
+  if (single_chunk) {
+    patchify(spans, vs.rgb.data, single_patches.data, stream);
+    vision_ops::build_rope(vs.segs.data, vs.grids.data, int(spans.size()), vs.work_patches, vs.rope.data, stream);
+  }
+
+  std::vector<const std::byte*> slot_ptrs(v_pieces);
+  for (int p = 0; p < v_pieces; ++p) slot_ptrs[p] = ring.slot(p);
+  const Vision v = vision_at(slot_ptrs);
+
+  struct StageSpec {
+    int pre_begin, pre_end, ds_tap, post_begin, post_end;
+    bool emit_final;
+  };
+  static constexpr StageSpec k_stages_3[vision_pieces] = {
+      {0, deepstack_blocks[0] + 1, 0, 0, 0, false},
+      {deepstack_blocks[0] + 1, deepstack_blocks[1] + 1, 1, 0, 0, false},
+      {deepstack_blocks[1] + 1, deepstack_blocks[2] + 1, 2, deepstack_blocks[2] + 1, vision_blocks, true},
+  };
+  static constexpr StageSpec k_stages_5[vision_pieces_w4] = {
+      {0, 8, -1, 0, 0, false},
+      {8, 9, 0, 9, 13, false},
+      {13, 17, 1, 17, 18, false},
+      {18, 25, -1, 0, 0, false},
+      {25, 25, 2, 25, vision_blocks, true},
+  };
+  const std::span<const StageSpec> schedule = (v_pieces == vision_pieces) ? std::span<const StageSpec>(k_stages_3)
+                                                                          : std::span<const StageSpec>(k_stages_5);
+
+  for (int piece = 0; piece < int(schedule.size()); ++piece) {
+    const StageSpec& st = schedule[piece];
+    auto guard = ring.lease(piece);
+    for (const SpanChunk& ch : chunks) {
+      const auto x_chunk = vs.x.slice(ch.patch_begin, ch.patches);
+      const std::int32_t* segs_c = vs.segs.data + ch.seg_offset;
+      const int2* grids_c = vs.grids.data + ch.span_begin;
+      if (!single_chunk)
+        vision_ops::build_rope(segs_c, grids_c, int(ch.span_count), ch.patches, vs.rope.data, stream);
+      if (piece == 0) {
+        if (single_chunk) {
+          embed_vision_patches(c, v, single_patches, x_chunk, segs_c, grids_c, int(ch.span_count), vs);
+          single_patch_sc.rewind();
+        } else {
+          auto patch_sc = c.scope();
+          auto patches_buf = c.alloc<float>(ch.patches, patch_cols);
+          patchify(spans.subspan(ch.span_begin, ch.span_count), vs.rgb.data, patches_buf.data, stream);
+          embed_vision_patches(c, v, patches_buf, x_chunk, segs_c, grids_c, int(ch.span_count), vs);
+        }
+      }
+      for (int i = st.pre_begin; i < st.pre_end; ++i)
+        run_vision_block(c, v.blocks[i], x_chunk, vs.rope.data, segs_c, int(ch.span_count), vs);
+      if (st.ds_tap >= 0)
+        run_merger(c, v.deepstack[st.ds_tap], x_chunk, merged_cols,
+                   out.deepstack[st.ds_tap] + std::size_t(ch.merged_begin) * hidden, vs);
+      for (int i = st.post_begin; i < st.post_end; ++i)
+        run_vision_block(c, v.blocks[i], x_chunk, vs.rope.data, segs_c, int(ch.span_count), vs);
+      if (st.emit_final)
+        run_merger(c, v.merger, x_chunk, vision_hidden, out.merged + std::size_t(ch.merged_begin) * hidden, vs);
+    }
+    guard.release();
+  }
+}
+
+void run_vision(Ring& ring, std::span<const Span> spans, void* scratch, const VisionOut& out, cudaStream_t stream) {
+  run_vision_pieces(ring, vision_pieces, spans, scratch, out, 0, stream);
+}
+
+void run_layer(int index, const Layer& w, const Rows& r, const Scratch& s, cudaStream_t stream) {
+  if (r.rows <= 0) return;
+  const int chunk = std::min(r.rows, mlp_chunk);
+  const std::size_t coded_cap =
+      std::max(linear::coded_bytes(linear::Format::int8, linear::Input::plain, r.rows, q_heads * head_dim),
+               linear::coded_bytes(linear::Format::int8, linear::Input::swiglu, chunk, ffn));
+  nn::Ctx coded_ctx = nn::Ctx::over(s.coded, coded_cap, stream);
+
+  rms_norm_bf16(s.h, w.ln1, r.rows, eps, s.normed, stream);
+  nn::Linear qkv_proj{.w = w.qkv, .format = linear::Format::int8, .chunk_rows = 0};
+  qkv_proj.forward(coded_ctx, {s.normed, r.rows, hidden}, {s.qkv, r.rows, qkv_rows});
+
+  attend_lm(coded_ctx, index, index, w.q_norm, w.k_norm, r, {s.qkv, r.rows, qkv_rows},
+            {s.attn, r.rows, q_heads * head_dim}, s.prefix_kv, s.capture);
+
+  nn::Linear o_proj{.w = w.o, .format = linear::Format::int8, .chunk_rows = 0};
+  o_proj.forward(coded_ctx, {s.attn, r.rows, q_heads * head_dim}, {s.out, r.rows, hidden});
+  add_residual(s.h, s.out, std::size_t(r.rows) * hidden, stream);
+
+  nn::Ctx mlp_ctx = nn::Ctx::over(s.gate_up, std::size_t(chunk) * 2 * ffn * sizeof(__nv_bfloat16), stream);
+  nn::Mlp mlp{
+      .fc1 = {.w = w.gate_up, .format = linear::Format::int8, .chunk_rows = 0},
+      .fc2 = {.w = w.down, .format = linear::Format::int8, .chunk_rows = 0},
+      .act = nn::Activation::swiglu,
+      .chunk_rows = 0,
+  };
+  for (int begin = 0; begin < r.rows; begin += chunk) {
+    const int n = std::min(chunk, r.rows - begin);
+    rms_norm_bf16(s.h + std::size_t(begin) * hidden, w.ln2, n, eps, s.normed, stream);
+    mlp.forward(mlp_ctx, {s.normed, n, hidden}, {s.out, n, hidden});
+    add_residual(s.h + std::size_t(begin) * hidden, s.out, std::size_t(n) * hidden, stream);
+  }
 }
 
 WeightPrecision default_precision() { return WeightPrecision::int8; }
@@ -648,7 +1060,7 @@ std::size_t estimate_vram_bytes(WeightPrecision precision, int rows, int vision_
   const std::size_t slot_bytes = precision == WeightPrecision::int4 ? k_w4_layer_slot_bytes : k_i8_layer_slot_bytes;
   const std::size_t ring_bytes = std::size_t(p.ring_slots) * slot_bytes;
   const std::size_t kv_bytes = std::size_t(p.is_single_kv_slot ? 1 : layers) * 2 * kv_heads * cached_rows * head_dim * 2;
-  const std::size_t ds_one = std::size_t(std::max(vision_rows, 0)) * row_bytes;
+  const std::size_t ds_one = std::size_t(std::max(vision_rows, 0)) * k_row_bytes;
   const int work_patches = (p.max_vision_patches > 0) ? std::min(patches, p.max_vision_patches) : patches;
   const std::size_t vision_scratch =
       std::size_t(patches) * vision_hidden * sizeof(float) +
@@ -702,9 +1114,9 @@ Batch encode(Encoder& e, std::span<const Picture> sheets, std::span<const Clip> 
     any_capture = any_capture || c.capture_saliency;
   }
   const TensorView& embed_view = e.file.at("model.embed_tokens.weight");
-  if (embed_view.dtype != Dtype::bf16)
-    throw std::runtime_error("text encoder: model.embed_tokens.weight must be BF16, got " +
-                             std::string(dtype_name(embed_view.dtype)));
+  if (embed_view.dtype != Dtype::bf16 || embed_view.shape.size() != 2 || embed_view.shape[1] != hidden)
+    throw std::runtime_error("text encoder: model.embed_tokens.weight must be BF16 [*, " + std::to_string(hidden) +
+                             "], got " + std::string(dtype_name(embed_view.dtype)));
   const std::byte* table = embed_view.data;
   const std::size_t step = any_capture ? 1 : clips_per_pass(e, out.prefix.rows, widest, clips.size(), save_prefix);
 
@@ -730,9 +1142,12 @@ Batch encode(Encoder& e, std::span<const Picture> sheets, std::span<const Clip> 
     }
     const bool need_kv = save_prefix || (first + step < clips.size());
     const PassOut pass = run_pass(e, e.arena, s, out.prefix.rows, out.prefix.kv, need_kv, stream);
-    if (computes_prefix) out.prefix.states.assign(pass.states.begin(), pass.states.begin() + std::size_t(s.prefix_rows) * hidden);
+    if (computes_prefix)
+      out.prefix.states.assign(pass.states.begin(), pass.states.begin() + std::size_t(s.prefix_rows) * hidden);
     for (std::size_t c = first, k = 0; c < std::min(first + step, clips.size()); ++c, ++k) {
-      Prompt p; p.states = out.prefix.states; p.tags = out.prefix.tags;
+      Prompt p;
+      p.states = out.prefix.states;
+      p.tags = out.prefix.tags;
       const auto begin = pass.states.begin() + std::size_t(s.prefix_rows + s.segments[k]) * hidden;
       const std::size_t kept_n = clip_tags[c].size();
       p.states.insert(p.states.end(), begin, begin + kept_n * hidden);

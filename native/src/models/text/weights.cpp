@@ -14,6 +14,7 @@
 #include <cstring>
 #include <format>
 #include <fstream>
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -24,20 +25,20 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr std::size_t align = 256;
-constexpr int copy_threads = 8;
-constexpr int pack_threads = 12;
+constexpr std::size_t k_align = 256;
+constexpr int k_copy_threads = 8;
+constexpr int k_pack_threads = 12;
 constexpr char k_w4_magic[8] = {'H', '3', 'T', 'E', 'W', '4', 'G', '3'};
 constexpr std::uint64_t k_w4_version = 4;
 
-static_assert(q_heads * head_dim * hidden % align == 0 && kv_heads * head_dim * hidden % align == 0 &&
-              std::size_t(ffn) * hidden % align == 0 && q_heads * head_dim * 4 % align == 0 &&
-              kv_heads * head_dim * 4 % align == 0 && ffn * 4 % align == 0);
-static_assert((q_heads * head_dim * hidden / 2) % align == 0 && (kv_heads * head_dim * hidden / 2) % align == 0 &&
-              (std::size_t(ffn) * hidden / 2) % align == 0);
-static_assert((q_heads * head_dim * (hidden / w4_group) * 2) % align == 0 &&
-              (kv_heads * head_dim * (hidden / w4_group) * 2) % align == 0 &&
-              (std::size_t(ffn) * (hidden / w4_group) * 2) % align == 0);
+static_assert(q_heads * head_dim * hidden % k_align == 0 && kv_heads * head_dim * hidden % k_align == 0 &&
+              std::size_t(ffn) * hidden % k_align == 0 && q_heads * head_dim * 4 % k_align == 0 &&
+              kv_heads * head_dim * 4 % k_align == 0 && ffn * 4 % k_align == 0);
+static_assert((q_heads * head_dim * hidden / 2) % k_align == 0 && (kv_heads * head_dim * hidden / 2) % k_align == 0 &&
+              (std::size_t(ffn) * hidden / 2) % k_align == 0);
+static_assert((q_heads * head_dim * (hidden / w4_group) * 2) % k_align == 0 &&
+              (kv_heads * head_dim * (hidden / w4_group) * 2) % k_align == 0 &&
+              (std::size_t(ffn) * (hidden / w4_group) * 2) % k_align == 0);
 
 struct Job {
   std::byte* to;
@@ -51,6 +52,18 @@ struct W4Job {
   std::uint16_t* params;
   int rows, cols;
 };
+
+template <class Fn>
+void run_parallel(int num_threads, std::size_t count, Fn&& fn) {
+  std::atomic<std::size_t> next = 0;
+  std::vector<std::jthread> threads;
+  threads.reserve(num_threads);
+  for (int t = 0; t < num_threads; ++t) {
+    threads.emplace_back([&] {
+      for (std::size_t i; (i = next++) < count;) fn(i);
+    });
+  }
+}
 
 bool should_pin_host(std::size_t bytes) {
   if (const std::string env = os::env_var("H3_HOST_PIN_LIMIT_MB"); !env.empty()) {
@@ -69,15 +82,13 @@ class Placer {
   Placer(std::vector<std::byte*> bases, const Safetensors* checkpoint = nullptr)
       : bases_(std::move(bases)), ends_(bases_.size(), 0), checkpoint_(checkpoint), copies_(bases_.size()) {}
 
-  std::byte* operator()(int slot, const std::string& name, std::size_t bytes, Dtype dtype) {
-    const std::size_t at = round_up(ends_[slot], align);
+  std::byte* operator()(int slot, const std::string& name, std::size_t bytes, Dtype dtype,
+                        std::initializer_list<std::int64_t> shape) {
+    const std::size_t at = round_up(ends_[slot], k_align);
     ends_[slot] = at + bytes;
     std::byte* to = bases_[slot] ? bases_[slot] + at : nullptr;
     if (checkpoint_) {
-      const TensorView& tensor = checkpoint_->at(name);
-      if (tensor.dtype != dtype || tensor.bytes != bytes)
-        throw std::runtime_error(name + ": got " + dtype_name(tensor.dtype) + " (" + std::to_string(tensor.bytes) +
-                                 " bytes), expected " + dtype_name(dtype) + " (" + std::to_string(bytes) + " bytes)");
+      const TensorView& tensor = expect_tensor(*checkpoint_, name, dtype, shape);
       if (to) {
         jobs_.push_back({to, tensor.data, bytes});
       } else {
@@ -91,11 +102,13 @@ class Placer {
     }
     return to;
   }
+
   std::byte* reserve(int slot, std::size_t bytes) {
-    const std::size_t at = round_up(ends_[slot], align);
+    const std::size_t at = round_up(ends_[slot], k_align);
     ends_[slot] = at + bytes;
     return bases_[slot] ? bases_[slot] + at : nullptr;
   }
+
   const Safetensors* checkpoint() const { return checkpoint_; }
   std::size_t end(int slot) const { return ends_[slot]; }
   const std::vector<Job>& jobs() const { return jobs_; }
@@ -110,12 +123,13 @@ class Placer {
 };
 
 const __nv_bfloat16* bf16s(Placer& at, int slot, const std::string& name, std::size_t count) {
-  return reinterpret_cast<const __nv_bfloat16*>(at(slot, name, count * sizeof(__nv_bfloat16), Dtype::bf16));
+  return reinterpret_cast<const __nv_bfloat16*>(
+      at(slot, name, count * sizeof(__nv_bfloat16), Dtype::bf16, {std::int64_t(count)}));
 }
 
 linear::Weight bf16_linear(Placer& at, int slot, const std::string& name, int rows, int cols) {
   linear::Weight w{.rows = rows, .cols = cols};
-  w.codes = at(slot, name + ".weight", std::size_t(rows) * cols * sizeof(__nv_bfloat16), Dtype::bf16);
+  w.codes = at(slot, name + ".weight", std::size_t(rows) * cols * sizeof(__nv_bfloat16), Dtype::bf16, {rows, cols});
   w.bias = bf16s(at, slot, name + ".bias", rows);
   return w;
 }
@@ -125,7 +139,8 @@ void walk_layer_tail(Placer& at, int slot, const std::string& p, LayerT& l) {
   constexpr int q = q_heads * head_dim, kv = kv_heads * head_dim;
   const std::string a = p + "self_attn.", m = p + "mlp.";
   const auto scales = [&](const std::string& name, int rows) {
-    return reinterpret_cast<float*>(at(slot, name + ".weight_scale", std::size_t(rows) * sizeof(float), Dtype::f32));
+    return reinterpret_cast<float*>(
+        at(slot, name + ".weight_scale", std::size_t(rows) * sizeof(float), Dtype::f32, {rows, 1}));
   };
   l.qkv.scale = scales(a + "q_proj", q);
   scales(a + "k_proj", kv);
@@ -143,7 +158,9 @@ void walk_layer_tail(Placer& at, int slot, const std::string& p, LayerT& l) {
 Layer walk_layer(Placer& at, int slot, const std::string& p) {
   constexpr int q = q_heads * head_dim, kv = kv_heads * head_dim;
   const std::string a = p + "self_attn.", m = p + "mlp.";
-  const auto codes = [&](const std::string& name, int rows, int cols) { return at(slot, name + ".weight", std::size_t(rows) * cols, Dtype::i8); };
+  const auto codes = [&](const std::string& name, int rows, int cols) {
+    return at(slot, name + ".weight", std::size_t(rows) * cols, Dtype::i8, {rows, cols});
+  };
   Layer l;
   l.qkv = {.rows = qkv_rows, .cols = hidden};
   l.gate_up = {.rows = 2 * ffn, .cols = hidden};
@@ -162,12 +179,18 @@ Layer walk_layer(Placer& at, int slot, const std::string& p) {
 
 LayerW4 walk_layer_w4(Placer& at, int slot, const std::string& p, std::vector<W4Job>* w4_jobs = nullptr) {
   constexpr int q = q_heads * head_dim, kv = kv_heads * head_dim;
-  const std::string a = p + "self_attn.", m = p + "mlp.";
-  auto reserve_codes = [&](int rows, int cols) {
-    return reinterpret_cast<std::uint8_t*>(at.reserve(slot, std::size_t(rows) * cols / 2));
+  struct Proj {
+    const char* suffix;
+    int rows, cols;
   };
-  auto reserve_params = [&](int rows, int cols) {
-    return reinterpret_cast<std::uint16_t*>(at.reserve(slot, std::size_t(rows) * (cols / w4_group) * sizeof(std::uint16_t)));
+  static constexpr Proj k_projs[7] = {
+      {"self_attn.q_proj", q, hidden},
+      {"self_attn.k_proj", kv, hidden},
+      {"self_attn.v_proj", kv, hidden},
+      {"mlp.gate_proj", ffn, hidden},
+      {"mlp.up_proj", ffn, hidden},
+      {"self_attn.o_proj", hidden, q},
+      {"mlp.down_proj", hidden, ffn},
   };
 
   LayerW4 l;
@@ -176,41 +199,23 @@ LayerW4 walk_layer_w4(Placer& at, int slot, const std::string& p, std::vector<W4
   l.o = {.rows = hidden, .cols = q};
   l.down = {.rows = hidden, .cols = ffn};
 
-  auto* q_c = reserve_codes(q, hidden);
-  auto* k_c = reserve_codes(kv, hidden);
-  auto* v_c = reserve_codes(kv, hidden);
-  auto* g_c = reserve_codes(ffn, hidden);
-  auto* u_c = reserve_codes(ffn, hidden);
-  auto* o_c = reserve_codes(hidden, q);
-  auto* d_c = reserve_codes(hidden, ffn);
+  std::uint8_t* codes[7];
+  std::uint16_t* params[7];
+  for (int i = 0; i < 7; ++i)
+    codes[i] = reinterpret_cast<std::uint8_t*>(at.reserve(slot, std::size_t(k_projs[i].rows) * k_projs[i].cols / 2));
+  for (int i = 0; i < 7; ++i)
+    params[i] = reinterpret_cast<std::uint16_t*>(
+        at.reserve(slot, std::size_t(k_projs[i].rows) * (k_projs[i].cols / w4_group) * sizeof(std::uint16_t)));
 
-  auto* q_p = reserve_params(q, hidden);
-  auto* k_p = reserve_params(kv, hidden);
-  auto* v_p = reserve_params(kv, hidden);
-  auto* g_p = reserve_params(ffn, hidden);
-  auto* u_p = reserve_params(ffn, hidden);
-  auto* o_p = reserve_params(hidden, q);
-  auto* d_p = reserve_params(hidden, ffn);
+  l.qkv.codes = codes[0], l.gate_up.codes = codes[3], l.o.codes = codes[5], l.down.codes = codes[6];
+  l.qkv.params = params[0], l.gate_up.params = params[3], l.o.params = params[5], l.down.params = params[6];
 
-  l.qkv.codes = q_c, l.gate_up.codes = g_c, l.o.codes = o_c, l.down.codes = d_c;
-  l.qkv.params = q_p, l.gate_up.params = g_p, l.o.params = o_p, l.down.params = d_p;
-
-  if (w4_jobs && at.checkpoint() && q_c) {
-    auto add = [&](const std::string& name, std::uint8_t* c, std::uint16_t* pr, int rows, int cols) {
-      const TensorView& tv = at.checkpoint()->at(name + ".weight");
-      const std::size_t expect = std::size_t(rows) * cols;
-      if (tv.dtype != Dtype::i8 || tv.bytes != expect)
-        throw std::runtime_error(name + ".weight: got " + dtype_name(tv.dtype) + " (" + std::to_string(tv.bytes) +
-                                 " bytes), expected I8 (" + std::to_string(expect) + " bytes)");
-      w4_jobs->push_back({reinterpret_cast<const std::int8_t*>(tv.data), c, pr, rows, cols});
-    };
-    add(a + "q_proj", q_c, q_p, q, hidden);
-    add(a + "k_proj", k_c, k_p, kv, hidden);
-    add(a + "v_proj", v_c, v_p, kv, hidden);
-    add(m + "gate_proj", g_c, g_p, ffn, hidden);
-    add(m + "up_proj", u_c, u_p, ffn, hidden);
-    add(a + "o_proj", o_c, o_p, hidden, q);
-    add(m + "down_proj", d_c, d_p, hidden, ffn);
+  if (w4_jobs && at.checkpoint() && codes[0]) {
+    for (int i = 0; i < 7; ++i) {
+      const auto& pr = k_projs[i];
+      const TensorView& tv = expect_tensor(*at.checkpoint(), p + pr.suffix + ".weight", Dtype::i8, {pr.rows, pr.cols});
+      w4_jobs->push_back({reinterpret_cast<const std::int8_t*>(tv.data), codes[i], params[i], pr.rows, pr.cols});
+    }
   }
 
   walk_layer_tail(at, slot, p, l);
@@ -246,8 +251,14 @@ int vision_piece_for_deepstack(int tap, int v_pieces) {
 
 Vision walk_vision(Placer& at, int v_pieces) {
   Vision v;
-  v.patch = bf16_linear(at, 0, "visual.patch_embed.proj", vision_hidden, patch_cols);
-  v.pos = bf16s(at, 0, "visual.pos_embed.weight", std::size_t(pos_grid) * pos_grid * vision_hidden);
+  v.patch = {.rows = vision_hidden, .cols = patch_cols};
+  v.patch.codes = at(0, "visual.patch_embed.proj.weight",
+                     std::size_t(vision_hidden) * patch_cols * sizeof(__nv_bfloat16), Dtype::bf16,
+                     {vision_hidden, 3, temporal_patch, patch, patch});
+  v.patch.bias = bf16s(at, 0, "visual.patch_embed.proj.bias", vision_hidden);
+  v.pos = reinterpret_cast<const __nv_bfloat16*>(
+      at(0, "visual.pos_embed.weight", std::size_t(pos_grid) * pos_grid * vision_hidden * sizeof(__nv_bfloat16),
+         Dtype::bf16, {std::int64_t(pos_grid) * pos_grid, vision_hidden}));
   int tap = 0;
   for (int b = 0; b < vision_blocks; ++b) {
     const int slot = vision_piece_for_block(b, v_pieces);
@@ -362,24 +373,14 @@ bool try_load_w4_cache(const fs::path& path, std::byte* dst, std::size_t total, 
 
   mapped.advise_sequential();
   const std::byte* payload = mapped.data() + sizeof(hdr);
-  constexpr std::size_t chunk = std::size_t(32) << 20;
-  const std::size_t num_chunks = (total + chunk - 1) / chunk;
-  std::atomic<std::size_t> next = 0;
-  {
-    std::vector<std::jthread> threads;
-    threads.reserve(copy_threads);
-    for (int t = 0; t < copy_threads; ++t) {
-      threads.emplace_back([&] {
-        for (std::size_t c; (c = next++) < num_chunks;) {
-          const std::size_t off = c * chunk;
-          const std::size_t len = std::min(chunk, total - off);
-          std::memcpy(dst + off, payload + off, len);
-
-          mapped.advise_dontneed(sizeof(hdr) + off, len);
-        }
-      });
-    }
-  }
+  constexpr std::size_t k_chunk = std::size_t(32) << 20;
+  const std::size_t num_chunks = (total + k_chunk - 1) / k_chunk;
+  run_parallel(k_copy_threads, num_chunks, [&](std::size_t c) {
+    const std::size_t off = c * k_chunk;
+    const std::size_t len = std::min(k_chunk, total - off);
+    std::memcpy(dst + off, payload + off, len);
+    mapped.advise_dontneed(sizeof(hdr) + off, len);
+  });
   mapped.advise_dontneed();
   return true;
 }
@@ -414,7 +415,10 @@ void try_save_w4_cache(const fs::path& path, const std::byte* src, std::size_t t
     out.close();
     ok = ok && static_cast<bool>(out);
   }
-  if (!ok) { fs::remove(tmp, ec); return; }
+  if (!ok) {
+    fs::remove(tmp, ec);
+    return;
+  }
   fs::rename(tmp, path, ec);
   if (ec) fs::remove(tmp, ec);
 }
@@ -438,7 +442,7 @@ AllocatedHost allocate_host(WeightPrecision precision, int v_pieces, WalkLayer&&
   std::vector<std::size_t> starts(total_pieces);
   for (int p = 0; p < total_pieces; ++p) {
     starts[p] = out.total;
-    out.total += round_up(sizing.end(p), align);
+    out.total += round_up(sizing.end(p), k_align);
     out.host.pieces.slot_bytes = std::max(out.host.pieces.slot_bytes, sizing.end(p));
   }
 
@@ -448,17 +452,17 @@ AllocatedHost allocate_host(WeightPrecision precision, int v_pieces, WalkLayer&&
     } catch (const std::exception& ex) {
       perf::state().note("text_weights_unpinned", allow_pageable ? "pinned_alloc_failed_pageable" : "pinned_alloc_failed_mmap");
       log("[tela:perf]", std::format("event=text_weights_pin_fallback reason=pinned_alloc_failed impact={} err={}",
-                                     allow_pageable ? "pageable_bounce" : "mmap_stream", ex.what()));
+                                       allow_pageable ? "pageable_bounce" : "mmap_stream", ex.what()));
     }
   } else {
     perf::state().note("text_weights_unpinned", allow_pageable ? "host_ram_budget_pageable" : "host_ram_budget_mmap");
     log("[tela:perf]", std::format("event=text_weights_pin_fallback reason=host_ram_budget impact={}",
-                                   allow_pageable ? "pageable_bounce" : "mmap_stream"));
+                                     allow_pageable ? "pageable_bounce" : "mmap_stream"));
   }
   if (!out.host.region && allow_pageable) {
     out.host.pageable = std::make_unique<Pageable>(out.total);
     log("text_weights", std::format("host=pageable gb={:.2f} slot_mb={:.1f} (using pinned bounce staging)",
-                                    double(out.total) / 1e9, double(out.host.pieces.slot_bytes) / 1048576.0));
+                                      double(out.total) / 1e9, double(out.host.pieces.slot_bytes) / 1048576.0));
   }
 
   std::byte* const base = out.host.data();
@@ -510,18 +514,16 @@ Vision vision_at(const std::byte* v0, const std::byte* v1, const std::byte* v2) 
 
 Host load(const Safetensors& checkpoint) {
   AllocatedHost alloc = allocate_host(
-      WeightPrecision::int8, vision_pieces, [](Placer& p, int slot) { walk_layer(p, slot, ""); },
-       false);
+      WeightPrecision::int8, vision_pieces, [](Placer& p, int slot) { walk_layer(p, slot, ""); }, false);
   if (!alloc.host.is_pinned()) {
-
     Placer view(std::vector<std::byte*>(vision_pieces + layers, nullptr), &checkpoint);
     walk_vision(view, vision_pieces);
     for (int layer = 0; layer < layers; ++layer)
       walk_layer(view, vision_pieces + layer, "model.layers." + std::to_string(layer) + ".");
     alloc.host.pieces.copies = view.take_copies();
     log("text_weights", std::format("host=mmap gb={:.2f} slot_mb={:.1f} pieces={}",
-                                    double(alloc.total) / 1e9, double(alloc.host.pieces.slot_bytes) / 1048576.0,
-                                    alloc.host.pieces.copies.size()));
+                                      double(alloc.total) / 1e9, double(alloc.host.pieces.slot_bytes) / 1048576.0,
+                                      alloc.host.pieces.copies.size()));
     return std::move(alloc.host);
   }
 
@@ -530,20 +532,11 @@ Host load(const Safetensors& checkpoint) {
   for (int layer = 0; layer < layers; ++layer)
     walk_layer(loading, vision_pieces + layer, "model.layers." + std::to_string(layer) + ".");
 
-  std::atomic<std::size_t> next = 0;
   const std::vector<Job>& jobs = loading.jobs();
-  {
-    std::vector<std::jthread> threads;
-    threads.reserve(copy_threads);
-    for (int t = 0; t < copy_threads; ++t)
-      threads.emplace_back([&] {
-        for (std::size_t i; (i = next++) < jobs.size();) {
-          std::memcpy(jobs[i].to, jobs[i].from, jobs[i].bytes);
-
-          checkpoint.advise_dontneed(jobs[i].from, jobs[i].bytes);
-        }
-      });
-  }
+  run_parallel(k_copy_threads, jobs.size(), [&](std::size_t i) {
+    std::memcpy(jobs[i].to, jobs[i].from, jobs[i].bytes);
+    checkpoint.advise_dontneed(jobs[i].from, jobs[i].bytes);
+  });
   checkpoint.advise_dontneed();
   return std::move(alloc.host);
 }
@@ -564,34 +557,28 @@ Host load_w4(const Safetensors& checkpoint, const fs::path& checkpoint_path) {
     for (int layer = 0; layer < layers; ++layer)
       walk_layer_w4(loading, vision_pieces_w4 + layer, "model.layers." + std::to_string(layer) + ".", &w4_jobs);
 
-    struct Slice { const W4Job* job; int row_begin, row_end; };
+    struct Slice {
+      const W4Job* job;
+      int row_begin, row_end;
+    };
     std::vector<Slice> slices;
     for (const W4Job& j : w4_jobs)
       for (int r = 0; r < j.rows; r += 1024) slices.push_back({&j, r, std::min(j.rows, r + 1024)});
 
     const std::vector<Job>& copy_jobs = loading.jobs();
-    {
-      std::atomic<std::size_t> next_copy = 0, next_slice = 0;
-      std::vector<std::jthread> threads;
-      threads.reserve(pack_threads);
-      for (int t = 0; t < pack_threads; ++t) {
-        threads.emplace_back([&] {
-          for (std::size_t i; (i = next_copy++) < copy_jobs.size();)
-            std::memcpy(copy_jobs[i].to, copy_jobs[i].from, copy_jobs[i].bytes);
-          for (std::size_t i; (i = next_slice++) < slices.size();)
-            pack_w4_rows(*slices[i].job, slices[i].row_begin, slices[i].row_end);
-        });
-      }
-    }
+    run_parallel(k_pack_threads, copy_jobs.size(),
+                 [&](std::size_t i) { std::memcpy(copy_jobs[i].to, copy_jobs[i].from, copy_jobs[i].bytes); });
+    run_parallel(k_pack_threads, slices.size(),
+                 [&](std::size_t i) { pack_w4_rows(*slices[i].job, slices[i].row_begin, slices[i].row_end); });
     checkpoint.advise_dontneed();
     try_save_w4_cache(cache, alloc.host.data(), alloc.total, ckpt_bytes, ckpt_mtime);
   }
 
   const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
   log("text_w4", std::format("mode={} fmt=w4g32 host={} gb={:.2f} slot_mb={:.1f} load_s={:.2f} cache={}",
-                             hit ? "cache_hit" : "packed", alloc.host.is_pinned() ? "pinned" : "pageable",
-                             double(alloc.total) / 1e9, double(alloc.host.pieces.slot_bytes) / 1048576.0, sec,
-                             cache.empty() ? "off" : cache.filename().string()));
+                               hit ? "cache_hit" : "packed", alloc.host.is_pinned() ? "pinned" : "pageable",
+                               double(alloc.total) / 1e9, double(alloc.host.pieces.slot_bytes) / 1048576.0, sec,
+                               cache.empty() ? "off" : cache.filename().string()));
   return std::move(alloc.host);
 }
 
