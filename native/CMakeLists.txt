@@ -106,6 +106,13 @@ h3_library(h3_lora src/lora/*.cpp src/lora/*.cu)
 target_link_libraries(h3_lora PUBLIC h3_kernels)
 target_include_directories(h3_lora SYSTEM PRIVATE third_party)  # nlohmann/json, for ref_branch safetensors metadata
 
+add_library(h3_nn STATIC
+  src/nn/norm.cpp
+  src/nn/linear.cpp
+  src/nn/mlp.cpp
+)
+target_link_libraries(h3_nn PUBLIC h3_kernels h3_lora)
+
 h3_library(h3_model src/models/dit/*.cpp src/models/dit/*.cu)
 target_link_libraries(h3_model PUBLIC h3_gpu h3_plan h3_lora)
 target_include_directories(h3_model SYSTEM PRIVATE third_party)  # nlohmann/json, for PDD config metadata

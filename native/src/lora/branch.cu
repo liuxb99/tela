@@ -211,36 +211,57 @@ void apply_factor(const Factors& f, const __nv_bfloat16* x, int m, int cols, __n
                     detail::kBlasWsBytes, stream);
 }
 
-void run_branch(std::span<const Factors> factors, linear::Input input, const __nv_bfloat16* x, int rows, int cols,
-                __nv_bfloat16* y, const linear::Gate* gate, void* scratch, cudaStream_t stream) {
-  if (factors.empty() || rows <= 0) return;
-  int max_rank = 0, out_rows = 0;
-  bool all_rank1 = (cols % 8 == 0);
+struct BranchLayout {
+  int max_rank = 0;
+  int out_rows = 0;
+  bool all_rank1 = false;
+  bool direct_gate_rank1 = false;
+  bool need_delta = false;
+  std::size_t per_row_elems = 0;
+  std::size_t act_bytes = 0;
+  std::size_t mid_bytes = 0;
+};
+
+BranchLayout plan_branch(std::span<const Factors> factors, int rows, int cols, linear::Input input, bool gated) {
+  BranchLayout l{};
+  if (factors.empty() || rows <= 0) return l;
+  l.all_rank1 = (cols > 0 && cols % 8 == 0);
   for (const Factors& f : factors) {
     if (f.rank <= 0 || f.scale == 0.f) continue;
-    max_rank = std::max(max_rank, f.rank);
-    out_rows = f.out_rows;
-    if (f.rank != 1 || (f.out_rows % 8 != 0)) all_rank1 = false;
+    l.max_rank = std::max(l.max_rank, f.rank);
+    l.out_rows = std::max(l.out_rows, f.out_rows);
+    if (f.rank != 1 || (f.out_rows % 8 != 0)) l.all_rank1 = false;
   }
-  if (max_rank <= 0) return;
+  if (l.max_rank <= 0) return l;
+  const bool is_swiglu = (input == linear::Input::swiglu);
+  l.direct_gate_rank1 = (gated && l.all_rank1);
+  l.need_delta = (gated && !l.direct_gate_rank1);
+  l.per_row_elems = (is_swiglu ? std::size_t(cols) : 0) + (l.need_delta ? std::size_t(l.out_rows) : 0);
+  l.act_bytes = l.per_row_elems > 0
+                    ? round_up(std::size_t(std::min(rows, kSwigluStrip)) * l.per_row_elems * sizeof(__nv_bfloat16), kAlign)
+                    : 0;
+  l.mid_bytes = round_up(std::size_t(std::min(rows, kPlainStrip)) * std::size_t(l.max_rank) * sizeof(__nv_bfloat16), kAlign);
+  return l;
+}
+
+void run_branch(std::span<const Factors> factors, linear::Input input, const __nv_bfloat16* x, int rows, int cols,
+                __nv_bfloat16* y, const linear::Gate* gate, void* scratch, cudaStream_t stream) {
+  const BranchLayout l = plan_branch(factors, rows, cols, input, gate != nullptr);
+  if (l.max_rank <= 0) return;
   if (!scratch) throw std::runtime_error("lora branch: scratch buffer is null");
   const bool is_swiglu = (input == linear::Input::swiglu);
   if (is_swiglu && cols % 8 != 0) throw std::runtime_error("lora branch: swiglu cols must be divisible by 8");
 
-  const std::size_t act_bytes =
-      round_up(std::size_t(std::min(rows, kSwigluStrip)) * (model::ffn + model::hidden) * sizeof(__nv_bfloat16), kAlign);
-  const std::size_t mid_bytes =
-      round_up(std::size_t(std::min(rows, kPlainStrip)) * max_rank * sizeof(__nv_bfloat16), kAlign);
   auto* base = static_cast<std::byte*>(scratch);
   auto* act = reinterpret_cast<__nv_bfloat16*>(base);
-  auto* mid = reinterpret_cast<__nv_bfloat16*>(base + act_bytes);
-  void* blas_ws = base + act_bytes + mid_bytes;
+  auto* mid = reinterpret_cast<__nv_bfloat16*>(base + l.act_bytes);
+  void* blas_ws = base + l.act_bytes + l.mid_bytes;
 
-  const bool direct_gate_rank1 = (gate != nullptr && all_rank1);
-  const bool need_delta = (gate != nullptr && !direct_gate_rank1);
-  const std::size_t per_row_elems = (is_swiglu ? std::size_t(cols) : 0) + (need_delta ? std::size_t(out_rows) : 0);
-  const int strip = per_row_elems > 0
-                        ? std::min({rows, kPlainStrip, std::max(1, int(act_bytes / (per_row_elems * sizeof(__nv_bfloat16))))})
+  const bool direct_gate_rank1 = l.direct_gate_rank1;
+  const bool need_delta = l.need_delta;
+  const int out_rows = l.out_rows;
+  const int strip = l.per_row_elems > 0
+                        ? std::min({rows, kPlainStrip, std::max(1, int(l.act_bytes / (l.per_row_elems * sizeof(__nv_bfloat16))))})
                         : std::min(rows, kPlainStrip);
 
   for (int r0 = 0; r0 < rows; r0 += strip) {
@@ -317,6 +338,13 @@ void bf16_gemm(const __nv_bfloat16* x, const __nv_bfloat16* w, __nv_bfloat16* y,
 
 }
 
+std::size_t branch_scratch_bytes(std::span<const Factors> factors, int rows, int cols, linear::Input input,
+                                 bool gated) {
+  const BranchLayout l = plan_branch(factors, rows, cols, input, gated);
+  if (l.max_rank <= 0) return 0;
+  return l.act_bytes + l.mid_bytes + detail::kBlasWsBytes;
+}
+
 std::size_t branch_scratch_bytes(std::span<const Factors> factors, int rows) {
   if (factors.empty() || rows <= 0) return 0;
   int max_rank = 0;
@@ -325,7 +353,7 @@ std::size_t branch_scratch_bytes(std::span<const Factors> factors, int rows) {
   const std::size_t act_bytes =
       round_up(std::size_t(std::min(rows, kSwigluStrip)) * (model::ffn + model::hidden) * sizeof(__nv_bfloat16), kAlign);
   const std::size_t mid_bytes =
-      round_up(std::size_t(std::min(rows, kPlainStrip)) * max_rank * sizeof(__nv_bfloat16), kAlign);
+      round_up(std::size_t(std::min(rows, kPlainStrip)) * std::size_t(max_rank) * sizeof(__nv_bfloat16), kAlign);
   return act_bytes + mid_bytes + detail::kBlasWsBytes;
 }
 

@@ -13,6 +13,7 @@
 #include "check.h"
 #include "core/check.h"
 #include "core/heap.h"
+#include "core/perf.h"
 
 namespace {
 
@@ -237,6 +238,117 @@ void test_pageable_host_fallback(std::mt19937& random) {
   set_env_var("H3_HOST_PIN_LIMIT_MB", prev.empty() ? nullptr : prev.c_str());
 }
 
+
+void test_tail_pinning_pr25(std::mt19937& random) {
+  h3::perf::state().reset();
+  {
+    auto p = h3::Pinned::unpinned(6 * MiB);
+    require(!p->is_pinned() && p->pinned_bytes() == 0, "Pinned::unpinned must start unpinned");
+    require(p->pin(2 * MiB + 123, 2 * MiB + 456), "Pinned::pin unaligned subrange");
+    require(p->is_pinned() && p->pinned_offset() == 2 * MiB && p->pinned_bytes() >= 2 * MiB + 456 &&
+                p->pinned_bytes() < p->size(),
+            "Pinned::pin page-aligns down and up without pinning whole buffer");
+    p->unpin();
+    require(!p->is_pinned() && p->pinned_bytes() == 0, "Pinned::unpin clears pinned state");
+  }
+
+  cudaStream_t stream = nullptr;
+  CUDA_CHECK(cudaStreamCreate(&stream));
+
+  {
+    h3::Heap heap;
+    constexpr int k_blocks = 6;
+    constexpr std::size_t k_blk_bytes = 2 * MiB;
+    std::vector<std::size_t> offsets(k_blocks);
+    for (int i = 0; i < 3; ++i) {
+      heap.align_granularity();
+      offsets[i] = heap.used();
+      Buffer b{static_cast<std::uint32_t*>(heap.alloc(k_blk_bytes)), k_blk_bytes / 4, std::uint32_t(random())};
+      fill(stream, b);
+    }
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    heap.align_granularity();
+    const std::size_t tail_off = heap.used();
+    const std::size_t total_est = tail_off + 3 * k_blk_bytes;
+    heap.reserve_host(total_est, tail_off);
+    require(heap.has_host() && heap.host_is_pinned() && heap.host_pinned_offset() == tail_off &&
+                heap.host_pinned_bytes() == total_est - tail_off,
+            "reserve_host pins only the unmapped tail");
+
+    for (int i = 3; i < k_blocks; ++i) {
+      heap.align_granularity();
+      offsets[i] = heap.used();
+      (void)heap.alloc_unmapped(k_blk_bytes);
+      auto* dst = reinterpret_cast<std::uint32_t*>(heap.host_mut_at(offsets[i]));
+      for (std::size_t w = 0; w < k_blk_bytes / 4; ++w) dst[w] = std::uint32_t(w) + std::uint32_t(i);
+    }
+    const std::size_t used = heap.used();
+    require(heap.host_is_pinned() && heap.host_pinned_offset() == tail_off &&
+                heap.host_pinned_bytes() == used - tail_off && heap.host_pinned_bytes() < used,
+            "alloc_unmapped keeps tail-only pin");
+
+    const std::size_t bytes_at_3 = heap.host_pinned_bytes();
+    heap.pin_host_tail(offsets[4]);
+    require(heap.host_is_pinned() && heap.host_pinned_offset() == offsets[4] &&
+                heap.host_pinned_bytes() < bytes_at_3,
+            "pin_host_tail shrink reduces pinned bytes");
+
+    const std::size_t bytes_at_4 = heap.host_pinned_bytes();
+    heap.pin_host_tail(offsets[2]);
+    require(heap.host_is_pinned() && heap.host_pinned_offset() == offsets[2] &&
+                heap.host_pinned_bytes() > bytes_at_4,
+            "pin_host_tail expand increases pinned bytes");
+
+    heap.pin_host_tail(used);
+    require(!heap.host_is_pinned() && heap.host_pinned_bytes() == 0,
+            "pin_host_tail(used) unpins full-resident heap");
+
+    heap.reset();
+    require(!heap.has_host() && !heap.host_is_pinned() && heap.host_pinned_bytes() == 0,
+            "Heap::reset releases host shadow");
+  }
+
+  {
+    h3::Heap heap;
+    constexpr int k_blocks = 6;
+    constexpr std::size_t k_blk_bytes = 2 * MiB;
+    std::vector<Buffer> blocks;
+    std::vector<std::size_t> offsets(k_blocks);
+    for (int i = 0; i < k_blocks; ++i) {
+      heap.align_granularity();
+      offsets[i] = heap.used();
+      blocks.push_back({static_cast<std::uint32_t*>(heap.alloc(k_blk_bytes)), k_blk_bytes / 4, std::uint32_t(random())});
+      fill(stream, blocks.back());
+    }
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    const std::size_t used = heap.used();
+    require(!heap.has_host(), "full-resident load allocates no host shadow");
+
+    heap.set_resident(offsets[3], stream);
+    require(heap.host_is_pinned() && heap.host_pinned_offset() == offsets[3] &&
+                heap.host_pinned_bytes() == used - offsets[3],
+            "load-resident to runtime-stream pins only evicted tail");
+
+    heap.park(stream);
+    require(heap.is_parked() && heap.host_is_pinned() && heap.host_pinned_offset() == 0 &&
+                heap.host_pinned_bytes() == used,
+            "park pins full host shadow for fast restore");
+    dirty_free_pages();
+
+    heap.restore(stream);
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    require(!heap.is_parked() && !heap.host_is_pinned() && heap.host_pinned_bytes() == 0,
+            "restore unpins host shadow after full H2D restore");
+    for (int i = 0; i < k_blocks; ++i) require_pattern(blocks[i], "after tail-pin park/restore block " + std::to_string(i));
+  }
+
+  {
+    std::lock_guard<std::mutex> lk(h3::perf::state().notes_mu);
+    require(h3::perf::state().notes.empty(), "happy-path tail pinning must emit zero perf:warn notes");
+  }
+  CUDA_CHECK(cudaStreamDestroy(stream));
+}
+
 }  // namespace
 
 int main() {
@@ -247,6 +359,7 @@ int main() {
     test_random_allocations(random);
     test_park_restore_reset(random);
     test_partial_residency(random);
+    test_tail_pinning_pr25(random);
     test_pageable_host_fallback(random);
   });
 }
