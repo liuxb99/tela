@@ -41,7 +41,7 @@ void run_block(nn::Ctx& c, const Block& blk, const nn::AdaNorm& norm1,
     auto s = c.scope();
     auto qkv = blk.qkv(c, norm1, h);
     auto attn_out = c.alloc<__nv_bfloat16>(h.rows, blk.out.in_features());
-    nn::flash_attend(c, make_flash_args(qkv, attn_out));
+    nn::attend(c, make_flash_args(qkv, attn_out));
     blk.out.add_to(c, attn_out, attn_gate);
   }
   blk.mlp.add_to(c, norm2, mlp_gate);
@@ -79,8 +79,8 @@ ctest --test-dir build --output-on-failure -L l0
 ctest --test-dir build --output-on-failure -L l1
 
 # Verify 0 register spills on a touched CUDA kernel
-nvcc -O3 --ptxas-options=-v -std=c++20 -arch=sm_89 -Inative/src   -c native/src/kernels/norm/norm.cu -o /tmp/norm.o
+nvcc -O3 --ptxas-options=-v -std=c++20 -arch=sm_89 -Inative/src -c native/src/kernels/norm/norm.cu -o /tmp/norm.o
 
 # Memory and leak check on GPU tests
-compute-sanitizer --tool memcheck --leak-check full   ./build/tests/l0/nn_primitives
+compute-sanitizer --tool memcheck --leak-check full ./build/tests/l0/nn_primitives
 ```
