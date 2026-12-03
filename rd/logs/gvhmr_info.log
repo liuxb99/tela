@@ -1,0 +1,65 @@
+                GVHMR · environment                 
+┌──────────────┬───────────────────────────────────┐
+│ python       │ 3.11.15                           │
+│ platform     │ Windows AMD64                     │
+│ torch        │ 2.11.0+cu128                      │
+│ device       │ NVIDIA GeForce RTX 5060 Ti (cuda) │
+│ cuda         │ ✓                                 │
+│ mps          │ ✗                                 │
+│ project root │ D:\AI-Design\mocap\gvhmr-mod      │
+└──────────────┴───────────────────────────────────┘
+                               optional features                               
+┌───────────────────────┬────────────────────┬────────┬───────────────────────┐
+│ feature               │ provided by        │ status │ get it with           │
+├───────────────────────┼────────────────────┼────────┼───────────────────────┤
+│ preprocessing (YOLO   │ ultralytics        │   ✓    │                       │
+│ detector)             │                    │        │                       │
+│ camera / SimpleVO     │ pycolmap           │   ✓    │                       │
+│ camera / DPVO (CUDA   │ dpvo               │   ✗    │ scripts/setup_dpvo.sh │
+│ SLAM)                 │                    │        │                       │
+│ camera / DUSt3R       │ third-party/dust3r │   ✗    │ scripts/setup_scene_… │
+│ (scene-aware)         │                    │        │                       │
+│ camera / VGGT         │ third-party/vggt   │   ✗    │ scripts/setup_scene_… │
+│ (scene-aware)         │                    │        │                       │
+│ 2D-pose / RTMPose     │ rtmlib             │   ✓    │                       │
+│ (alt backend)         │                    │        │                       │
+│ camera focal from     │ exiftool (system)  │   ✗    │ brew install exiftool │
+│ metadata              │                    │        │ · apt install         │
+│                       │                    │        │ libimage-exiftool-pe… │
+│ mesh renderer (GPU,   │ moderngl           │   ✓    │                       │
+│ moderngl)             │                    │        │                       │
+│ render fallback       │ pytorch3d          │   ✗    │ uv sync --extra       │
+│ (pytorch3d)           │                    │        │ render (optional)     │
+│ 3D visualization      │ wis3d              │   ✗    │ uv sync --extra vis   │
+└───────────────────────┴────────────────────┴────────┴───────────────────────┘
+                  checkpoints                  
+(D:\AI-Design\mocap\gvhmr-mod\inputs\checkpoint
+                      s)                       
+┌───────────────────┬────────────────┬────────┐
+│ asset             │ group          │ status │
+├───────────────────┼────────────────┼────────┤
+│ gvhmr             │ demo           │   ✓    │
+│ hmr2              │ demo           │   ✓    │
+│ vitpose           │ demo           │   ✓    │
+│ yolo              │ demo           │   ✓    │
+│ dpvo              │ slam           │   ✓    │
+│ body_models/smplx │ demo (gated)   │   ✓    │
+│ body_models/smpl  │ render (gated) │   ✓    │
+└───────────────────┴────────────────┴────────┘
+           data packs           
+(D:\AI-Design\mocap\gvhmr-mod\in
+   puts  ·  $GVHMR_DATA_ROOT)   
+┌────────┬────────────┬────────┐
+│ pack   │ role       │ status │
+├────────┼────────────┼────────┤
+│ 3dpw   │ train+eval │   ✗    │
+│ amass  │ train      │   ✗    │
+│ bedlam │ train      │   ✗    │
+│ emdb   │ eval       │   ✗    │
+│ h36m   │ train      │   ✗    │
+│ rich   │ eval       │   ✗    │
+└────────┴────────────┴────────┘
+
+config file: none (using defaults / env vars) — manage asset locations + 
+default model versions with gvhmr config
+Ready — try: uv run gvhmr demo docs/example_video/tennis.mp4 -s

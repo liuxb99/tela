@@ -1,0 +1,26 @@
+─────────────────────────────── gvhmr download ────────────────────────────────
+checkpoint root: D:\AI-Design\mocap\gvhmr-mod\inputs\checkpoints  (override: 
+$GVHMR_CHECKPOINTS)
+fetching 4 (0.0GB): gvhmr, hmr2, vitpose, yolo
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[12/04 04:09:28] INFO     checkpoints fetched                                  
+body models        registration-gated — can't auto-download. Missing: smplx — 
+motion recovery; smpl — overlay rendering.
+  Sign up at https://smpl.is.tue.mpg.de/ , https://smpl-x.is.tue.mpg.de/
+  then place: SMPL + SMPL-X body models (smplx/SMPLX_{GENDER}.npz, 
+smpl/SMPL_{GENDER}.pkl)
+  under:      D:\AI-Design\mocap\gvhmr-mod\inputs\checkpoints\body_models  
+(override with $GVHMR_BODY_MODELS)
+
+Run gvhmr info to verify. Demo needs: gvhmr, hmr2, vitpose, yolo + body models.
+dl_exit=0
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+D:\AI-Design\mocap\env\Lib\site-packages\huggingface_hub\file_download.py:150: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\cyliu99\.cache\huggingface\hub. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+  warnings.warn(message)
+D:\AI-Design\mocap\env\Lib\site-packages\huggingface_hub\file_download.py:150: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\cyliu99\.cache\huggingface\hub\models--camenduru--SMPLer-X. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+  warnings.warn(message)
+[body] smplx SMPLX_NEUTRAL.npz 108752058
+[body] smpl SMPL_NEUTRAL.pkl 247186228
+[body] BODY DONE

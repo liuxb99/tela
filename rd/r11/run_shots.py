@@ -47,11 +47,13 @@ def main():
     results = []
     for m in man:
         frames = min(int(m['orig_nb_frames']), 124)
-        body = dict(prompt=m['prompt'], ref=m['ref'], size='832x480',
+        refs = [m['ref']]
+        if m.get('guide'):
+            refs.append(m['guide'])
+        body = dict(prompt=m['prompt'], refs=refs, size='832x480',
                     frames=frames, seed=m['seed'], cfg=5.0, audio=m['audio'],
-                    guide=m.get('guide'), out=m['out'],
-                    frames_out=m['dir'] + '/frames',
-                    request=f"r11-{m['idx']:02d}-{m['job_id'][:20]}")
+                    out=m['out'],
+                    request=f"r11-{m['idx']:02d}-{m['job_id'][:20]}-{int(time.time())}")
         if args.dry_run:
             print(f"[dry-run] {m['idx']:02d} POST {ENDPOINT} "
                   f"audio={m['audio']} frames={frames} seed={m['seed']} "
@@ -72,6 +74,11 @@ def main():
                 note = 'resp_not_json:' + raw[:120]
         except Exception as e:
             note = type(e).__name__ + ':' + str(e)[:160]
+            try:
+                if hasattr(e, 'read'):
+                    note += '|body:' + e.read().decode('utf-8', 'replace')[:300]
+            except Exception:
+                pass
         wall = round(time.time() - t0, 2)
         v = ffprobe_video(m['out']) if os.path.isfile(m['out']) else None
         rec = dict(idx=m['idx'], job_id=m['job_id'], audio=m['audio'],
@@ -82,6 +89,8 @@ def main():
         results.append(rec)
         print(f"{m['idx']:02d} http={code} wall={wall}s resp_ms={resp_ms} "
               f"verify={v} ok={rec['ok']}" + (' note=' + note if note else ''))
+        with open(HERE + '/results.json', 'w', encoding='utf-8') as fj:
+            json.dump(results, fj, ensure_ascii=False, indent=1)
 
     if args.dry_run:
         print(f"dry-run 計畫共 {len(man)} 鏡")

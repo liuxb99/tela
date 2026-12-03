@@ -1,0 +1,11 @@
+01 http=None wall=128.38s resp_ms=None verify=None ok=False note=HTTPError:HTTP Error 500: Internal Server Error
+02 http=None wall=900.03s resp_ms=None verify=None ok=False note=TimeoutError:timed out
+03 http=None wall=337.01s resp_ms=None verify=None ok=False note=ConnectionResetError:[WinError 10054] 遠端主機已強制關閉一個現存的連線。
+04 http=None wall=2.03s resp_ms=None verify=None ok=False note=URLError:<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+05 http=None wall=2.02s resp_ms=None verify=None ok=False note=URLError:<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+06 http=None wall=2.04s resp_ms=None verify=None ok=False note=URLError:<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+07 http=None wall=2.01s resp_ms=None verify=None ok=False note=URLError:<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+08 http=None wall=2.03s resp_ms=None verify=None ok=False note=URLError:<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+09 http=None wall=2.04s resp_ms=None verify=None ok=False note=URLError:<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+10 http=None wall=2.03s resp_ms=None verify=None ok=False note=URLError:<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+summary: {"shots": 10, "fail_count": 10, "median_wall_s": null, "p95_wall_s": null, "median_resp_ms": null}

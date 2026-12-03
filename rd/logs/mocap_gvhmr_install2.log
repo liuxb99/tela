@@ -1,0 +1,368 @@
+Obtaining file:///D:/AI-Design/mocap/gvhmr-mod
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Installing backend dependencies: started
+  Installing backend dependencies: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting av>=12 (from gvhmr==1.6.1)
+  Using cached av-18.1.1-cp311-abi3-win_amd64.whl.metadata (5.1 kB)
+Collecting chumpy (from gvhmr==1.6.1)
+  Using cached chumpy-0.70.tar.gz (50 kB)
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Collecting einops>=0.8 (from gvhmr==1.6.1)
+  Using cached einops-0.8.2-py3-none-any.whl.metadata (13 kB)
+Collecting ffmpeg-python (from gvhmr==1.6.1)
+  Downloading ffmpeg_python-0.2.0-py3-none-any.whl.metadata (1.7 kB)
+Collecting huggingface-hub>=0.23 (from gvhmr==1.6.1)
+  Downloading huggingface_hub-2.5.0-py3-none-any.whl.metadata (16 kB)
+Collecting hydra-colorlog>=1.2 (from gvhmr==1.6.1)
+  Downloading hydra_colorlog-1.2.0-py3-none-any.whl.metadata (949 bytes)
+Collecting hydra-core>=1.3 (from gvhmr==1.6.1)
+  Downloading hydra_core-1.3.8-py3-none-any.whl.metadata (5.7 kB)
+Collecting hydra-zen>=0.13 (from gvhmr==1.6.1)
+  Downloading hydra_zen-0.17.2-py3-none-any.whl.metadata (7.7 kB)
+Collecting imageio>=2.34 (from gvhmr==1.6.1)
+  Downloading imageio-2.38.2-py3-none-any.whl.metadata (9.7 kB)
+Collecting joblib (from gvhmr==1.6.1)
+  Using cached joblib-1.6.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting matplotlib (from gvhmr==1.6.1)
+  Using cached matplotlib-3.11.2-cp311-cp311-win_amd64.whl.metadata (80 kB)
+Collecting moderngl>=5.10 (from gvhmr==1.6.1)
+  Downloading moderngl-5.13.0-cp311-cp311-win_amd64.whl.metadata (8.3 kB)
+Requirement already satisfied: numpy>=1.26 in d:\ai-design\mocap\env\lib\site-packages (from gvhmr==1.6.1) (2.4.6)
+Collecting omegaconf>=2.3 (from gvhmr==1.6.1)
+  Using cached omegaconf-2.4.0-py3-none-any.whl.metadata (4.9 kB)
+Collecting opencv-python>=4.9 (from gvhmr==1.6.1)
+  Downloading opencv_python-5.1.0.95-cp37-abi3-win_amd64.whl.metadata (21 kB)
+Collecting pytorch-lightning>=2.3 (from gvhmr==1.6.1)
+  Using cached pytorch_lightning-2.6.6-py3-none-any.whl.metadata (21 kB)
+Collecting requests>=2.28 (from gvhmr==1.6.1)
+  Using cached requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting rich>=13 (from gvhmr==1.6.1)
+  Using cached rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+Collecting scikit-image (from gvhmr==1.6.1)
+  Downloading scikit_image-0.26.0-cp311-cp311-win_amd64.whl.metadata (15 kB)
+Collecting scipy>=1.11 (from gvhmr==1.6.1)
+  Using cached scipy-1.17.1-cp311-cp311-win_amd64.whl.metadata (60 kB)
+Collecting smplx>=0.1.28 (from gvhmr==1.6.1)
+  Downloading smplx-0.1.28-py3-none-any.whl.metadata (10 kB)
+Collecting termcolor (from gvhmr==1.6.1)
+  Downloading termcolor-3.3.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting timm>=1.0.9 (from gvhmr==1.6.1)
+  Downloading timm-1.0.31-py3-none-any.whl.metadata (42 kB)
+     ---------------------------------------- 42.8/42.8 kB 2.2 MB/s eta 0:00:00
+Requirement already satisfied: torch>=2.4 in d:\ai-design\mocap\env\lib\site-packages (from gvhmr==1.6.1) (2.11.0+cu128)
+Requirement already satisfied: torchvision>=0.19 in d:\ai-design\mocap\env\lib\site-packages (from gvhmr==1.6.1) (0.26.0+cu128)
+Collecting tqdm (from gvhmr==1.6.1)
+  Using cached tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+Collecting trimesh (from gvhmr==1.6.1)
+  Downloading trimesh-5.2.2-py3-none-any.whl.metadata (13 kB)
+Collecting typer>=0.12 (from gvhmr==1.6.1)
+  Downloading typer-0.29.3-py3-none-any.whl.metadata (16 kB)
+Requirement already satisfied: cython-bbox in d:\ai-design\mocap\env\lib\site-packages (from gvhmr==1.6.1) (0.1.5)
+Collecting lapx (from gvhmr==1.6.1)
+  Downloading lapx-0.13.1-cp311-cp311-win_amd64.whl.metadata (6.9 kB)
+Collecting pycolmap>=0.6 (from gvhmr==1.6.1)
+  Downloading pycolmap-4.2.1-cp311-cp311-win_amd64.whl.metadata (11 kB)
+Collecting ultralytics>=8.2 (from gvhmr==1.6.1)
+  Downloading ultralytics-8.4.226-py3-none-any.whl.metadata (46 kB)
+     ---------------------------------------- 47.0/47.0 kB 2.3 MB/s eta 0:00:00
+Collecting yacs (from gvhmr==1.6.1)
+  Downloading yacs-0.1.8-py3-none-any.whl.metadata (639 bytes)
+Collecting onnxruntime (from gvhmr==1.6.1)
+  Using cached onnxruntime-1.32.0-cp311-cp311-win_amd64.whl.metadata (6.1 kB)
+Collecting rtmlib (from gvhmr==1.6.1)
+  Downloading rtmlib-0.0.16-py3-none-any.whl.metadata (31 kB)
+Collecting click<9.0.0,>=8.4.2 (from huggingface-hub>=0.23->gvhmr==1.6.1)
+  Using cached click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Requirement already satisfied: filelock>=3.10.0 in d:\ai-design\mocap\env\lib\site-packages (from huggingface-hub>=0.23->gvhmr==1.6.1) (4.2.4)
+Requirement already satisfied: fsspec>=2023.5.0 in d:\ai-design\mocap\env\lib\site-packages (from huggingface-hub>=0.23->gvhmr==1.6.1) (2026.9.0)
+Collecting hf-xet<2.0.0,>=1.6.0 (from huggingface-hub>=0.23->gvhmr==1.6.1)
+  Downloading hf_xet-1.8.0-cp38-abi3-win_amd64.whl.metadata (4.9 kB)
+Collecting httpx2<3,>=2.0.0 (from huggingface-hub>=0.23->gvhmr==1.6.1)
+  Downloading httpx2-2.17.1-py3-none-any.whl.metadata (9.7 kB)
+Requirement already satisfied: packaging>=20.9 in d:\ai-design\mocap\env\lib\site-packages (from huggingface-hub>=0.23->gvhmr==1.6.1) (26.4)
+Collecting pyyaml>=5.1 (from huggingface-hub>=0.23->gvhmr==1.6.1)
+  Downloading pyyaml-6.0.4-cp311-cp311-win_amd64.whl.metadata (2.4 kB)
+Requirement already satisfied: typing-extensions>=4.1.0 in d:\ai-design\mocap\env\lib\site-packages (from huggingface-hub>=0.23->gvhmr==1.6.1) (4.16.0)
+Collecting colorlog (from hydra-colorlog>=1.2->gvhmr==1.6.1)
+  Using cached colorlog-6.12.0-py3-none-any.whl.metadata (11 kB)
+Collecting omegaconf>=2.3 (from gvhmr==1.6.1)
+  Downloading omegaconf-2.3.1-py3-none-any.whl.metadata (4.5 kB)
+Collecting antlr4-python3-runtime==4.9.* (from hydra-core>=1.3->gvhmr==1.6.1)
+  Downloading antlr4-python3-runtime-4.9.3.tar.gz (117 kB)
+     -------------------------------------- 117.0/117.0 kB 2.3 MB/s eta 0:00:00
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: pillow>=8.3.2 in d:\ai-design\mocap\env\lib\site-packages (from imageio>=2.34->gvhmr==1.6.1) (13.0.0)
+Collecting glcontext>=3.0.0 (from moderngl>=5.10->gvhmr==1.6.1)
+  Downloading glcontext-3.2.0-cp311-cp311-win_amd64.whl.metadata (6.4 kB)
+Collecting torchmetrics>0.7.0 (from pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Using cached torchmetrics-1.9.0-py3-none-any.whl.metadata (23 kB)
+Collecting lightning-utilities>=0.10.0 (from pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Using cached lightning_utilities-0.15.3-py3-none-any.whl.metadata (5.5 kB)
+Collecting charset_normalizer<4,>=2 (from requests>=2.28->gvhmr==1.6.1)
+  Downloading charset_normalizer-3.5.3-cp311-cp311-win_amd64.whl.metadata (44 kB)
+     ---------------------------------------- 44.2/44.2 kB 2.1 MB/s eta 0:00:00
+Collecting idna<4,>=2.5 (from requests>=2.28->gvhmr==1.6.1)
+  Using cached idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+Collecting urllib3<3,>=1.26 (from requests>=2.28->gvhmr==1.6.1)
+  Using cached urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting certifi>=2023.5.7 (from requests>=2.28->gvhmr==1.6.1)
+  Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Collecting markdown-it-py>=2.2.0 (from rich>=13->gvhmr==1.6.1)
+  Downloading markdown_it_py-4.3.0-py3-none-any.whl.metadata (7.9 kB)
+Collecting pygments<3.0.0,>=2.13.0 (from rich>=13->gvhmr==1.6.1)
+  Using cached pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting safetensors (from timm>=1.0.9->gvhmr==1.6.1)
+  Using cached safetensors-0.8.0-cp310-abi3-win_amd64.whl.metadata (4.2 kB)
+Requirement already satisfied: setuptools<82 in d:\ai-design\mocap\env\lib\site-packages (from torch>=2.4->gvhmr==1.6.1) (79.0.1)
+Requirement already satisfied: sympy>=1.13.3 in d:\ai-design\mocap\env\lib\site-packages (from torch>=2.4->gvhmr==1.6.1) (1.14.0)
+Requirement already satisfied: networkx>=2.5.1 in d:\ai-design\mocap\env\lib\site-packages (from torch>=2.4->gvhmr==1.6.1) (3.6.1)
+Requirement already satisfied: jinja2 in d:\ai-design\mocap\env\lib\site-packages (from torch>=2.4->gvhmr==1.6.1) (3.1.6)
+Collecting colorama (from tqdm->gvhmr==1.6.1)
+  Using cached colorama-0.4.6-py2.py3-none-any.whl.metadata (17 kB)
+Collecting pydantic>=2.5.3 (from typer>=0.12->gvhmr==1.6.1)
+  Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+     -------------------------------------- 144.0/144.0 kB 2.8 MB/s eta 0:00:00
+Collecting shellingham>=1.3.0 (from typer>=0.12->gvhmr==1.6.1)
+  Using cached shellingham-1.5.4-py2.py3-none-any.whl.metadata (3.5 kB)
+Collecting annotated-doc>=0.0.2 (from typer>=0.12->gvhmr==1.6.1)
+  Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+Collecting psutil>=5.8.0 (from ultralytics>=8.2->gvhmr==1.6.1)
+  Using cached psutil-7.2.2-cp37-abi3-win_amd64.whl.metadata (22 kB)
+Collecting polars>=0.20.0 (from ultralytics>=8.2->gvhmr==1.6.1)
+  Downloading polars-2.2.0-py3-none-any.whl.metadata (12 kB)
+Collecting nvidia-ml-py>=12.0.0 (from ultralytics>=8.2->gvhmr==1.6.1)
+  Downloading nvidia_ml_py-13.615.71-py3-none-any.whl.metadata (9.7 kB)
+Collecting ultralytics-thop>=2.2.4 (from ultralytics>=8.2->gvhmr==1.6.1)
+  Downloading ultralytics_thop-2.2.5-py3-none-any.whl.metadata (14 kB)
+Collecting ultralytics-platform>=0.1.102 (from ultralytics>=8.2->gvhmr==1.6.1)
+  Downloading ultralytics_platform-0.1.129-py3-none-any.whl.metadata (18 kB)
+Collecting contourpy>=1.0.1 (from matplotlib->gvhmr==1.6.1)
+  Using cached contourpy-1.3.3-cp311-cp311-win_amd64.whl.metadata (5.5 kB)
+Collecting cycler>=0.10 (from matplotlib->gvhmr==1.6.1)
+  Using cached cycler-0.12.1-py3-none-any.whl.metadata (3.8 kB)
+Collecting fonttools>=4.28.2 (from matplotlib->gvhmr==1.6.1)
+  Downloading fonttools-4.69.1-cp311-cp311-win_amd64.whl.metadata (150 kB)
+     ---------------------------------------- 150.5/150.5 kB ? eta 0:00:00
+Collecting kiwisolver>=1.3.1 (from matplotlib->gvhmr==1.6.1)
+  Using cached kiwisolver-1.5.1-cp311-cp311-win_amd64.whl.metadata (5.2 kB)
+Collecting pyparsing>=3 (from matplotlib->gvhmr==1.6.1)
+  Using cached pyparsing-3.3.3-py3-none-any.whl.metadata (5.9 kB)
+Collecting python-dateutil>=2.7 (from matplotlib->gvhmr==1.6.1)
+  Using cached python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+Collecting six>=1.11.0 (from chumpy->gvhmr==1.6.1)
+  Using cached six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+Requirement already satisfied: Cython in d:\ai-design\mocap\env\lib\site-packages (from cython-bbox->gvhmr==1.6.1) (3.3.2)
+Collecting future (from ffmpeg-python->gvhmr==1.6.1)
+  Downloading future-1.0.0-py3-none-any.whl.metadata (4.0 kB)
+Collecting cloudpickle>=3.0 (from joblib->gvhmr==1.6.1)
+  Downloading cloudpickle-3.1.3-py3-none-any.whl.metadata (7.1 kB)
+Collecting flatbuffers (from onnxruntime->gvhmr==1.6.1)
+  Using cached flatbuffers-25.12.19-py2.py3-none-any.whl.metadata (1.0 kB)
+Collecting protobuf>=4.25.8 (from onnxruntime->gvhmr==1.6.1)
+  Using cached protobuf-7.36.2-cp310-abi3-win_amd64.whl.metadata (595 bytes)
+Collecting opencv-contrib-python (from rtmlib->gvhmr==1.6.1)
+  Downloading opencv_contrib_python-5.1.0.95-cp37-abi3-win_amd64.whl.metadata (21 kB)
+Collecting tifffile>=2022.8.12 (from scikit-image->gvhmr==1.6.1)
+  Downloading tifffile-2026.3.3-py3-none-any.whl.metadata (31 kB)
+Collecting lazy-loader>=0.4 (from scikit-image->gvhmr==1.6.1)
+  Using cached lazy_loader-0.6-py3-none-any.whl.metadata (6.0 kB)
+Collecting aiohttp!=4.0.0a0,!=4.0.0a1 (from fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Downloading aiohttp-3.14.5-cp311-cp311-win_amd64.whl.metadata (8.5 kB)
+Collecting anyio>=4.10 (from httpx2<3,>=2.0.0->huggingface-hub>=0.23->gvhmr==1.6.1)
+  Using cached anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting httpcore2==2.17.1 (from httpx2<3,>=2.0.0->huggingface-hub>=0.23->gvhmr==1.6.1)
+  Downloading httpcore2-2.17.1-py3-none-any.whl.metadata (29 kB)
+Collecting truststore>=0.10 (from httpx2<3,>=2.0.0->huggingface-hub>=0.23->gvhmr==1.6.1)
+  Downloading truststore-0.10.5-py3-none-any.whl.metadata (4.5 kB)
+Collecting h11>=0.16 (from httpcore2==2.17.1->httpx2<3,>=2.0.0->huggingface-hub>=0.23->gvhmr==1.6.1)
+  Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=13->gvhmr==1.6.1)
+  Using cached mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+Collecting polars-runtime-32==2.2.0 (from polars>=0.20.0->ultralytics>=8.2->gvhmr==1.6.1)
+  Downloading polars_runtime_32-2.2.0-cp311-abi3-win_amd64.whl.metadata (1.5 kB)
+Collecting annotated-types>=0.6.0 (from pydantic>=2.5.3->typer>=0.12->gvhmr==1.6.1)
+  Using cached annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.50.5 (from pydantic>=2.5.3->typer>=0.12->gvhmr==1.6.1)
+  Downloading pydantic_core-2.50.5-cp311-cp311-win_amd64.whl.metadata (6.7 kB)
+Collecting typing-inspection>=0.4.4 (from pydantic>=2.5.3->typer>=0.12->gvhmr==1.6.1)
+  Using cached typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+Collecting tzdata (from python-dateutil>=2.7->matplotlib->gvhmr==1.6.1)
+  Using cached tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in d:\ai-design\mocap\env\lib\site-packages (from sympy>=1.13.3->torch>=2.4->gvhmr==1.6.1) (1.3.0)
+Collecting httpx<1,>=0.28 (from ultralytics-platform>=0.1.102->ultralytics>=8.2->gvhmr==1.6.1)
+  Downloading httpx-0.29.0-py3-none-any.whl.metadata (7.1 kB)
+Requirement already satisfied: MarkupSafe>=2.0 in d:\ai-design\mocap\env\lib\site-packages (from jinja2->torch>=2.4->gvhmr==1.6.1) (3.0.3)
+Collecting aiohappyeyeballs>=2.5.0 (from aiohttp!=4.0.0a0,!=4.0.0a1->fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Using cached aiohappyeyeballs-2.7.1-py3-none-any.whl.metadata (5.9 kB)
+Collecting aiosignal>=1.4.0 (from aiohttp!=4.0.0a0,!=4.0.0a1->fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Using cached aiosignal-1.4.0-py3-none-any.whl.metadata (3.7 kB)
+Collecting attrs>=17.3.0 (from aiohttp!=4.0.0a0,!=4.0.0a1->fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Using cached attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting frozenlist>=1.1.1 (from aiohttp!=4.0.0a0,!=4.0.0a1->fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Downloading frozenlist-1.8.0-cp311-cp311-win_amd64.whl.metadata (21 kB)
+Collecting multidict<8.0,>=4.5 (from aiohttp!=4.0.0a0,!=4.0.0a1->fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Downloading multidict-7.2.1-cp311-cp311-win_amd64.whl.metadata (6.3 kB)
+Collecting propcache>=0.2.0 (from aiohttp!=4.0.0a0,!=4.0.0a1->fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Downloading propcache-0.5.4-cp311-cp311-win_amd64.whl.metadata (25 kB)
+Collecting yarl<2.0,>=1.25.1 (from aiohttp!=4.0.0a0,!=4.0.0a1->fsspec[http]>=2022.5.0->pytorch-lightning>=2.3->gvhmr==1.6.1)
+  Downloading yarl-1.25.1-cp311-cp311-win_amd64.whl.metadata (115 kB)
+     -------------------------------------- 115.0/115.0 kB 7.0 MB/s eta 0:00:00
+Collecting httpcore==1.* (from httpx<1,>=0.28->ultralytics-platform>=0.1.102->ultralytics>=8.2->gvhmr==1.6.1)
+  Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+Downloading av-18.1.1-cp311-abi3-win_amd64.whl (29.0 MB)
+   ---------------------------------------- 29.0/29.0 MB 36.4 MB/s eta 0:00:00
+Using cached einops-0.8.2-py3-none-any.whl (65 kB)
+Downloading huggingface_hub-2.5.0-py3-none-any.whl (863 kB)
+   --------------------------------------- 863.6/863.6 kB 53.3 MB/s eta 0:00:00
+Downloading hydra_colorlog-1.2.0-py3-none-any.whl (3.6 kB)
+Downloading hydra_core-1.3.8-py3-none-any.whl (168 kB)
+   ---------------------------------------- 168.9/168.9 kB ? eta 0:00:00
+Downloading hydra_zen-0.17.2-py3-none-any.whl (114 kB)
+   ---------------------------------------- 114.9/114.9 kB ? eta 0:00:00
+Downloading imageio-2.38.2-py3-none-any.whl (328 kB)
+   --------------------------------------- 328.7/328.7 kB 19.9 MB/s eta 0:00:00
+Downloading moderngl-5.13.0-cp311-cp311-win_amd64.whl (110 kB)
+   ---------------------------------------- 110.1/110.1 kB 6.7 MB/s eta 0:00:00
+Downloading omegaconf-2.3.1-py3-none-any.whl (79 kB)
+   ---------------------------------------- 79.5/79.5 kB ? eta 0:00:00
+Downloading opencv_python-5.1.0.95-cp37-abi3-win_amd64.whl (48.0 MB)
+   ---------------------------------------- 48.0/48.0 MB 31.2 MB/s eta 0:00:00
+Downloading pycolmap-4.2.1-cp311-cp311-win_amd64.whl (24.0 MB)
+   ---------------------------------------- 24.0/24.0 MB 31.2 MB/s eta 0:00:00
+Using cached pytorch_lightning-2.6.6-py3-none-any.whl (853 kB)
+Using cached requests-2.34.2-py3-none-any.whl (73 kB)
+Using cached rich-15.0.0-py3-none-any.whl (310 kB)
+Using cached scipy-1.17.1-cp311-cp311-win_amd64.whl (36.6 MB)
+Downloading smplx-0.1.28-py3-none-any.whl (29 kB)
+Downloading timm-1.0.31-py3-none-any.whl (2.8 MB)
+   ---------------------------------------- 2.8/2.8 MB 35.7 MB/s eta 0:00:00
+Using cached tqdm-4.70.1-py3-none-any.whl (80 kB)
+Downloading typer-0.29.3-py3-none-any.whl (121 kB)
+   ---------------------------------------- 121.1/121.1 kB ? eta 0:00:00
+Downloading ultralytics-8.4.226-py3-none-any.whl (1.5 MB)
+   ---------------------------------------- 1.5/1.5 MB 31.2 MB/s eta 0:00:00
+Using cached matplotlib-3.11.2-cp311-cp311-win_amd64.whl (9.3 MB)
+Downloading ffmpeg_python-0.2.0-py3-none-any.whl (25 kB)
+Using cached joblib-1.6.0-py3-none-any.whl (306 kB)
+Downloading lapx-0.13.1-cp311-cp311-win_amd64.whl (628 kB)
+   --------------------------------------- 629.0/629.0 kB 19.3 MB/s eta 0:00:00
+Using cached onnxruntime-1.32.0-cp311-cp311-win_amd64.whl (16.7 MB)
+Downloading rtmlib-0.0.16-py3-none-any.whl (69 kB)
+   ---------------------------------------- 69.6/69.6 kB 3.7 MB/s eta 0:00:00
+Downloading scikit_image-0.26.0-cp311-cp311-win_amd64.whl (11.9 MB)
+   ---------------------------------------- 11.9/11.9 MB 34.4 MB/s eta 0:00:00
+Downloading termcolor-3.3.0-py3-none-any.whl (7.7 kB)
+Downloading trimesh-5.2.2-py3-none-any.whl (755 kB)
+   --------------------------------------- 755.4/755.4 kB 24.0 MB/s eta 0:00:00
+Downloading yacs-0.1.8-py3-none-any.whl (14 kB)
+Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+   ---------------------------------------- 127.9/127.9 kB ? eta 0:00:00
+Downloading charset_normalizer-3.5.3-cp311-cp311-win_amd64.whl (212 kB)
+   ---------------------------------------- 212.9/212.9 kB ? eta 0:00:00
+Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Downloading cloudpickle-3.1.3-py3-none-any.whl (22 kB)
+Using cached contourpy-1.3.3-cp311-cp311-win_amd64.whl (225 kB)
+Using cached cycler-0.12.1-py3-none-any.whl (8.3 kB)
+Downloading fonttools-4.69.1-cp311-cp311-win_amd64.whl (1.9 MB)
+   ---------------------------------------- 1.9/1.9 MB 29.9 MB/s eta 0:00:00
+Downloading glcontext-3.2.0-cp311-cp311-win_amd64.whl (12 kB)
+Downloading hf_xet-1.8.0-cp38-abi3-win_amd64.whl (3.9 MB)
+   ---------------------------------------- 3.9/3.9 MB 27.7 MB/s eta 0:00:00
+Downloading httpx2-2.17.1-py3-none-any.whl (99 kB)
+   ---------------------------------------- 99.0/99.0 kB 5.9 MB/s eta 0:00:00
+Downloading httpcore2-2.17.1-py3-none-any.whl (86 kB)
+   ---------------------------------------- 86.8/86.8 kB ? eta 0:00:00
+Using cached idna-3.20-py3-none-any.whl (69 kB)
+Using cached kiwisolver-1.5.1-cp311-cp311-win_amd64.whl (70 kB)
+Using cached lazy_loader-0.6-py3-none-any.whl (8.8 kB)
+Using cached lightning_utilities-0.15.3-py3-none-any.whl (31 kB)
+Downloading markdown_it_py-4.3.0-py3-none-any.whl (96 kB)
+   ---------------------------------------- 97.0/97.0 kB ? eta 0:00:00
+Downloading nvidia_ml_py-13.615.71-py3-none-any.whl (58 kB)
+   ---------------------------------------- 58.1/58.1 kB 3.0 MB/s eta 0:00:00
+Downloading polars-2.2.0-py3-none-any.whl (1.0 MB)
+   ---------------------------------------- 1.0/1.0 MB 32.9 MB/s eta 0:00:00
+Downloading polars_runtime_32-2.2.0-cp311-abi3-win_amd64.whl (51.3 MB)
+   ---------------------------------------- 51.3/51.3 MB 27.3 MB/s eta 0:00:00
+Using cached protobuf-7.36.2-cp310-abi3-win_amd64.whl (456 kB)
+Using cached psutil-7.2.2-cp37-abi3-win_amd64.whl (137 kB)
+Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+   --------------------------------------- 494.9/494.9 kB 32.3 MB/s eta 0:00:00
+Downloading pydantic_core-2.50.5-cp311-cp311-win_amd64.whl (2.3 MB)
+   ---------------------------------------- 2.3/2.3 MB 36.5 MB/s eta 0:00:00
+Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Using cached pyparsing-3.3.3-py3-none-any.whl (126 kB)
+Using cached python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+Downloading pyyaml-6.0.4-cp311-cp311-win_amd64.whl (161 kB)
+   ---------------------------------------- 161.8/161.8 kB ? eta 0:00:00
+Using cached shellingham-1.5.4-py2.py3-none-any.whl (9.8 kB)
+Using cached six-1.17.0-py2.py3-none-any.whl (11 kB)
+Downloading tifffile-2026.3.3-py3-none-any.whl (243 kB)
+   ---------------------------------------- 244.0/244.0 kB ? eta 0:00:00
+Using cached torchmetrics-1.9.0-py3-none-any.whl (983 kB)
+Downloading ultralytics_platform-0.1.129-py3-none-any.whl (106 kB)
+   ---------------------------------------- 106.2/106.2 kB 6.0 MB/s eta 0:00:00
+Downloading ultralytics_thop-2.2.5-py3-none-any.whl (32 kB)
+Using cached urllib3-2.8.0-py3-none-any.whl (135 kB)
+Using cached colorama-0.4.6-py2.py3-none-any.whl (25 kB)
+Using cached colorlog-6.12.0-py3-none-any.whl (12 kB)
+Using cached flatbuffers-25.12.19-py2.py3-none-any.whl (26 kB)
+Downloading future-1.0.0-py3-none-any.whl (491 kB)
+   --------------------------------------- 491.3/491.3 kB 32.1 MB/s eta 0:00:00
+Downloading opencv_contrib_python-5.1.0.95-cp37-abi3-win_amd64.whl (59.3 MB)
+   ---------------------------------------- 59.3/59.3 MB 28.5 MB/s eta 0:00:00
+Using cached safetensors-0.8.0-cp310-abi3-win_amd64.whl (355 kB)
+Downloading aiohttp-3.14.5-cp311-cp311-win_amd64.whl (512 kB)
+   --------------------------------------- 512.6/512.6 kB 31.4 MB/s eta 0:00:00
+Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+Downloading httpx-0.29.0-py3-none-any.whl (73 kB)
+   ---------------------------------------- 73.5/73.5 kB 4.0 MB/s eta 0:00:00
+Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+Using cached mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+Downloading truststore-0.10.5-py3-none-any.whl (19 kB)
+Using cached typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Using cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Using cached aiohappyeyeballs-2.7.1-py3-none-any.whl (15 kB)
+Using cached aiosignal-1.4.0-py3-none-any.whl (7.5 kB)
+Using cached attrs-26.1.0-py3-none-any.whl (67 kB)
+Downloading frozenlist-1.8.0-cp311-cp311-win_amd64.whl (44 kB)
+   ---------------------------------------- 44.1/44.1 kB 2.1 MB/s eta 0:00:00
+Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Downloading multidict-7.2.1-cp311-cp311-win_amd64.whl (94 kB)
+   ---------------------------------------- 94.9/94.9 kB ? eta 0:00:00
+Downloading propcache-0.5.4-cp311-cp311-win_amd64.whl (46 kB)
+   ---------------------------------------- 46.3/46.3 kB 2.3 MB/s eta 0:00:00
+Downloading yarl-1.25.1-cp311-cp311-win_amd64.whl (102 kB)
+   ---------------------------------------- 102.9/102.9 kB ? eta 0:00:00
+Checking if build backend supports build_editable: started
+Checking if build backend supports build_editable: finished with status 'done'
+Building wheels for collected packages: gvhmr, antlr4-python3-runtime, chumpy
+  Building editable for gvhmr (pyproject.toml): started
+  Building editable for gvhmr (pyproject.toml): finished with status 'done'
+  Created wheel for gvhmr: filename=gvhmr-1.6.1-py3-none-any.whl size=8782 sha256=e20d798cde45421796bb5ffc2b99ab4037a7e6b7efa4df5493632b7de51e2be5
+  Stored in directory: C:\Users\cyliu99\AppData\Local\Temp\pip-ephem-wheel-cache-rbidtpt6\wheels\ad\45\9c\1aaddb837aa0778ac35a5bb118f66750abd1fa3ead54f73e99
+  Building wheel for antlr4-python3-runtime (setup.py): started
+  Building wheel for antlr4-python3-runtime (setup.py): finished with status 'done'
+  Created wheel for antlr4-python3-runtime: filename=antlr4_python3_runtime-4.9.3-py3-none-any.whl size=144615 sha256=dc833761968e0e6795642821d9f886e8cd84673957c85d0563db400564fed520
+  Stored in directory: c:\users\cyliu99\appdata\local\pip\cache\wheels\1a\97\32\461f837398029ad76911109f07047fde1d7b661a147c7c56d1
+  Building wheel for chumpy (setup.py): started
+  Building wheel for chumpy (setup.py): finished with status 'done'
+  Created wheel for chumpy: filename=chumpy-0.70-py3-none-any.whl size=58311 sha256=e570d691c2029f65670b113631ba1779d4c1b8aa7a254ed689ba81bf8acff5c5
+  Stored in directory: c:\users\cyliu99\appdata\local\pip\cache\wheels\91\96\31\3e16aa7084783b2e57a81bb9a7fa3598d32445a964b1692259
+Successfully built gvhmr antlr4-python3-runtime chumpy
+Installing collected packages: nvidia-ml-py, glcontext, flatbuffers, antlr4-python3-runtime, urllib3, tzdata, typing-inspection, truststore, trimesh, tifffile, termcolor, six, shellingham, scipy, safetensors, pyyaml, pyparsing, pygments, pydantic-core, pycolmap, psutil, protobuf, propcache, polars-runtime-32, opencv-python, opencv-contrib-python, multidict, moderngl, mdurl, lightning-utilities, lazy-loader, lapx, kiwisolver, imageio, idna, hf-xet, h11, future, frozenlist, fonttools, einops, cycler, contourpy, colorama, cloudpickle, click, charset_normalizer, certifi, av, attrs, annotated-types, annotated-doc, aiohappyeyeballs, yarl, yacs, tqdm, scikit-image, requests, python-dateutil, pydantic, polars, onnxruntime, omegaconf, markdown-it-py, joblib, httpcore2, httpcore, ffmpeg-python, colorlog, chumpy, anyio, aiosignal, ultralytics-thop, torchmetrics, smplx, rtmlib, rich, matplotlib, hydra-core, httpx2, httpx, aiohttp, ultralytics-platform, typer, hydra-zen, hydra-colorlog, huggingface-hub, ultralytics, timm, pytorch-lightning, gvhmr
+Successfully installed aiohappyeyeballs-2.7.1 aiohttp-3.14.5 aiosignal-1.4.0 annotated-doc-0.0.7 annotated-types-0.8.0 antlr4-python3-runtime-4.9.3 anyio-4.16.0 attrs-26.1.0 av-18.1.1 certifi-2026.11.20 charset_normalizer-3.5.3 chumpy-0.70 click-8.5.1 cloudpickle-3.1.3 colorama-0.4.6 colorlog-6.12.0 contourpy-1.3.3 cycler-0.12.1 einops-0.8.2 ffmpeg-python-0.2.0 flatbuffers-25.12.19 fonttools-4.69.1 frozenlist-1.8.0 future-1.0.0 glcontext-3.2.0 gvhmr-1.6.1 h11-0.16.0 hf-xet-1.8.0 httpcore-1.0.9 httpcore2-2.17.1 httpx-0.29.0 httpx2-2.17.1 huggingface-hub-2.5.0 hydra-colorlog-1.2.0 hydra-core-1.3.8 hydra-zen-0.17.2 idna-3.20 imageio-2.38.2 joblib-1.6.0 kiwisolver-1.5.1 lapx-0.13.1 lazy-loader-0.6 lightning-utilities-0.15.3 markdown-it-py-4.3.0 matplotlib-3.11.2 mdurl-0.1.2 moderngl-5.13.0 multidict-7.2.1 nvidia-ml-py-13.615.71 omegaconf-2.3.1 onnxruntime-1.32.0 opencv-contrib-python-5.1.0.95 opencv-python-5.1.0.95 polars-2.2.0 polars-runtime-32-2.2.0 propcache-0.5.4 protobuf-7.36.2 psutil-7.2.2 pycolmap-4.2.1 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pyparsing-3.3.3 python-dateutil-4.0.0 pytorch-lightning-2.6.6 pyyaml-6.0.4 requests-2.34.2 rich-15.0.0 rtmlib-0.0.16 safetensors-0.8.0 scikit-image-0.26.0 scipy-1.17.1 shellingham-1.5.4 six-1.17.0 smplx-0.1.28 termcolor-3.3.0 tifffile-2026.3.3 timm-1.0.31 torchmetrics-1.9.0 tqdm-4.70.1 trimesh-5.2.2 truststore-0.10.5 typer-0.29.3 typing-inspection-0.4.5 tzdata-2026.6 ultralytics-8.4.226 ultralytics-platform-0.1.129 ultralytics-thop-2.2.5 urllib3-2.8.0 yacs-0.1.8 yarl-1.25.1
+
+[notice] A new release of pip is available: 24.0 -> 26.3
+[notice] To update, run: D:\AI-Design\mocap\env\Scripts\python.exe -m pip install --upgrade pip

@@ -1,0 +1,10 @@
+─────────────────────────────── gvhmr download ────────────────────────────────
+checkpoint root: D:\AI-Design\mocap\gvhmr-mod\inputs\checkpoints  (override: 
+$GVHMR_CHECKPOINTS)
+fetching 1 (0.0MB): dpvo
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[12/04 04:11:12] INFO     checkpoints fetched                                  
+body models        ✓ present
+
+Run gvhmr info to verify. Demo needs: gvhmr, hmr2, vitpose, yolo + body models.
+exit=0

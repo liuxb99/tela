@@ -1,0 +1,2 @@
+HTTP 200 172.6 {"audio_rate":0,"audio_samples":0,"cache_hit":false,"decode_ms":1578.039,"dit_ms":13125.19580078125,"encode_ms":146206.10629999998,"frames":22,"height":480,"io_ms":2739.8187000000003,"ok":true,"out":"D:/AI-Design/tela-native/rd/logs/probe_out.mp4","pack_ms":51.2034,"restore_ms":1524.3659,"sample_ms":14015.8928,"wall_ms":172547.124,"width":832}
+probe_exit=0

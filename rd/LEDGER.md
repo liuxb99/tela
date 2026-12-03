@@ -136,3 +136,12 @@
 ## Git 帳務更正（2026-12-04，FACT）
 - 實查：sfumato-ai/tela origin 無 feat/tela-native-rd 分支且 liuxb99 無寫入權（push 403）；先前紀錄的 8d688c0e/9f2826e7 等 sha 在本地與遠端均查無 → 舊推送紀錄標 NOT_VERIFIED。
 - 新建 fork `liuxb99/tela`（gh api forks，ASCII 名稱修正多次 Cyrillic 'о' 教訓入 skill）。RD 分支重建：feat/tela-native-rd @ 09596739（LEDGER+R06b 帳 + 全 rd 產出物 audit A-E/logs/r05/scripts），remote 名 fork，credential.helper='!gh auth git-credential'。后續 RD commit 一律 push fork 並以 ls-remote 驗證。
+
+
+## 2026-12-04 單卡排程與 R11 故障診斷（ODA 僅一張 5060 Ti 16GB）
+- R11 十鏡批次首跑 0/10：shot01 HTTP 500（wall 128s）後引擎線程死亡，shot02 掛 900s 逾時，其餘連線拒絕。results.json 10 筆全 fail。
+- 新 serve 重啟（ready 297s）後 9 幀 probe PASS：wall 172.5s，encode_ms 146s（首次文字編碼冷啟動，之後 cache 命中），dit 13.1s、sample 14.0s、decode 7.4s。結論：500 屬大請求記憶體路徑異常，引擎邏輯本身健康。
+- 建立 rd/gpu_sched/sched.py：SQLite GPU 獨占鎖＋VRAM/RAM 閘門＋心跳/30min 殭屍鎖 --steal 恢復，自測通過；後續所有 GPU 任務一律經調度器取鎖串行。
+- 階梯回歸 17→33→65→124 幀執行中（rd/logs/ladder.py → ladder.jsonl）。
+- run_shots.py 加固：HTTPError 應答體捕獲（note 帶 |body:）＋每鏡增量寫 results.json。
+- serve 正常關閉程序實測：taskkill /PID（netstat 找 8765 listener）→ VRAM 完整釋放至 249MiB。
