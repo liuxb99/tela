@@ -22,6 +22,7 @@
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
+#include <library_types.h>
 
 #include <algorithm>
 #include <array>
@@ -586,6 +587,33 @@ void run_layer_tileshare(nn::Ctx& c, int l, const StaticWeights& sw, const Layer
       });
 }
 
+void embed_norm0_quant(bool is_int4, const float* dev_z, int B, int T, int H_lat, int W_lat,
+                       bool apply_post_quant, const StaticWeights& sw, int total_rows, __half* x_out, void* coded_buf,
+                       cudaStream_t stream) {
+  const auto c0 = coded_view(is_int4, coded_buf, total_rows, k_dec_dim, k_w4_group);
+  if (is_int4) {
+    launch_embed_norm0_quant_int4(dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, k_w4_group, x_out,
+                                  static_cast<std::uint8_t*>(c0.codes), c0.group_scale, c0.scale_stride, stream);
+  } else {
+    launch_embed_norm0_quant(dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, x_out,
+                             static_cast<std::int8_t*>(c0.codes), c0.scale, stream);
+  }
+}
+
+struct AcquiredLayer {
+  Ring::Guard lease;
+  Layer weights{};
+};
+
+AcquiredLayer acquire_layer(Ring* ring, const gpu::Event* layer_ready, std::byte* dev_layers, std::size_t slot_bytes,
+                            bool is_int4, int l, int piece, bool wait_ready, cudaStream_t stream) {
+  if (wait_ready && layer_ready) layer_ready[l].wait_on(stream);
+  Ring::Guard lease = ring ? ring->lease(piece) : Ring::Guard{};
+  std::byte* ptr = dev_layers ? (dev_layers + std::size_t(l) * slot_bytes) : const_cast<std::byte*>(lease.ptr);
+  Bump lb = Bump::over(ptr, slot_bytes);
+  return {std::move(lease), carve_layer(lb, is_int4)};
+}
+
 template <bool IsInt4>
 void run_chunk_tileshare(nn::Ctx& c, Ring* ring, const gpu::Event* layer_ready, int ch, int& piece_idx,
                          const DecodePlan& p, const PersistentDecode& pers, std::size_t static_bytes,
@@ -624,13 +652,8 @@ void run_chunk_tileshare(nn::Ctx& c, Ring* ring, const gpu::Event* layer_ready, 
   }
 
   auto with_layer = [&](int l, bool wait_ready, auto&& fn) {
-    if (wait_ready && layer_ready) layer_ready[l].wait_on(c.stream);
-    const int piece = piece_idx++;
-    Ring::Guard lease = ring ? ring->lease(piece) : Ring::Guard{};
-    std::byte* layer_ptr = pers.dev_layers ? (pers.dev_layers + std::size_t(l) * slot_bytes)
-                                           : const_cast<std::byte*>(lease.ptr);
-    Bump lb = Bump::over(layer_ptr, slot_bytes);
-    fn(carve_layer(lb, IsInt4));
+    auto acq = acquire_layer(ring, layer_ready, pers.dev_layers, slot_bytes, IsInt4, l, piece_idx++, wait_ready, c.stream);
+    fn(acq.weights);
     std::swap(buf_cur, buf_alt);
   };
 
@@ -645,14 +668,8 @@ void run_chunk_tileshare(nn::Ctx& c, Ring* ring, const gpu::Event* layer_ready, 
                                ct, p.h_lat, p.w_lat, p.th_lat, p.tw_lat, pers.dev_z, c.stream);
       buf_cur = coded_a.data;
       buf_alt = coded_b_ws.data;
-      const auto c0 = coded_view(IsInt4, buf_cur, total_rows, k_dec_dim, k_w4_group);
-      if constexpr (IsInt4) {
-        launch_embed_norm0_quant_int4(pers.dev_z, B, ct, p.th_lat, p.tw_lat, true, sw, k_w4_group, x_tile.data,
-                                      static_cast<std::uint8_t*>(c0.codes), c0.group_scale, c0.scale_stride, c.stream);
-      } else {
-        launch_embed_norm0_quant(pers.dev_z, B, ct, p.th_lat, p.tw_lat, true, sw, x_tile.data,
-                                 static_cast<std::int8_t*>(c0.codes), c0.scale, c.stream);
-      }
+      embed_norm0_quant(IsInt4, pers.dev_z, B, ct, p.th_lat, p.tw_lat, true, sw, total_rows, x_tile.data, buf_cur,
+                        c.stream);
 
       for (int l = 0; l < k_split; ++l) {
         with_layer(l, ch == 0 && tg == 0, [&](const Layer& lw) {
@@ -712,14 +729,8 @@ void run_vit_batch(nn::Ctx& c, Ring* ring, const gpu::Event* layer_ready, bool i
       else
         run_layer<false>(c, 0, sw, lw, pers, x, nullptr, nullptr, B, ff_slice, rows_per_tile, total_rows);
     } else {
-      const auto c0 = coded_view(is_int4, buf_cur, total_rows, k_dec_dim, k_w4_group);
-      if (is_int4) {
-        launch_embed_norm0_quant_int4(pers.dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, k_w4_group, x.data,
-                                      static_cast<std::uint8_t*>(c0.codes), c0.group_scale, c0.scale_stride, c.stream);
-      } else {
-        launch_embed_norm0_quant(pers.dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, x.data,
-                                 static_cast<std::int8_t*>(c0.codes), c0.scale, c.stream);
-      }
+      embed_norm0_quant(is_int4, pers.dev_z, B, T, H_lat, W_lat, apply_post_quant, sw, total_rows, x.data, buf_cur,
+                        c.stream);
 
       std::vector<__half> tap_row_h;
       if (tap) {
@@ -728,13 +739,9 @@ void run_vit_batch(nn::Ctx& c, Ring* ring, const gpu::Event* layer_ready, bool i
       }
 
       for (int l = 0; l < k_dec_layers; ++l) {
-        const int piece = pass_idx * k_dec_layers + l;
-        if (layer_ready && pass_idx == 0) layer_ready[l].wait_on(c.stream);
-        Ring::Guard lease = ring ? ring->lease(piece) : Ring::Guard{};
-        std::byte* layer_ptr = pers.dev_layers ? (pers.dev_layers + std::size_t(l) * slot_bytes)
-                                               : const_cast<std::byte*>(lease.ptr);
-        Bump lb = Bump::over(layer_ptr, slot_bytes);
-        const Layer lw = carve_layer(lb, is_int4);
+        auto acq = acquire_layer(ring, layer_ready, pers.dev_layers, slot_bytes, is_int4, l,
+                                 pass_idx * k_dec_layers + l, pass_idx == 0, c.stream);
+        const Layer& lw = acq.weights;
 
         if (is_int4)
           run_layer<true>(c, l, sw, lw, pers, x, buf_cur, buf_alt, B, ff_slice, rows_per_tile, total_rows);
@@ -1282,10 +1289,12 @@ std::vector<std::uint8_t> Decoder::decode(const float* latent, int t, int h_lat,
   gpu::Event start_ev;
   std::array<gpu::Event, k_dec_layers> layer_ready;
   gpu::Stream copy_stream;
-  impl_->upload_decode_inputs(p, pers, resident, copy_stream, start_ev, layer_ready, stream);
-
   Pieces ring_pieces;
   std::unique_ptr<Ring> ring;
+  std::vector<std::uint8_t> out_u8;
+  gpu::StreamSyncGuard stream_guard{stream};
+  impl_->upload_decode_inputs(p, pers, resident, copy_stream, start_ev, layer_ready, stream);
+
   if (!resident) {
     ring_pieces = p.tileshare
                       ? impl_->build_tileshare_pieces(p.num_chunks, p.tile_groups, p.tileshare_k)
@@ -1293,9 +1302,6 @@ std::vector<std::uint8_t> Decoder::decode(const float* latent, int t, int h_lat,
                                         k_dec_layers, p.num_chunks * p.tile_groups);
     ring = std::make_unique<Ring>(ring_pieces, k_ring_slots, pers.dev_ring, stream);
   }
-
-  std::vector<std::uint8_t> out_u8;
-  gpu::StreamSyncGuard stream_guard{stream};
   D2hStager stager(impl_->pinned_io->data());
   DecodeChunkState state{.p = p, .pers = pers, .ring = ring.get(),
                          .layer_ready = resident ? layer_ready.data() : nullptr,

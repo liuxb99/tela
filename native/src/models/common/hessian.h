@@ -43,6 +43,7 @@ struct CaptureConfig {
   int clips = 1;
   std::vector<std::string> group_names = {"video", "audio"};
   int max_dim = 0;
+  std::string scales_filename = "act-scales.safetensors";
 };
 
 struct LayerStats {
@@ -59,7 +60,6 @@ struct LoadedEntry {
   double diag_rms_rel_err = 0.0;
 };
 
-std::vector<LayerSpec> default_dit_layers(int block_count = 50);
 bool is_audio_kind(layout::Kind kind);
 std::size_t upper_tri_elems(int dim);
 
@@ -148,25 +148,7 @@ class Capture {
   bool finalized_ = false;
 };
 
-using HessianCapture = Capture;
-
 #ifndef __CUDACC__
-struct LayoutTap {
-  Capture* capture = nullptr;
-  const layout::Layout* layout = nullptr;
-
-  nn::Tap tap(int slot_base = 0) noexcept {
-    if (!capture || !layout) return {};
-    return {&emit, this, slot_base};
-  }
-
- private:
-  static void emit(void* ctx, int slot, const __nv_bfloat16* x, int rows, int row_begin, cudaStream_t stream) {
-    auto* self = static_cast<LayoutTap*>(ctx);
-    self->capture->record(slot, x, rows, row_begin, *self->layout, stream);
-  }
-};
-
 struct GroupTap {
   Capture* capture = nullptr;
   int group = 0;

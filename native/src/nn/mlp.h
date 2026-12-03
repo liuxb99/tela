@@ -6,6 +6,7 @@
 #include "nn/tensor.h"
 
 #include <cstdint>
+#include <type_traits>
 
 namespace h3::nn {
 
@@ -18,6 +19,7 @@ struct MlpHooks {
   void* post_ctx = nullptr;
   int post_begin = 0;
   int post_end = 0;
+  bool post_fc1_needs_input = false;
 };
 
 struct Mlp {

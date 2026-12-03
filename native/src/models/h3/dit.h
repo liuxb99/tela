@@ -31,7 +31,7 @@
 namespace h3::model {
 
 struct DitGraphCache;
-namespace hessian { class Capture; }
+namespace hessian { class Capture; struct LayerSpec; }
 
 enum class Sampler : std::uint8_t {
   lcm,
@@ -196,6 +196,7 @@ struct Model {
 };
 
 std::vector<lora::Linear> linears();
+std::vector<hessian::LayerSpec> default_dit_layers(int blocks = block_count);
 
 using CalibrateProgress = std::function<void(int done, int total, double elapsed_ms, std::string_view key)>;
 

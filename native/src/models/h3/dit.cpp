@@ -515,41 +515,42 @@ DitScratchBytes measure_dit_scratch(const Model& model, int rows, int text, int 
   const nn::Gate gate = nn::Gate::ranged(h_full, &k_dummy_f32, 6 * hidden, &k_dummy_range, 1);
   const Weights& w = model.weights;
 
-  nn::Ctx ac = nn::Ctx::measure(), oc = nn::Ctx::measure(), mc = nn::Ctx::measure();
+  nn::Ctx ref_ac = nn::Ctx::measure(), ref_oc = nn::Ctx::measure(), ref_mc = nn::Ctx::measure();
   auto scoped = [](nn::Ctx& c, auto&& fn) { auto s = c.scope(); fn(); };
 
   if (text > 0) {
     const std::size_t ref_attn_ws = round_up(attn::workspace_bytes(precision.dense, text, heads), std::size_t(256));
-    scoped(ac, [&] {
+    scoped(ref_ac, [&] {
       make_linear(sized_weight(w.condition, hidden, text_dim), linear::Format::bf16, lin_path, w.condition_branch)
-          .forward(ac, {nullptr, text, text_dim}, h_text);
+          .forward(ref_ac, {nullptr, text, text_dim}, h_text);
     });
     for (const RefinerBlock& rb : w.refiner) {
       const linear::Weight fc1 = sized_weight(rb.fc1, 2 * ffn, hidden), fc2 = sized_weight(rb.fc2, hidden, ffn);
-      scoped(ac, [&] {
-        auto qkv = ac.alloc<__nv_bfloat16>(text, 3 * k_inner);
+      scoped(ref_ac, [&] {
+        auto qkv = ref_ac.alloc<__nv_bfloat16>(text, 3 * k_inner);
         make_linear(sized_weight(rb.qkv, 3 * k_inner, hidden), linear::Format::bf16, lin_path, rb.branch[0])
-            .forward(ac, ada, h_text, qkv);
-        ac.alloc_ws(ref_attn_ws);
+            .forward(ref_ac, ada, h_text, qkv);
+        ref_ac.alloc_ws(ref_attn_ws);
       });
-      scoped(oc, [&] {
+      scoped(ref_oc, [&] {
         make_linear(sized_weight(rb.out, hidden, k_inner), linear::Format::bf16, lin_path, rb.branch[1])
-            .forward(oc, attn_text, h_text);
+            .forward(ref_oc, attn_text, h_text);
       });
-      scoped(mc, [&] { make_mlp(fc1, fc2, linear::Format::bf16, lin_path, rb.branch[2], rb.branch[3], 0).forward(mc, ada, h_text, h_text); });
+      scoped(ref_mc, [&] { make_mlp(fc1, fc2, linear::Format::bf16, lin_path, rb.branch[2], rb.branch[3], 0).forward(ref_mc, ada, h_text, h_text); });
       if (model.refiner_pinned != nullptr) {
-        scoped(mc, [&] {
+        scoped(ref_mc, [&] {
           const int n = std::min(mlp_rows, text);
-          auto fc1_buf = mc.alloc<__nv_bfloat16>(n, 2 * ffn);
-          make_linear(fc1, linear::Format::bf16, lin_path, rb.branch[2]).forward_slice(mc, ada, h_text, 0, n, fc1_buf);
+          auto fc1_buf = ref_mc.alloc<__nv_bfloat16>(n, 2 * ffn);
+          make_linear(fc1, linear::Format::bf16, lin_path, rb.branch[2]).forward_slice(ref_mc, ada, h_text, 0, n, fc1_buf);
           const nn::Linear fc2_lin = make_linear(fc2, linear::Format::bf16, lin_path, rb.branch[3]);
-          fc2_lin.forward_coded(mc, fc2_lin.quantize(mc, fc1_buf, linear::Input::swiglu), {nullptr, n, hidden});
+          fc2_lin.forward_coded(ref_mc, fc2_lin.quantize(ref_mc, fc1_buf, linear::Input::swiglu), {nullptr, n, hidden});
         });
       }
     }
   }
 
-  ac.tap = oc.tap = mc.tap = model.hessian_capture ? nn::Tap{dummy_tap, nullptr, 0} : nn::Tap{};
+  const nn::Tap dit_tap = model.hessian_capture ? nn::Tap{dummy_tap, nullptr, 0} : nn::Tap{};
+  nn::Ctx ac = nn::Ctx::measure(dit_tap), oc = nn::Ctx::measure(dit_tap), mc = nn::Ctx::measure(dit_tap);
   for (int i = 0; rows > 0 && i < block_count; ++i) {
     const Block& blk = w.blocks[i];
     scoped(ac, [&] {
@@ -568,21 +569,31 @@ DitScratchBytes measure_dit_scratch(const Model& model, int rows, int text, int 
       if (fuse_gate) out_lin.add_to(oc, attn_full, gate);
       else out_lin.forward(oc, attn_full, h_full);
     });
-    scoped(mc, [&] {
-      const nn::Mlp mlp = make_mlp(sized_weight(blk.fc1, 2 * ffn, hidden), sized_weight(blk.fc2, hidden, ffn), format,
-                                   lin_path, blk.branch[2], blk.branch[3], out.swiglu_chunk);
-      const bool ref_mlp = model.ref_lora != nullptr && ref_rows > 0 && model.ref_lora->has_mlp(i);
-      const nn::MlpHooks hooks{.tap_fc1_slot = 2, .post_fc1_pre_act = ref_mlp ? dummy_post : nullptr,
-                               .post_fc2 = ref_mlp ? dummy_post : nullptr, .post_begin = 0,
-                               .post_end = ref_mlp ? ref_rows : 0};
-      if (fuse_gate) mlp.add_to(mc, ada, gate, hooks);
-      else mlp.forward(mc, ada, h_full, h_full, hooks);
-    });
+    const nn::Mlp mlp = make_mlp(sized_weight(blk.fc1, 2 * ffn, hidden), sized_weight(blk.fc2, hidden, ffn), format,
+                                 lin_path, blk.branch[2], blk.branch[3], out.swiglu_chunk);
+    auto measure_mlp = [&](const nn::MlpHooks& hooks) {
+      scoped(mc, [&] {
+        if (fuse_gate) mlp.add_to(mc, ada, gate, hooks);
+        else mlp.forward(mc, ada, h_full, h_full, hooks);
+      });
+    };
+    measure_mlp(nn::MlpHooks{.tap_fc1_slot = 2});
+    if (model.ref_lora != nullptr && ref_rows > 0) {
+      const bool has_fc1 = model.ref_lora->has_fc1(i);
+      const bool has_fc2 = model.ref_lora->has_fc2(i);
+      if (has_fc1 || has_fc2) {
+        measure_mlp(nn::MlpHooks{.tap_fc1_slot = 2,
+                                 .post_fc1_pre_act = has_fc1 ? dummy_post : nullptr,
+                                 .post_fc2 = has_fc2 ? dummy_post : nullptr,
+                                 .post_begin = 0,
+                                 .post_end = rows});
+      }
+    }
   }
 
-  out.attn_scratch = ac.total_bytes();
-  out.out_scratch = oc.total_bytes();
-  out.mlp_scratch = mc.total_bytes();
+  out.attn_scratch = std::max(ref_ac.total_bytes(), ac.total_bytes());
+  out.out_scratch = std::max(ref_oc.total_bytes(), oc.total_bytes());
+  out.mlp_scratch = std::max(ref_mc.total_bytes(), mc.total_bytes());
   return out;
 }
 
@@ -595,6 +606,21 @@ std::vector<lora::Linear> linears() {
   for (int block = 0; block < refiner_block_count; ++block)
     add_block_linears(out, "diffusion_model.token_refiner.blocks." + std::to_string(block) + ".");
   out.push_back({"diffusion_model.condition_proj", hidden, text_dim});
+  return out;
+}
+
+std::vector<hessian::LayerSpec> default_dit_layers(int blocks) {
+  static constexpr std::pair<const char*, int> k_kinds[4] = {
+      {"attn.qkv_proj", hidden},
+      {"attn.out_proj", k_inner},
+      {"mlp.fc1", hidden},
+      {"mlp.fc2", ffn},
+  };
+  std::vector<hessian::LayerSpec> out;
+  out.reserve(std::size_t(blocks) * 4);
+  for (int b = 0; b < blocks; ++b)
+    for (const auto& [suf, dim] : k_kinds)
+      out.push_back(hessian::LayerSpec{.name = "blocks." + std::to_string(b) + "." + suf, .block = b, .dim = dim});
   return out;
 }
 
@@ -726,7 +752,16 @@ void run_block(Model& model, const Block& block, const plan::Position& at, const
   const nn::Gate attn_gate = nn::Gate::ranged(h_t, table + 2 * hidden, stride, ranges, count);
   const nn::Gate mlp_gate = nn::Gate::ranged(h_t, table + 5 * hidden, stride, ranges, count);
 
-  hessian::LayoutTap htap{model.hessian_capture, at.layout};
+  struct LayoutTap {
+    hessian::Capture* capture = nullptr;
+    const layout::Layout* layout = nullptr;
+    static void emit(void* ctx, int slot, const __nv_bfloat16* x, int rows, int row_begin, cudaStream_t s) {
+      auto* self = static_cast<LayoutTap*>(ctx);
+      self->capture->record(slot, x, rows, row_begin, *self->layout, s);
+    }
+    nn::Tap tap(int slot_base) noexcept { return (capture && layout) ? nn::Tap{&emit, this, slot_base} : nn::Tap{}; }
+  };
+  LayoutTap htap{model.hessian_capture, at.layout};
   const nn::Tap block_tap = htap.tap(at.block * 4);
   RefPostCtx ref_post{model.ref_lora.get(), &ref_blk, &norm1, h, b.ref_branch_scratch};
 

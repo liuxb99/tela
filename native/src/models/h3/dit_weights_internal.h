@@ -5,6 +5,7 @@
 #include "core/safetensors.h"
 #include "kernels/linear/calibrate_int4.h"
 #include "models/common/hessian.h"
+#include "models/common/quantize.h"
 #include "models/h3/dit.h"
 
 #include <algorithm>
@@ -177,24 +178,10 @@ struct HessianSource {
 
 bool is_image_checkpoint(const Safetensors& file, const Load& l);
 
-std::filesystem::path resolve_act_scales(const std::filesystem::path& explicit_path,
-                                         const std::filesystem::path& checkpoint, bool is_image_model,
-                                         bool* used_fallback = nullptr);
-
-std::string build_calib_cache_key(const std::filesystem::path& checkpoint, const lora::Stack& stack,
-                                  const std::filesystem::path& act_scales_path,
-                                  const std::filesystem::path& adapter_overlay,
-                                  std::string_view tag_override = {},
-                                  const linear::int4::CalibrateOptions* opts_override = nullptr);
-
-int load_w4a4_blocks(Model& model, Load& l, Heap& scratch, const std::filesystem::path& checkpoint,
-                     bool self_contained, const W4A4LoadOptions& w4a4, const std::vector<lora::Linear>& linears,
-                     std::size_t effective_budget_bytes, std::size_t blk_value_bytes, std::size_t blk_stage_bytes,
-                     std::size_t blk_factor_bytes, std::chrono::steady_clock::time_point t_load_start);
-
-int load_nvfp4_blocks(Model& model, Load& l, Heap& scratch, const std::filesystem::path& checkpoint,
-                      bool self_contained, const W4A4LoadOptions& opts, const std::vector<lora::Linear>& linears,
-                      std::size_t effective_budget_bytes, std::size_t blk_value_bytes, std::size_t blk_stage_bytes,
-                      std::size_t blk_factor_bytes, std::chrono::steady_clock::time_point t_load_start);
+int load_quantized_blocks(quant::Format format, Model& model, Load& l, Heap& scratch,
+                          const std::filesystem::path& checkpoint, bool self_contained, const W4A4LoadOptions& opts,
+                          const std::vector<lora::Linear>& linears, std::size_t effective_budget_bytes,
+                          std::size_t blk_value_bytes, std::size_t blk_stage_bytes, std::size_t blk_factor_bytes,
+                          std::chrono::steady_clock::time_point t_load_start);
 
 }

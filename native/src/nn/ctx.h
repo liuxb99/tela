@@ -56,7 +56,7 @@ struct Ctx {
   Ctx(Ctx&&) noexcept = default;
   Ctx& operator=(Ctx&&) noexcept = default;
 
-  static Ctx measure() noexcept { return {Bump::measure(), 0, nullptr, {}, false}; }
+  static Ctx measure(Tap tap = {}) noexcept { return {Bump::measure(), 0, nullptr, tap, false}; }
   static Ctx over(void* mem, std::size_t bytes, cudaStream_t s, Tap t = {}, bool perf = false) {
     return {Bump::over(mem, bytes), 0, s, t, perf};
   }

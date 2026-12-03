@@ -18,6 +18,10 @@
 #include <utility>
 #include <vector>
 
+namespace h3::nn {
+struct Ctx;
+}
+
 namespace h3::text_encoder {
 
 inline constexpr int hidden = 5120, layers = 50, q_heads = 64, kv_heads = 8, head_dim = 128, ffn = 25600;
@@ -194,14 +198,6 @@ struct AttnCapture {
   float* l40 = nullptr;
 };
 
-struct Scratch {
-  float* h;
-  __nv_bfloat16 *normed, *qkv, *attn, *out, *gate_up;
-  void* coded;
-  __nv_bfloat16* prefix_kv;
-  const AttnCapture* capture = nullptr;
-};
-
 enum class Scatter : std::uint8_t { copy, add };
 void scatter(Scatter op, float* h, const __nv_bfloat16* features, const std::int32_t* rows, int count,
              cudaStream_t stream);
@@ -213,7 +209,9 @@ void unpack_w4_to_i8(const std::uint8_t* codes, const std::uint16_t* params, int
                      cudaStream_t stream);
 void reduce_prompt_attn(const __nv_bfloat16* clip_qkv, const __nv_bfloat16* prefix_k, int cached_rows, int clip_rows,
                         int prompt_begin, float* out_attn, cudaStream_t stream);
-void run_layer(int index, const Layer& w, const Rows& rows, const Scratch& s, cudaStream_t stream);
+void forward_lm_layer(nn::Ctx& c, int index, const Layer& w, const Rows& rows, float* h, __nv_bfloat16* prefix_kv,
+                      const AttnCapture* capture = nullptr, int attn_chunk = mlp_chunk,
+                      int mlp_chunk_rows = mlp_chunk, bool is_single_kv_slot = false);
 
 struct Span {
   Picture first, second;

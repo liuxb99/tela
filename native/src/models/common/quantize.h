@@ -42,8 +42,14 @@ std::optional<std::string_view> detect_block_prefix(const Safetensors& file, For
 bool has_quant_blocks(const Safetensors& file, Format format, std::string_view probe_layer,
                       std::span<const std::string_view> candidate_roots);
 
+struct ActScalesSpec {
+  std::string_view primary_filename;
+  std::string_view fallback_filename;
+  std::string_view model_label;
+};
+
 std::filesystem::path resolve_act_scales(const std::filesystem::path& explicit_path,
-                                         const std::filesystem::path& checkpoint, bool is_image_model,
+                                         const std::filesystem::path& checkpoint, const ActScalesSpec& spec,
                                          bool* used_fallback = nullptr);
 
 std::string build_cache_key(const std::filesystem::path& checkpoint, const lora::Stack& stack,

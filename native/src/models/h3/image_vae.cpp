@@ -8,7 +8,7 @@
 #include "core/safetensors.h"
 #include "models/h3/video_vae_config.h"
 #include "models/h3/kernels/video_vae_kernels.h"
-#include "models/h3/kernels/image_vae_kernels.cuh"
+#include "models/h3/kernels/image_vae_kernels.h"
 #include "models/h3/video_vae.h"
 #include "nn/ctx.h"
 #include "nn/flash.h"
@@ -17,6 +17,7 @@
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
+#include <library_types.h>
 
 #include <algorithm>
 #include <array>

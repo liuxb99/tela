@@ -17,6 +17,7 @@
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -160,6 +161,37 @@ void test_coded_tensor_metadata() {
   require(!nn::detail::is_fused_int4_qnorm(linear::Format::int4, linear::Path::base, w_r0) &&
               nn::detail::needs_qnorm_tmp(linear::Format::int4, linear::Path::base, w_r0),
           "w4a4 rank==0 must allocate norm_tmp");
+
+  auto c_int4_null = nn::CodedTensor::at(linear::Format::int4, linear::Path::base, nullptr, 32, 256, 256, 32, 0);
+  expect_throw<std::invalid_argument>([&] { (void)c_int4_null.slice(4, 8); },
+                                      "int4 CodedTensor::slice misaligned r0 must throw during Ctx::measure");
+  require(c_int4_null.slice(8, 16).rows == 16 && c_int4_null.slice(4, 0).rows == 0,
+          "int4 CodedTensor::slice allows aligned or empty slices during Ctx::measure");
+
+  nn::Gate g_ov = nn::Gate::make({nullptr, 16, 64}, nullptr);
+  g_ov.begin = 8;
+  expect_throw<std::out_of_range>([&] { (void)g_ov.slice(INT_MAX, 1); },
+                                  "Gate::slice must reject integer-overflowing r0");
+
+  static constexpr __nv_bfloat16 k_dummy_bias{};
+  const nn::Linear fc1_nobias{.w = {.rows = 512, .cols = 256, .rank = 32, .group_size = 256},
+                              .format = linear::Format::int4, .chunk_rows = 32};
+  const nn::Linear fc1_bias{.w = {.bias = &k_dummy_bias, .rows = 512, .cols = 256, .rank = 32, .group_size = 256},
+                            .format = linear::Format::int4, .chunk_rows = 32};
+  const nn::Linear fc2_int4{.w = {.rows = 256, .cols = 256, .rank = 32, .group_size = 256},
+                            .format = linear::Format::int4, .chunk_rows = 32};
+  nn::Ctx m_nobias = nn::Ctx::measure(), m_bias = nn::Ctx::measure();
+  nn::Mlp{.fc1 = fc1_nobias, .fc2 = fc2_int4, .act = nn::Activation::swiglu, .chunk_rows = 32}
+      .forward(m_nobias, {nullptr, 32, 256}, {nullptr, 32, 256});
+  nn::Mlp{.fc1 = fc1_bias, .fc2 = fc2_int4, .act = nn::Activation::swiglu, .chunk_rows = 32}
+      .forward(m_bias, {nullptr, 32, 256}, {nullptr, 32, 256});
+  require(m_bias.total_bytes() > m_nobias.total_bytes(),
+          "biased int4 MLP must disable fused DualSwiGLU and allocate fc1_out");
+  expect_throw<std::invalid_argument>([&] {
+    nn::Ctx mc = nn::Ctx::measure();
+    fc2_int4.forward_coded(mc, nn::CodedTensor::at(linear::Format::int8, linear::Path::base, nullptr, 16, 256),
+                           {nullptr, 16, 256});
+  }, "Linear::forward_coded must reject mismatched format");
 }
 
 void test_norms_and_adds(Rng& rng, cudaStream_t stream) {
@@ -339,8 +371,7 @@ void test_linear_mlp_hooks_and_formats(Rng& rng, cudaStream_t stream) {
     nn::MlpHooks hooks{.tap_fc1_slot = 2, .post_fc1_pre_act = post_fc1, .post_fc2 = post_fc2,
                        .post_ctx = &rec, .post_begin = 30, .post_end = 44};
 
-    nn::Ctx mc = nn::Ctx::measure();
-    mc.tap = {tap_fn, &rec, 0};
+    nn::Ctx mc = nn::Ctx::measure({tap_fn, &rec, 0});
     mlp.add_to(mc, ada, nn::Gate::ranged({nullptr, R, H}, d_table.ptr + 2 * H, 6 * H, d_ranges.ptr, 2), hooks);
     require(rec.tap_calls == 0 && rec.post_fc1_rows == 0 && rec.post_fc2_rows == 0,
             "Ctx::measure must NOT invoke Tap or PostChunkFn");

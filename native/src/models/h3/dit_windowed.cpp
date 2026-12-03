@@ -2,6 +2,7 @@
 
 #include "core/check.h"
 #include "core/cuda_raii.h"
+#include "core/cuda_raii.h"
 #include "core/log.h"
 #include "core/math.h"
 #include "core/perf.h"
@@ -536,6 +537,7 @@ Result render_blended_windows(Model& model, const Request& base, std::span<const
   std::vector<std::vector<float>> win_qkv_stats(save_qkv_stats ? windows.size() : 0, std::vector<float>(qkv_stat_floats, 0.f));
   std::vector<std::array<bool, block_count * 2>> win_qkv_valid(save_qkv_stats ? windows.size() : 0);
   for (auto& v : win_qkv_valid) v.fill(false);
+  gpu::StreamSyncGuard stream_guard{stream};
 
   Result result;
   result.refiner_ms = ctx.refiner_ms;
@@ -632,6 +634,7 @@ Result render_blended_windows(Model& model, const Request& base, std::span<const
   plan::sync(model.plan);
   if (model.ref_lora) model.ref_lora->sync();
   gpu::sync_download(stream);
+  stream_guard.dismiss();
   result.video = std::move(x_video);
   result.audio = std::move(x_audio);
   return result;

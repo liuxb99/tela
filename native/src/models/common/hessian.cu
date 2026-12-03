@@ -6,6 +6,7 @@
 #include "core/safetensors.h"
 #include "kernels/linear/blas.h"
 
+#include <library_types.h>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -156,21 +157,6 @@ std::vector<std::string> default_group_names(int group_count) {
   return names;
 }
 
-}
-
-std::vector<LayerSpec> default_dit_layers(int block_count) {
-  static constexpr std::pair<const char*, int> k_kinds[4] = {
-      {"attn.qkv_proj", 5376},
-      {"attn.out_proj", 7168},
-      {"mlp.fc1", 5376},
-      {"mlp.fc2", 14336},
-  };
-  std::vector<LayerSpec> out;
-  out.reserve(std::size_t(block_count) * 4);
-  for (int b = 0; b < block_count; ++b)
-    for (const auto& [suf, dim] : k_kinds)
-      out.push_back(LayerSpec{.name = std::format("blocks.{}.{}", b, suf), .block = b, .dim = dim});
-  return out;
 }
 
 bool is_audio_kind(layout::Kind kind) {
@@ -614,7 +600,7 @@ void Capture::finalize_group(int group_idx) {
                                             .data = reinterpret_cast<const std::byte*>(vec.data()),
                                             .bytes = vec.size() * sizeof(__nv_bfloat16)});
   }
-  write_safetensors(gdir / "h3-act-scales.safetensors", rms_views);
+  write_safetensors(gdir / cfg_.scales_filename, rms_views);
 
   if (cfg_.save_safetensors && !tri_storage.empty()) {
     for (const auto& [name, vec] : tri_storage) {

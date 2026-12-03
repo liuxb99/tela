@@ -1,4 +1,4 @@
-#include "models/h3/kernels/image_vae_kernels.cuh"
+#include "models/h3/kernels/image_vae_kernels.h"
 
 #include "core/check.h"
 #include "core/math.h"

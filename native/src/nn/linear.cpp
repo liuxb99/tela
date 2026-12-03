@@ -248,6 +248,8 @@ CodedTensor CodedTensor::slice(int r0, int n) const {
     detail::throw_oob("CodedTensor::slice", r0, n, rows);
   if (format == linear::Format::nvfp4)
     detail::throw_bad_slice("CodedTensor::slice: nvfp4 packed block scales cannot be row-sliced");
+  if (format == linear::Format::int4 && n > 0 && (r0 % 8) != 0)
+    detail::throw_bad_slice("CodedTensor::slice: int4/w4a8 row offset must be a multiple of 8");
   CodedTensor out = *this;
   out.rows = n;
   if (!plain.empty()) out.plain = plain.slice(r0, n);
@@ -264,8 +266,6 @@ CodedTensor CodedTensor::slice(int r0, int n) const {
     out.codes = static_cast<std::int8_t*>(codes) + std::size_t(r0) * cols;
     out.scale = scale ? (scale + r0) : nullptr;
   } else {
-    if ((r0 % 8) != 0)
-      detail::throw_bad_slice("CodedTensor::slice: int4/w4a8 row offset must be a multiple of 8");
     out.codes = static_cast<std::uint8_t*>(codes) +
                 std::size_t(r0) * (path == linear::Path::w4a8 ? std::size_t(cols) : std::size_t(cols / 2));
     out.group_scale = group_scale ? (group_scale + r0) : nullptr;
@@ -332,31 +332,37 @@ CodedTensor Linear::quantize(Ctx& c, Tensor<const __nv_bfloat16> x, linear::Inpu
   if (input == linear::Input::swiglu && (x.cols % 2 != 0))
     throw std::invalid_argument("Linear::quantize: swiglu input cols must be even");
   auto ws = c.alloc_ws(detail::coded_bytes_for(format, path, input, x.rows, cols, w));
-  const int grp = (w.group_size == 256 || w.group_size == 128 || w.group_size == 64) ? w.group_size : 64;
-  CodedTensor ct = CodedTensor::at(format, path, ws.data, x.rows, cols, grp, w.rank, w.hadamard);
-  ct.plain = x;
-  ct.plain_kind = input;
   if (x.empty() || c.is_measuring()) {
+    const int grp = (w.group_size == 256 || w.group_size == 128 || w.group_size == 64) ? w.group_size : 64;
+    CodedTensor ct = CodedTensor::at(format, path, nullptr, x.rows, cols, grp, w.rank, w.hadamard);
+    ct.plain = x;
+    ct.plain_kind = input;
     if (format == linear::Format::bf16 && input == linear::Input::plain)
       ct.codes = const_cast<__nv_bfloat16*>(x.data);
     return ct;
   }
   const linear::Coded raw = linear::quantize(format, path, input, x.data, x.rows, cols, ws.data, c.stream, &w);
-  ct.codes = const_cast<void*>(raw.codes);
-  ct.scale = const_cast<float*>(raw.scale);
-  ct.group_scale = const_cast<__half*>(raw.group_scale);
-  ct.lora_t = const_cast<__nv_bfloat16*>(raw.lora_t);
-  ct.block_scale = const_cast<std::uint8_t*>(raw.block_scale);
-  ct.scale_stride = raw.scale_stride;
-  ct.rank = raw.rank;
-  ct.group_size = raw.group_size;
-  ct.hadamard = raw.hadamard;
-  return ct;
+  return {.codes = const_cast<void*>(raw.codes),
+          .scale = const_cast<float*>(raw.scale),
+          .group_scale = const_cast<__half*>(raw.group_scale),
+          .lora_t = const_cast<__nv_bfloat16*>(raw.lora_t),
+          .block_scale = const_cast<std::uint8_t*>(raw.block_scale),
+          .format = format,
+          .path = path,
+          .rows = raw.rows,
+          .cols = raw.cols,
+          .scale_stride = raw.scale_stride,
+          .group_size = raw.group_size,
+          .rank = raw.rank,
+          .hadamard = raw.hadamard,
+          .plain = x,
+          .plain_kind = input};
 }
 
 void Linear::forward_coded(Ctx& c, const CodedTensor& x, Tensor<__nv_bfloat16> y) const {
-  if (x.rows != y.rows || x.cols != in_features() || y.cols != out_features())
-    throw std::invalid_argument("Linear::forward_coded: shape mismatch");
+  if (x.rows != y.rows || x.cols != in_features() || y.cols != out_features() ||
+      x.format != format || x.path != path)
+    throw std::invalid_argument("Linear::forward_coded: shape or format mismatch");
   if (x.rows <= 0) return;
   auto tmp = c.scope();
   auto br_ws = has_branch() ? c.alloc_ws(lora::branch_scratch_bytes(branch, x.rows, x.cols, x.plain_kind, false))
@@ -368,8 +374,9 @@ void Linear::forward_coded(Ctx& c, const CodedTensor& x, Tensor<__nv_bfloat16> y
 
 void Linear::add_coded_to(Ctx& c, const CodedTensor& x, const Gate& gate) const {
   if (x.cols != in_features() || gate.h.cols != out_features() || gate.begin < 0 ||
-      gate.begin > gate.h.rows || x.rows > gate.h.rows - gate.begin)
-    throw std::invalid_argument("Linear::add_coded_to: shape or range mismatch");
+      gate.begin > gate.h.rows || x.rows > gate.h.rows - gate.begin ||
+      x.format != format || x.path != path)
+    throw std::invalid_argument("Linear::add_coded_to: shape, range, or format mismatch");
   if (x.rows <= 0) return;
   const bool fuse_gate = linear::is_quantized(format) && gate.is_ranged();
   auto tmp = c.scope();

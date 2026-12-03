@@ -2,6 +2,7 @@
 
 #include "lora/lora.h"
 
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 
@@ -9,7 +10,7 @@ namespace h3::nn {
 
 namespace detail {
 
-[[noreturn]] void throw_oob(const char* op, int r0, int n, int rows) {
+[[noreturn]] void throw_oob(const char* op, std::int64_t r0, std::int64_t n, int rows) {
   throw std::out_of_range(std::string(op) + ": [" + std::to_string(r0) + ", " +
                           std::to_string(r0 + n) + ") out of bounds for rows=" +
                           std::to_string(rows));
@@ -30,7 +31,7 @@ namespace detail {
 void ada_norm_chunk(Ctx& c, const AdaNorm& norm, Tensor<__nv_bfloat16> h, int r0, int n,
                     Tensor<__nv_bfloat16> out) {
   if (n <= 0 || h.cols <= 0 || c.is_measuring()) return;
-  if (norm.can_fuse_quant()) {
+  if (norm.can_fuse_quant() && h.cols <= 6144 && (h.cols % 8) == 0) {
     lora::norm_slice(norm.raw(), h.data, r0, n, h.cols, out.data, c.stream);
     return;
   }
@@ -85,14 +86,15 @@ void add_gated(Ctx& c, const Gate& gate, Tensor<const __nv_bfloat16> y) {
       y.rows > gate.h.rows - gate.begin)
     throw std::invalid_argument("nn::add_gated: shape or range mismatch");
   if (y.empty() || c.is_measuring()) return;
-  if (!gate.is_ranged()) {
-    norm::gate_broadcast(gate.h.row(gate.begin), y.data, gate.scale, y.rows, y.cols, c.stream);
+  if (gate.is_ranged() && (y.cols % 8) == 0) {
+    if (gate.begin == 0 && y.rows == gate.h.rows)
+      norm::gate(gate.h.data, y.data, gate.scale, gate.stride, gate.ranges, gate.count, y.cols, c.stream);
+    else
+      lora::gate_slice(gate.raw(), y.data, gate.begin, y.rows, y.cols, c.stream);
     return;
   }
-  if (gate.begin == 0 && y.rows == gate.h.rows)
-    norm::gate(gate.h.data, y.data, gate.scale, gate.stride, gate.ranges, gate.count, y.cols, c.stream);
-  else
-    lora::gate_slice(gate.raw(), y.data, gate.begin, y.rows, y.cols, c.stream);
+  norm::gate_broadcast(gate.h.row(gate.begin), y.data, gate.scale, y.rows, y.cols, c.stream,
+                       gate.stride, gate.ranges, gate.count, gate.begin);
 }
 
 void AdaNorm::forward(Ctx& c, Tensor<const __nv_bfloat16> x, Tensor<__nv_bfloat16> out) const {
@@ -101,7 +103,7 @@ void AdaNorm::forward(Ctx& c, Tensor<const __nv_bfloat16> x, Tensor<__nv_bfloat1
   if (x.rows != out.rows || x.cols != out.cols)
     throw std::invalid_argument("AdaNorm::forward: shape mismatch");
   if (x.empty() || c.is_measuring()) return;
-  if (can_fuse_quant()) {
+  if (can_fuse_quant() && x.cols <= 6144 && (x.cols % 8) == 0) {
     norm::modulate(x.data, weight, eps, shift, scale, stride, ranges, count, x.cols, out.data, c.stream);
     return;
   }

@@ -5,6 +5,7 @@
 #include "lora/lora.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 
 namespace h3::nn {
@@ -51,7 +52,8 @@ void run_mlp(const Mlp& mlp, Ctx& c, detail::NormMode norm_mode, const RmsNorm<_
 
   const bool swiglu_shape_ok =
       mlp.act == Activation::swiglu && linear::is_quantized(fc1.format) && fc1.format == fc2.format &&
-      fc1.path == fc2.path && (fc2.in_features() % 128 == 0);
+      fc1.path == fc2.path && (fc2.in_features() % 128 == 0) &&
+      (fc1.format == linear::Format::int8 || fc1.w.bias == nullptr);
   const bool swiglu_ok = swiglu_shape_ok && !fc1.has_branch();
   const bool sq_128 = fc1.path != linear::Path::w4a8 && fc2.w.group_size == 128 && fc2.w.rank == 64 &&
                       (fc1.w.rank == 0 || fc1.w.rank == 64);
@@ -65,7 +67,8 @@ void run_mlp(const Mlp& mlp, Ctx& c, detail::NormMode norm_mode, const RmsNorm<_
   const int fused_step =
       (swiglu_ok && mlp.fused_chunk_rows > 0) ? std::min(mlp.fused_chunk_rows, total_rows) : base_chunk;
   const bool fuse_qnorm = norm_mode == detail::NormMode::ada && ada->can_fuse_quant() &&
-                          linear::is_quantized(fc1.format) && !fc1.has_branch() && !c.tap.active();
+                          linear::is_quantized(fc1.format) && !fc1.has_branch() && !c.tap.active() &&
+                          !(hooks.post_fc1_pre_act && hooks.post_fc1_needs_input);
   const bool need_norm_tmp =
       (norm_mode == detail::NormMode::rms) ||
       (norm_mode == detail::NormMode::ada &&

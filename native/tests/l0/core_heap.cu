@@ -1,5 +1,3 @@
-// Heap on the card: random allocations are aligned and disjoint, a kernel-written pattern survives park + restore at the
-// same pointers, and the card's free memory shows the pages released while parked and after reset.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -58,8 +56,6 @@ void require_pattern(const Buffer& buffer, const std::string& when) {
     if (host[i] != std::uint32_t(i) * 2654435761u + buffer.seed) throw std::runtime_error("pattern changed " + when + " at word " + std::to_string(i));
 }
 
-// Dirties the pages a heap just gave back: take everything free, fill it with 0xFF, release it. If restore only
-// looked right because the old pages were still holding the data, the next check fails.
 void dirty_free_pages() {
   void* memory = nullptr;
   const std::size_t free = free_bytes();
@@ -118,7 +114,6 @@ void test_park_restore_reset(std::mt19937& random) {
   if (counts_pages) require(free_held - free_bytes() <= 64 * MiB, "restore did not take the pages back");
   for (std::size_t i = 0; i < buffers.size(); ++i) require_pattern(buffers[i], "after restore, buffer " + std::to_string(i));
 
-  // A heap that grew since its first park needs a bigger pinned buffer for the next one.
   add_buffers(10);
   CUDA_CHECK(cudaStreamSynchronize(stream));
   heap.park(stream);
@@ -135,7 +130,7 @@ void test_park_restore_reset(std::mt19937& random) {
   for (const Buffer& buffer : buffers) require_pattern(buffer, "after reset and a new allocation");
 
   heap.park(stream);
-  heap.reset();  // reset while parked drops the parked data and leaves an empty, usable heap
+  heap.reset();
   require(heap.used() == 0 && !heap.is_parked(), "reset while parked left the heap parked");
   Buffer again{static_cast<std::uint32_t*>(heap.alloc(1 * MiB)), 1 * MiB / 4, 7};
   fill(stream, again);
@@ -148,7 +143,6 @@ void test_partial_residency(std::mt19937& random) {
   cudaStream_t stream;
   CUDA_CHECK(cudaStreamCreate(&stream));
   h3::Heap heap;
-  // Allocate 6 blocks separated by align_granularity(), mimicking DiT block layout.
   constexpr int k_blocks = 6;
   std::vector<Buffer> blocks;
   std::vector<std::size_t> offsets(k_blocks), sizes(k_blocks);
@@ -163,7 +157,6 @@ void test_partial_residency(std::mt19937& random) {
   CUDA_CHECK(cudaStreamSynchronize(stream));
   const std::size_t full_mapped = heap.mapped();
 
-  // Shrink to first 3 blocks: blocks 0..2 stay mapped & intact; blocks 3..5 are unmapped and readable via host_at().
   heap.set_resident(offsets[3], stream);
   require(!heap.is_parked() && heap.mapped() == offsets[3], "set_resident(offsets[3]) mapped wrong byte count");
   for (int i = 0; i < 3; ++i) require_pattern(blocks[i], "after shrink to 3 blocks, block " + std::to_string(i));
@@ -174,7 +167,6 @@ void test_partial_residency(std::mt19937& random) {
         throw std::runtime_error("host_at mismatch for evicted block " + std::to_string(i) + " word " + std::to_string(w));
   }
 
-  // Park from partial residency (must reuse host snapshot without error), dirty GPU pages, then grow to 5 blocks and full.
   heap.park(stream);
   require(heap.is_parked() && heap.mapped() == 0, "park from partial residency failed");
   dirty_free_pages();
@@ -349,7 +341,7 @@ void test_tail_pinning_pr25(std::mt19937& random) {
   CUDA_CHECK(cudaStreamDestroy(stream));
 }
 
-}  // namespace
+}
 
 int main() {
   return check::run("core_heap", [] {

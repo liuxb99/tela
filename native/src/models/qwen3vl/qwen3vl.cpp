@@ -12,7 +12,7 @@
 #include "core/pinned_uploader.h"
 #include "core/safetensors.h"
 #include "kernels/norm/norm.h"
-#include "models/qwen3vl/kernels/qwen3vl_kernels.cuh"
+#include "models/qwen3vl/kernels/qwen3vl_kernels.h"
 #include "models/common/tokenizer.h"
 #include "models/qwen3vl/qwen3vl_tokens.h"
 #include "nn/ctx.h"
@@ -20,6 +20,8 @@
 #include "nn/linear.h"
 #include "nn/mlp.h"
 #include "nn/norm.h"
+
+#include <library_types.h>
 
 #include <algorithm>
 #include <condition_variable>
@@ -254,7 +256,7 @@ linear::Weight materialize_weight(nn::Ctx& c, const W4Linear& w) {
 }
 
 template <class LayerT>
-void forward_lm_layer(nn::Ctx& c, int index, const LayerT& w, const Rows& r, float* h, __nv_bfloat16* prefix_kv,
+void forward_lm_layer_impl(nn::Ctx& c, int index, const LayerT& w, const Rows& r, float* h, __nv_bfloat16* prefix_kv,
                       const AttnCapture* capture, int attn_chunk, int mlp_chunk_rows, bool is_single_kv_slot) {
   if (r.rows <= 0) return;
   const int a_step = std::max(attn_chunk, 1);
@@ -476,7 +478,7 @@ std::size_t measure_lm_work_for(int rows, int attn_chunk, int mlp_chunk_rows) {
   w.gate_up = {.rows = 2 * ffn, .cols = hidden};
   w.down = {.rows = hidden, .cols = ffn};
   const Rows r{.rows = rows};
-  forward_lm_layer(c, 0, w, r, nullptr, nullptr, nullptr, attn_chunk, mlp_chunk_rows, false);
+  forward_lm_layer_impl(c, 0, w, r, nullptr, nullptr, nullptr, attn_chunk, mlp_chunk_rows, false);
   return std::max(c.total_bytes(), std::size_t(rows) * k_row_bytes);
 }
 
@@ -562,8 +564,12 @@ void stream_layers_pageable(const Encoder& e, std::byte* ring_device, cudaStream
           lk.unlock();
           freed[s].wait_on(copy);
         }
-        for (const Copy& c : e.host.pieces.copies[e.host.vision_piece_count + layer])
+        const bool from_mmap = !e.host.region && !e.host.pageable;
+        for (const Copy& c : e.host.pieces.copies[e.host.vision_piece_count + layer]) {
           e.uploader->upload(dev[s] + c.offset, c.host, c.bytes, copy);
+          if (from_mmap) e.file.advise_dontneed(c.host, c.bytes);
+        }
+        if (from_mmap) os::trim_working_set();
         copied[s].record(copy);
         {
           std::lock_guard<std::mutex> lk(mu);
@@ -656,11 +662,11 @@ void run_lm_layers(const Encoder& e, Arena& arena, const Layout& l, const Stack&
   const auto exec_layer = [&](int layer, const std::byte* slot) {
     nn::Ctx ctx = nn::Ctx::over(lm_base, lm_bytes, stream);
     if (w4)
-      forward_lm_layer(ctx, layer, layer_w4_at(slot), rows, h_ptr, kv_ptr, cap, plan.attn_chunk,
-                       plan.mlp_chunk_rows, plan.is_single_kv_slot);
+      forward_lm_layer_impl(ctx, layer, layer_w4_at(slot), rows, h_ptr, kv_ptr, cap, plan.attn_chunk,
+                            plan.mlp_chunk_rows, plan.is_single_kv_slot);
     else
-      forward_lm_layer(ctx, layer, layer_at(slot), rows, h_ptr, kv_ptr, cap, plan.attn_chunk,
-                       plan.mlp_chunk_rows, plan.is_single_kv_slot);
+      forward_lm_layer_impl(ctx, layer, layer_at(slot), rows, h_ptr, kv_ptr, cap, plan.attn_chunk,
+                            plan.mlp_chunk_rows, plan.is_single_kv_slot);
     if (layer < 3 && !s.vision.empty()) {
       __nv_bfloat16* ds_ptr = vout.deepstack[layer];
       if (plan.offload_ds12 && layer > 0) {
@@ -726,21 +732,28 @@ PassOut readback_pass_outputs(const Encoder& e, Arena& arena, const Layout& l, c
     const std::size_t n = std::size_t(cached_rows) + s.capture_clip_rows;
     out.attn_l24.resize(n);
     out.attn_l40.resize(n);
-    CUDA_CHECK(cudaMemcpyAsync(out.attn_l24.data(), cap.l24, n * sizeof(float), cudaMemcpyDeviceToHost, stream));
-    CUDA_CHECK(cudaMemcpyAsync(out.attn_l40.data(), cap.l40, n * sizeof(float), cudaMemcpyDeviceToHost, stream));
   }
-
-  if (e.d2h_stage && e.d2h_stage->size() >= need_d2h) {
-    std::byte *d2h_states = e.d2h_stage->data(), *d2h_kv = d2h_states + states_bytes;
-    CUDA_CHECK(cudaMemcpyAsync(d2h_states, final_out, states_bytes, cudaMemcpyDeviceToHost, stream));
-    if (kv_bytes > 0) CUDA_CHECK(cudaMemcpyAsync(d2h_kv, kv_ptr, kv_bytes, cudaMemcpyDeviceToHost, stream));
-    gpu::sync_download(stream);
-    std::memcpy(out.states.data(), d2h_states, states_bytes);
-    if (kv_bytes > 0) std::memcpy(prefix_kv.data(), d2h_kv, kv_bytes);
-  } else {
-    CUDA_CHECK(cudaMemcpyAsync(out.states.data(), final_out, states_bytes, cudaMemcpyDeviceToHost, stream));
-    if (kv_bytes > 0) CUDA_CHECK(cudaMemcpyAsync(prefix_kv.data(), kv_ptr, kv_bytes, cudaMemcpyDeviceToHost, stream));
-    gpu::sync_download(stream);
+  {
+    gpu::StreamSyncGuard d2h_guard{stream};
+    if (s.capture_saliency) {
+      const std::size_t n = out.attn_l24.size();
+      CUDA_CHECK(cudaMemcpyAsync(out.attn_l24.data(), cap.l24, n * sizeof(float), cudaMemcpyDeviceToHost, stream));
+      CUDA_CHECK(cudaMemcpyAsync(out.attn_l40.data(), cap.l40, n * sizeof(float), cudaMemcpyDeviceToHost, stream));
+    }
+    if (e.d2h_stage && e.d2h_stage->size() >= need_d2h) {
+      std::byte *d2h_states = e.d2h_stage->data(), *d2h_kv = d2h_states + states_bytes;
+      CUDA_CHECK(cudaMemcpyAsync(d2h_states, final_out, states_bytes, cudaMemcpyDeviceToHost, stream));
+      if (kv_bytes > 0) CUDA_CHECK(cudaMemcpyAsync(d2h_kv, kv_ptr, kv_bytes, cudaMemcpyDeviceToHost, stream));
+      gpu::sync_download(stream);
+      d2h_guard.dismiss();
+      std::memcpy(out.states.data(), d2h_states, states_bytes);
+      if (kv_bytes > 0) std::memcpy(prefix_kv.data(), d2h_kv, kv_bytes);
+    } else {
+      CUDA_CHECK(cudaMemcpyAsync(out.states.data(), final_out, states_bytes, cudaMemcpyDeviceToHost, stream));
+      if (kv_bytes > 0) CUDA_CHECK(cudaMemcpyAsync(prefix_kv.data(), kv_ptr, kv_bytes, cudaMemcpyDeviceToHost, stream));
+      gpu::sync_download(stream);
+      d2h_guard.dismiss();
+    }
   }
   return out;
 }
@@ -993,38 +1006,9 @@ void run_vision(Ring& ring, std::span<const Span> spans, void* scratch, const Vi
   run_vision_pieces(ring, vision_pieces, spans, scratch, out, 0, stream);
 }
 
-void run_layer(int index, const Layer& w, const Rows& r, const Scratch& s, cudaStream_t stream) {
-  if (r.rows <= 0) return;
-  const int chunk = std::min(r.rows, mlp_chunk);
-  const std::size_t coded_cap =
-      std::max(linear::coded_bytes(linear::Format::int8, linear::Input::plain, r.rows, q_heads * head_dim),
-               linear::coded_bytes(linear::Format::int8, linear::Input::swiglu, chunk, ffn));
-  nn::Ctx coded_ctx = nn::Ctx::over(s.coded, coded_cap, stream);
-
-  rms_norm_bf16(s.h, w.ln1, r.rows, eps, s.normed, stream);
-  nn::Linear qkv_proj{.w = w.qkv, .format = linear::Format::int8, .chunk_rows = 0};
-  qkv_proj.forward(coded_ctx, {s.normed, r.rows, hidden}, {s.qkv, r.rows, qkv_rows});
-
-  attend_lm(coded_ctx, index, index, w.q_norm, w.k_norm, r, {s.qkv, r.rows, qkv_rows},
-            {s.attn, r.rows, q_heads * head_dim}, s.prefix_kv, s.capture);
-
-  nn::Linear o_proj{.w = w.o, .format = linear::Format::int8, .chunk_rows = 0};
-  o_proj.forward(coded_ctx, {s.attn, r.rows, q_heads * head_dim}, {s.out, r.rows, hidden});
-  add_residual(s.h, s.out, std::size_t(r.rows) * hidden, stream);
-
-  nn::Ctx mlp_ctx = nn::Ctx::over(s.gate_up, std::size_t(chunk) * 2 * ffn * sizeof(__nv_bfloat16), stream);
-  nn::Mlp mlp{
-      .fc1 = {.w = w.gate_up, .format = linear::Format::int8, .chunk_rows = 0},
-      .fc2 = {.w = w.down, .format = linear::Format::int8, .chunk_rows = 0},
-      .act = nn::Activation::swiglu,
-      .chunk_rows = 0,
-  };
-  for (int begin = 0; begin < r.rows; begin += chunk) {
-    const int n = std::min(chunk, r.rows - begin);
-    rms_norm_bf16(s.h + std::size_t(begin) * hidden, w.ln2, n, eps, s.normed, stream);
-    mlp.forward(mlp_ctx, {s.normed, n, hidden}, {s.out, n, hidden});
-    add_residual(s.h + std::size_t(begin) * hidden, s.out, std::size_t(n) * hidden, stream);
-  }
+void forward_lm_layer(nn::Ctx& c, int index, const Layer& w, const Rows& rows, float* h, __nv_bfloat16* prefix_kv,
+                      const AttnCapture* capture, int attn_chunk, int mlp_chunk_rows, bool is_single_kv_slot) {
+  forward_lm_layer_impl(c, index, w, rows, h, prefix_kv, capture, attn_chunk, mlp_chunk_rows, is_single_kv_slot);
 }
 
 WeightPrecision default_precision() { return WeightPrecision::int8; }

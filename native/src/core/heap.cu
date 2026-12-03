@@ -150,8 +150,8 @@ void Heap::ensure_reserved() {
 
 void Heap::apply_pin_tail(std::size_t from_bytes, std::size_t end) {
   host_->unpin();
-  host_pin_from_ = from_bytes;
-  host_pin_end_ = end;
+  host_pin_from_ = k_no_tail;
+  host_pin_end_ = 0;
   const std::size_t want_bytes = end - from_bytes;
   const std::size_t avail = os::host_mem_available_bytes();
   if (avail > 0 && want_bytes > avail) {
@@ -160,7 +160,10 @@ void Heap::apply_pin_tail(std::size_t from_bytes, std::size_t end) {
   }
   if (!host_->pin(from_bytes, want_bytes)) {
     perf::state().note("heap_host_pageable", "cudaHostRegister_fallback");
+    return;
   }
+  host_pin_from_ = from_bytes;
+  host_pin_end_ = end;
 }
 
 void Heap::ensure_host(std::size_t bytes, std::size_t pin_from_bytes) {
@@ -323,6 +326,7 @@ void Heap::set_resident(std::size_t keep_bytes, cudaStream_t stream) {
     if (!host_valid_) {
       if (cur < sizes_.size() && tail_start_ > mapped_)
         throw std::logic_error("Heap: cannot snapshot partially unmapped heap");
+      if (host_ != nullptr && host_->is_pinned()) CUDA_CHECK(cudaStreamSynchronize(stream));
       ensure_host(used_, target_mapped);
       const std::size_t snap_bytes = std::min(mapped_, used_);
       if (snap_bytes > 0)
@@ -369,9 +373,14 @@ void Heap::set_resident(std::size_t keep_bytes, cudaStream_t stream) {
                                  cudaMemcpyHostToDevice, stream));
     }
     if (host_) {
-      const bool want_unpin = (mapped_ >= used_ && host_->is_pinned());
-      const bool want_repin = (mapped_ < used_ && (host_pin_from_ != mapped_ || host_pin_end_ != used_));
-      if (want_unpin || want_repin) {
+      if (mapped_ >= used_) {
+        if (host_->is_pinned()) {
+          CUDA_CHECK(cudaStreamSynchronize(stream));
+          host_->unpin();
+        }
+        host_pin_from_ = k_no_tail;
+        host_pin_end_ = 0;
+      } else if (host_pin_from_ != mapped_ || host_pin_end_ != used_) {
         CUDA_CHECK(cudaStreamSynchronize(stream));
         pin_host_tail(mapped_);
       }

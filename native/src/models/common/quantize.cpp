@@ -1,8 +1,6 @@
 #include "models/common/quantize.h"
 
-#include "core/check.h"
 #include "core/log.h"
-#include "core/math.h"
 #include "core/os.h"
 #include "core/parse.h"
 #include "core/sha256.h"
@@ -12,49 +10,31 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <limits>
-#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
-
-#ifdef _WIN32
-#  ifndef WIN32_LEAN_AND_MEAN
-#    define WIN32_LEAN_AND_MEAN
-#  endif
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
-#else
-#  include <cerrno>
-#  include <csignal>
-#  include <sys/types.h>
-#endif
 
 namespace h3::quant {
 namespace {
-
-constexpr std::string_view k_image_act_scales_file = "h3-image-act-scales.safetensors";
 
 bool is_readable_file(const std::filesystem::path& path) {
   std::error_code ec;
   return std::filesystem::is_regular_file(path, ec) && !ec && bool(std::ifstream(path, std::ios::binary));
 }
 
-std::optional<std::filesystem::path> probe_image_act_scales(const std::filesystem::path& checkpoint,
-                                                            const std::filesystem::path& ref2va_dir) {
+std::optional<std::filesystem::path> probe_act_scales_file(std::string_view filename,
+                                                           const std::filesystem::path& checkpoint,
+                                                           const std::filesystem::path& extra_dir) {
+  if (filename.empty()) return std::nullopt;
   std::optional<std::filesystem::path> hit;
   auto check = [&](const std::filesystem::path& dir) {
-    if (!hit && !dir.empty() && is_readable_file(dir / k_image_act_scales_file)) hit = dir / k_image_act_scales_file;
+    if (!hit && !dir.empty() && is_readable_file(dir / filename)) hit = dir / filename;
   };
   if (!checkpoint.empty()) check(checkpoint.parent_path());
   if (const auto models_dir = parse::resolve_models_dir(); !models_dir.empty()) {
@@ -64,7 +44,10 @@ std::optional<std::filesystem::path> probe_image_act_scales(const std::filesyste
   if (const auto exe_dir = os::executable_dir(); !exe_dir.empty()) {
     for (const char* rel : {"assets", "../assets", "../../assets", "../../../assets"}) check(exe_dir / rel);
   }
-  check(ref2va_dir);
+#ifdef H3_ASSETS_DIR
+  check(std::filesystem::path(H3_ASSETS_DIR));
+#endif
+  check(extra_dir);
   check("native/assets");
   check("assets");
   return hit;
@@ -111,22 +94,6 @@ std::optional<std::uint64_t> parse_tmp_pid(std::string_view filename) {
   if (dot != std::string_view::npos && !parse_u64(rest.substr(dot + 1), seq)) return std::nullopt;
   if (!parse_u64(dot == std::string_view::npos ? rest : rest.substr(0, dot), pid) || pid == 0) return std::nullopt;
   return pid;
-}
-
-bool is_process_alive(std::uint64_t pid) noexcept {
-  if (pid == 0 || pid == os::process_id()) return true;
-#ifdef _WIN32
-  if (pid > std::numeric_limits<DWORD>::max()) return false;
-  HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
-  if (!h) return ::GetLastError() == ERROR_ACCESS_DENIED;
-  DWORD code = 0;
-  const bool alive = ::GetExitCodeProcess(h, &code) != 0 && code == STILL_ACTIVE;
-  ::CloseHandle(h);
-  return alive;
-#else
-  if (pid > static_cast<std::uint64_t>(std::numeric_limits<pid_t>::max())) return false;
-  return ::kill(static_cast<pid_t>(pid), 0) == 0 || errno != ESRCH;
-#endif
 }
 
 bool matches_probe_layer(const Safetensors& file, Format format, std::string_view root, std::string_view probe_layer) {
@@ -202,7 +169,7 @@ bool has_quant_blocks(const Safetensors& file, Format format, std::string_view p
 }
 
 std::filesystem::path resolve_act_scales(const std::filesystem::path& explicit_path,
-                                         const std::filesystem::path& checkpoint, bool is_image_model,
+                                         const std::filesystem::path& checkpoint, const ActScalesSpec& spec,
                                          bool* used_fallback) {
   if (used_fallback) *used_fallback = false;
   if (!explicit_path.empty()) {
@@ -210,27 +177,31 @@ std::filesystem::path resolve_act_scales(const std::filesystem::path& explicit_p
       throw std::runtime_error("nvfp4: explicit --act-scales file not found or unreadable: " + explicit_path.string());
     return explicit_path;
   }
-  if (is_image_model) {
-    if (const auto found = probe_image_act_scales(checkpoint, {}); found) return *found;
-    std::filesystem::path ref2va;
-    try {
-      ref2va = linear::int4::find_act_scales({});
-    } catch (const std::exception&) {
-      throw std::runtime_error(
-          "nvfp4 auto-calibration for H3-Image requires h3-image-act-scales.safetensors or h3-act-scales.safetensors "
-          "(pass --act-scales <path>)");
+  const std::string_view label = spec.model_label.empty() ? "model" : spec.model_label;
+  if (!spec.primary_filename.empty()) {
+    if (const auto found = probe_act_scales_file(spec.primary_filename, checkpoint, {}); found) return *found;
+    if (!spec.fallback_filename.empty()) {
+      const auto fb = probe_act_scales_file(spec.fallback_filename, checkpoint, {});
+      if (!fb) {
+        throw std::runtime_error(std::format(
+            "nvfp4 auto-calibration for {} requires {} or {} (pass --act-scales <path>)", label,
+            spec.primary_filename, spec.fallback_filename));
+      }
+      if (const auto found = probe_act_scales_file(spec.primary_filename, {}, fb->parent_path()); found) return *found;
+      if (used_fallback) *used_fallback = true;
+      log("nvfp4", std::format("warning: {} checkpoint has no {}; falling back to {} (pass --act-scales <path>)",
+                               label, spec.primary_filename, fb->filename().string()));
+      return *fb;
     }
-    if (const auto found = probe_image_act_scales({}, ref2va.parent_path()); found) return *found;
-    if (used_fallback) *used_fallback = true;
-    log("nvfp4", std::format("warning: H3-Image checkpoint has no {}; falling back to Ref2VA {} (pass --act-scales <path>)",
-                             k_image_act_scales_file, ref2va.filename().string()));
-    return ref2va;
+    throw std::runtime_error(std::format("nvfp4 auto-calibration for {} requires {} (pass --act-scales <path>)", label,
+                                         spec.primary_filename));
   }
-  try {
-    return linear::int4::find_act_scales({});
-  } catch (const std::exception&) {
-    throw std::runtime_error("nvfp4 auto-calibration requires h3-act-scales.safetensors (pass --act-scales <path>)");
+  if (!spec.fallback_filename.empty()) {
+    if (const auto fb = probe_act_scales_file(spec.fallback_filename, checkpoint, {}); fb) return *fb;
+    throw std::runtime_error(std::format("nvfp4 auto-calibration for {} requires {} (pass --act-scales <path>)", label,
+                                         spec.fallback_filename));
   }
+  throw std::runtime_error("nvfp4 auto-calibration requires --act-scales <path>");
 }
 
 std::string build_cache_key(const std::filesystem::path& checkpoint, const lora::Stack& stack,
@@ -299,7 +270,7 @@ std::size_t sweep_stale_temps(const std::filesystem::path& cache_dir, std::strin
     std::error_code file_ec;
     if (!entry.is_regular_file(file_ec) || file_ec) continue;
     const auto pid_opt = parse_tmp_pid(entry.path().filename().string());
-    if (!pid_opt || is_process_alive(*pid_opt)) continue;
+    if (!pid_opt || os::is_process_alive(*pid_opt)) continue;
     if (std::filesystem::remove(entry.path(), file_ec) && !file_ec) ++removed;
   }
   if (removed > 0) log(log_tag, std::format("swept {} stale orphan .tmp file(s) from {}", removed, cache_dir.string()));

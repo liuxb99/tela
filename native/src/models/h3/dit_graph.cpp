@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <cstring>
 #include <memory>
 
 namespace h3::model {
@@ -81,17 +80,20 @@ GraphKey make_graph_key(const Model& model, const layout::Layout& layout, bool h
       .h_ptr = reinterpret_cast<std::uintptr_t>(b.h),
       .attn_ptr = reinterpret_cast<std::uintptr_t>(b.attn),
       .y_ptr = reinterpret_cast<std::uintptr_t>(b.y),
+      .adaln_ptr = reinterpret_cast<std::uintptr_t>(b.adaln),
       .attn_scratch_ptr = reinterpret_cast<std::uintptr_t>(b.attn_scratch),
       .out_scratch_ptr = reinterpret_cast<std::uintptr_t>(b.out_scratch),
       .mlp_scratch_ptr = reinterpret_cast<std::uintptr_t>(b.mlp_scratch),
       .attn_scratch_bytes = b.attn_scratch_bytes,
       .out_scratch_bytes = b.out_scratch_bytes,
       .mlp_scratch_bytes = b.mlp_scratch_bytes,
+      .attn_ws_bytes = b.attn_ws_bytes,
       .rope_ptr = reinterpret_cast<std::uintptr_t>(b.rope),
       .plan_state_ptr = reinterpret_cast<std::uintptr_t>(b.plan_state),
       .step_curve_ptr = reinterpret_cast<std::uintptr_t>(b.step_curve),
       .step_ranges_ptr = reinterpret_cast<std::uintptr_t>(b.step_ranges),
       .qkv_stats_ptr = reinterpret_cast<std::uintptr_t>(b.qkv_stats),
+      .qkv_v_peak_next_ptr = reinterpret_cast<std::uintptr_t>(b.qkv_v_peak_next),
       .weights_hash = hash_weights(model),
   };
 }

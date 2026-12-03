@@ -174,6 +174,7 @@ target_link_libraries(h3_engine PUBLIC h3_dit h3_video_vae h3_audio_vae h3_qwen3
 target_compile_definitions(h3_engine PUBLIC H3_BUILDING_SHARED)
 target_compile_definitions(h3_kernels PRIVATE H3_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 target_compile_definitions(h3_engine PRIVATE H3_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
+target_compile_definitions(h3_common PRIVATE H3_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 
 # Patched static FFmpeg 5.1 (H.264 decoder + MOV demuxer only, LGPL-2.1) for native C++ CodecOPSD token pruning.
 set(H3_CODEC_GAZER_ROOT "" CACHE PATH "Prefix of patched static FFmpeg 5.1 (codec_gazer) libs")
@@ -337,7 +338,7 @@ if(H3_TESTS)
     endif()
   endforeach()
   if(TARGET test_kernels_hessian_gptq)
-    target_link_libraries(test_kernels_hessian_gptq PRIVATE h3_common)
+    target_link_libraries(test_kernels_hessian_gptq PRIVATE h3_dit)
   endif()
   if(TARGET test_model_pdd)
     target_link_libraries(test_model_pdd PRIVATE h3_qwen3vl)

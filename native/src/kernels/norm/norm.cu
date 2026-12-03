@@ -248,11 +248,15 @@ ada_norm_kernel(__nv_bfloat16* h, const __nv_bfloat16* __restrict__ res_y, const
 
 __global__ void __launch_bounds__(block_threads)
 gate_broadcast_kernel(__nv_bfloat16* __restrict__ h, const __nv_bfloat16* __restrict__ y,
-                      const float* __restrict__ scale, int rows, int cols) {
+                      const float* __restrict__ scale, int stride, const Range* __restrict__ ranges, int count,
+                      int row_begin, int rows, int cols) {
   const std::size_t total = std::size_t(rows) * cols;
   const std::size_t i = std::size_t(blockIdx.x) * block_threads + threadIdx.x;
   if (i >= total) return;
-  const float g = scale ? scale[int(i % std::size_t(cols))] : 1.f;
+  const int local = int(i / std::size_t(cols));
+  const int c = int(i % std::size_t(cols));
+  const std::size_t mod_off = (ranges && count > 0) ? (std::size_t(find_mod(ranges, count, row_begin + local)) * stride) : 0;
+  const float g = scale ? scale[mod_off + c] : 1.f;
   h[i] = __float2bfloat16_rn(fmaf(__bfloat162float(y[i]), g, __bfloat162float(h[i])));
 }
 
@@ -422,10 +426,11 @@ void layer_ada_broadcast(const __nv_bfloat16* x, const __nv_bfloat16* weight, fl
 }
 
 void gate_broadcast(__nv_bfloat16* h, const __nv_bfloat16* y, const float* scale, int rows, int cols,
-                    cudaStream_t stream) {
+                    cudaStream_t stream, int stride, const Range* ranges, int count, int row_begin) {
   if (rows <= 0 || cols <= 0) return;
   const std::size_t total = std::size_t(rows) * cols;
-  gate_broadcast_kernel<<<blocks_for(total, block_threads), block_threads, 0, stream>>>(h, y, scale, rows, cols);
+  gate_broadcast_kernel<<<blocks_for(total, block_threads), block_threads, 0, stream>>>(
+      h, y, scale, stride, ranges, count, row_begin, rows, cols);
   CUDA_CHECK(cudaGetLastError());
 }
 

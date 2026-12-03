@@ -3,6 +3,7 @@
 #include "core/bump.h"
 #include "core/check.h"
 #include "core/cuda_raii.h"
+#include "core/cuda_raii.h"
 #include "core/log.h"
 #include "core/math.h"
 #include "core/perf.h"
@@ -586,10 +587,12 @@ void allocate_dit_heap(Model& model, const Request& request, const plan::Setting
 
   auto commit_resident = [&](std::size_t keep_bytes, std::size_t floor_bytes) {
     const std::size_t need_arena = std::max(slots.peak(), floor_bytes);
-    if (model.graph_cache && (model.heap.mapped() != keep_bytes || model.arena.capacity() != need_arena)) {
+    const bool residency_changed =
+        (keep_bytes == heap_used) ? (model.heap.mapped() < heap_used) : (model.heap.mapped() != keep_bytes);
+    if (model.graph_cache && (residency_changed || model.arena.capacity() != need_arena)) {
       model.graph_cache->clear();
     }
-    if (model.heap.mapped() != keep_bytes) {
+    if (residency_changed) {
       model.arena.release();
       model.heap.set_resident(keep_bytes, stream);
       gpu::sync_setup(stream);
@@ -842,12 +845,16 @@ Result render_ext(Model& model, const Request& request, const plan::Settings& at
 
   result.video.resize(video_floats);
   result.audio.resize(floats - video_floats);
-  CUDA_CHECK(cudaMemcpyAsync(result.video.data(), b.x, video_floats * sizeof(float), cudaMemcpyDeviceToHost, stream));
-  if (!result.audio.empty())
-    CUDA_CHECK(cudaMemcpyAsync(result.audio.data(), b.x + video_floats, result.audio.size() * sizeof(float), cudaMemcpyDeviceToHost, stream));
-  plan::sync(model.plan);
-  if (model.ref_lora) model.ref_lora->sync();
-  gpu::sync_download(stream);
+  {
+    gpu::StreamSyncGuard d2h_guard{stream};
+    CUDA_CHECK(cudaMemcpyAsync(result.video.data(), b.x, video_floats * sizeof(float), cudaMemcpyDeviceToHost, stream));
+    if (!result.audio.empty())
+      CUDA_CHECK(cudaMemcpyAsync(result.audio.data(), b.x + video_floats, result.audio.size() * sizeof(float), cudaMemcpyDeviceToHost, stream));
+    plan::sync(model.plan);
+    if (model.ref_lora) model.ref_lora->sync();
+    gpu::sync_download(stream);
+    d2h_guard.dismiss();
+  }
 
   if (has_dwd && dwd_capture.video_h != nullptr)
     run_dwd_head(model, request, extra, dwd_capture, cfg, result, stream);

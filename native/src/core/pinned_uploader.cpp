@@ -29,7 +29,13 @@ PinnedUploader::PinnedUploader(const char* note_tag, std::size_t slot_bytes, int
     release();
     return;
   }
-  for (int t = 1; t < threads_; ++t) workers_.emplace_back([this, t] { worker_loop(t); });
+  try {
+    for (int t = 1; t < threads_; ++t) workers_.emplace_back([this, t] { worker_loop(t); });
+  } catch (const std::exception&) {
+    release();
+    perf::state().note(tag, "worker_thread_failed");
+    return;
+  }
   ready_ = true;
 }
 

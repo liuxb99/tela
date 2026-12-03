@@ -12,7 +12,7 @@
 namespace h3::nn {
 
 namespace detail {
-[[noreturn]] void throw_oob(const char* op, int r0, int n, int rows);
+[[noreturn]] void throw_oob(const char* op, std::int64_t r0, std::int64_t n, int rows);
 [[noreturn]] void throw_bad_view(std::size_t got_bytes, std::size_t want_bytes);
 [[noreturn]] void throw_bad_slice(const char* msg);
 }
@@ -37,12 +37,14 @@ struct Tensor {
 
   template <class U>
   Tensor<U> view_as(int r, int c) const {
+    if (r < 0 || c < 0 || rows < 0 || cols < 0) [[unlikely]] detail::throw_bad_view(0, 0);
     const std::size_t want = std::size_t(r) * std::size_t(c) * sizeof(U);
-    if (r < 0 || c < 0 || want != bytes()) [[unlikely]] detail::throw_bad_view(bytes(), want);
+    if (want != bytes()) [[unlikely]] detail::throw_bad_view(bytes(), want);
     return {reinterpret_cast<U*>(data), r, c};
   }
 
-  constexpr operator Tensor<const T>() const noexcept requires(!std::is_const_v<T>) {
+  template <class U = T, std::enable_if_t<!std::is_const_v<U>, int> = 0>
+  constexpr operator Tensor<const U>() const noexcept {
     return {data, rows, cols};
   }
 };

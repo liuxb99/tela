@@ -81,6 +81,4 @@ struct Args {
 
 void attend(const Args& args, cudaStream_t stream);
 
-inline void run(const Args& args, cudaStream_t stream) { attend(args, stream); }
-
 }

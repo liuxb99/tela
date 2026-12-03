@@ -1,12 +1,8 @@
 #include "models/common/quantize.h"
 #include "models/h3/dit_weights_internal.h"
 
-#include "core/check.h"
 #include "core/log.h"
 #include "core/math.h"
-#include "core/os.h"
-#include "core/parse.h"
-#include "core/sha256.h"
 #include "kernels/linear/calibrate_int4.h"
 #include "kernels/linear/hessian_gptq.h"
 #include "kernels/linear/nvfp4_format.h"
@@ -19,8 +15,6 @@
 #include <chrono>
 #include <filesystem>
 #include <format>
-#include <fstream>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -41,6 +35,17 @@ constexpr std::array<std::string_view, 2> k_h3_roots = {detail::root, ""};
 constexpr int k_nvfp4_cache_schema_version = 4;
 constexpr std::string_view k_nvfp4_calib_name = linear::nvfp4::k_calib_name_v2;
 constexpr std::string_view k_nvfp4_hess_calib_name = "hessian_nvfp4_schur_r32";
+
+quant::ActScalesSpec h3_act_scales_spec(bool is_image_model) noexcept {
+  if (is_image_model) {
+    return {.primary_filename = "h3-image-act-scales.safetensors",
+            .fallback_filename = "h3-act-scales.safetensors",
+            .model_label = "H3-Image"};
+  }
+  return {.primary_filename = "h3-act-scales.safetensors",
+          .fallback_filename = {},
+          .model_label = "H3"};
+}
 
 template <class T>
 std::span<const std::byte> vec_bytes(const std::vector<T>& v) {
@@ -517,7 +522,7 @@ struct CalibSession {
                                 SafetensorsStreamWriter& writer) {
     if (!cfg.is_nvfp4()) {
       const int lr = sp.rank > 0 ? sp.rank : cfg.max_rank;
-      linear::Weight out = linear::int4::place_weight(out_mem, sp.rows, sp.cols, sp.rank, cfg.group_size);
+      linear::Weight out = linear::int4::place_weight(out_mem, sp.rows, sp.cols, lr, cfg.group_size);
       const auto raw = int4_cal->calibrate_layer(l.values, d_x_rms, sp.rows, sp.cols, layer_idx, out, l.stream);
       writer.write_dev(raw.q_weight, std::size_t(sp.rows) * (sp.cols / 2), l.stream);
       writer.write_dev(raw.w_scale_nk, std::size_t(sp.rows) * (sp.cols / cfg.group_size) * 2, l.stream);
@@ -616,65 +621,6 @@ int load_from_views(const QuantConfig& cfg, Model& model, detail::Load& l, const
   return resident;
 }
 
-int load_quantized_blocks(quant::Format format, Model& model, detail::Load& l, Heap& scratch,
-                          const std::filesystem::path& checkpoint, bool self_contained, const W4A4LoadOptions& opts,
-                          const std::vector<lora::Linear>& linears, std::size_t effective_budget_bytes,
-                          std::size_t blk_value_bytes, std::size_t blk_stage_bytes, std::size_t blk_factor_bytes,
-                          Clock::time_point t_load_start) {
-  QuantConfig cfg = QuantConfig::make(format, opts);
-  const auto specs = build_block_specs(linears, cfg);
-  if (self_contained) {
-    const auto views = inspect_layers(cfg, l.file, checkpoint, specs);
-    return load_from_views(cfg, model, l, checkpoint, scratch, opts, specs, views, effective_budget_bytes, t_load_start,
-                           cfg.is_nvfp4() ? "loaded" : "self-contained", {});
-  }
-
-  const auto t_cal = Clock::now();
-  const bool is_image_model = !model.weights.has_audio && model.weights.pdd_steps > 1;
-  const std::filesystem::path act_scales_path =
-      quant::resolve_act_scales(opts.act_scales, checkpoint, is_image_model, nullptr);
-  const CachePlan cache = resolve_cache_plan(cfg, checkpoint, l.stack, act_scales_path, opts);
-  quant::sweep_stale_temps(cache.path.parent_path(), cfg.tag);
-
-  if (auto hit = try_open_cache(cfg, cache, specs); hit) {
-    return load_from_views(cfg, model, l, cache.path, scratch, opts, specs, hit->views, effective_budget_bytes,
-                           t_load_start, "cache hit", cache.key);
-  }
-
-  CalibSession session(cfg, quant::layer_bounds(specs), opts.hessians_dir, act_scales_path, true);
-  std::vector<TensorSpec> file_specs;
-  append_layer_specs(cfg, specs, file_specs);
-  SafetensorsStreamWriter writer(cache.path, file_specs, build_metadata(cfg, false, act_scales_path, cache.schema_tag));
-
-  const int resident = detail::load_dit_blocks(
-      model, l, scratch, effective_budget_bytes,
-      session.scratch_bytes(blk_value_bytes + blk_stage_bytes + blk_factor_bytes),
-      [&](int i, int j) {
-        const quant::LinearSpec& sp = specs[std::size_t(i) * 4 + j];
-        return layer_weight_bytes(cfg, sp, sp.rank, cfg.group_size, true);
-      },
-      [&](int r) {
-        if (!opts.on_calibrate) log_cache_miss(cfg, cache.key, r);
-        session.bind_scratch(l, scratch, blk_value_bytes, blk_stage_bytes, blk_factor_bytes);
-      },
-      [&](int, int, std::size_t idx) {
-        const quant::LinearSpec& sp = specs[idx];
-        void* out_mem = l.alloc(layer_weight_bytes(cfg, sp, sp.rank, cfg.group_size, true));
-        return session.run_layer(l, linears[idx], sp, static_cast<int>(idx), out_mem, writer);
-      },
-      [&](int i) {
-        report_progress(opts.on_calibrate, cfg.tag, "calibrating", i + 1, block_count, t_cal, cache.key, true);
-      });
-
-  writer.finish();
-  detail::drain_uploader(l);
-  gpu::sync_setup(l.stream);
-  const double secs = std::chrono::duration<double>(Clock::now() - t_cal).count();
-  const double gb = double(std::filesystem::file_size(cache.path)) / 1e9;
-  log(cfg.tag, std::format("calibrated & cached (key={} · {:.2f} GB · {:.2f} s · {})", cache.key, gb, secs,
-                           cache.path.string()));
-  return resident;
-}
 
 void validate_export_source(const std::filesystem::path& checkpoint, const Safetensors& file, quant::Format target) {
   const bool is_nvfp4 = target == quant::Format::nvfp4;
@@ -706,7 +652,7 @@ void export_self_contained(quant::Format format, const std::filesystem::path& ch
   const std::vector<lora::Linear> linears = model::linears();
   detail::ExportPrefix prefix = detail::prepare_export_prefix(l, linears, true);
   const std::filesystem::path act_scales_path =
-      quant::resolve_act_scales(opts.act_scales, checkpoint, detail::is_image_checkpoint(file, l), nullptr);
+      quant::resolve_act_scales(opts.act_scales, checkpoint, h3_act_scales_spec(detail::is_image_checkpoint(file, l)), nullptr);
 
   QuantConfig cfg = QuantConfig::make(format, opts);
   const auto specs = build_block_specs(linears, cfg);
@@ -865,41 +811,6 @@ bool is_image_checkpoint(const Safetensors& file, const Load& l) {
   return parse_pdd_config(cfg_json, vh_rows).steps > 1;
 }
 
-std::filesystem::path resolve_act_scales(const std::filesystem::path& explicit_path,
-                                         const std::filesystem::path& checkpoint, bool is_image_model,
-                                         bool* used_fallback) {
-  return quant::resolve_act_scales(explicit_path, checkpoint, is_image_model, used_fallback);
-}
-
-std::string build_calib_cache_key(const std::filesystem::path& checkpoint, const lora::Stack& stack,
-                                  const std::filesystem::path& act_scales_path,
-                                  const std::filesystem::path& adapter_overlay, std::string_view tag_override,
-                                  const linear::int4::CalibrateOptions* opts_override) {
-  return quant::build_cache_key(checkpoint, stack, act_scales_path, adapter_overlay, tag_override, opts_override);
-}
-
-std::string nvfp4_cache_tag(int hadamard, int svd_rank, int schema_version, std::string_view calibration) {
-  return quant::nvfp4_cache_tag(hadamard, svd_rank, schema_version, calibration);
-}
-
-std::string build_nvfp4_cache_key(const std::filesystem::path& checkpoint, const lora::Stack& stack,
-                                  const std::filesystem::path& act_scales_path,
-                                  const std::filesystem::path& adapter_overlay, int hadamard, int svd_rank,
-                                  int schema_version, std::string_view calibration) {
-  return quant::build_nvfp4_cache_key(checkpoint, stack, act_scales_path, adapter_overlay, hadamard, svd_rank,
-                                      schema_version, calibration);
-}
-
-std::optional<Safetensors> try_open_nvfp4_cache(const std::filesystem::path& cache_path, int expected_hadamard,
-                                                std::string_view expected_cache_tag, std::size_t expected_tensors) {
-  return quant::try_open_nvfp4_cache(cache_path, expected_hadamard, expected_cache_tag, expected_tensors,
-                                     k_h3_probe_layer, k_h3_roots);
-}
-
-std::size_t sweep_stale_nvfp4_temps(const std::filesystem::path& cache_dir) noexcept {
-  return quant::sweep_stale_temps(cache_dir, "nvfp4");
-}
-
 ExportPrefix prepare_export_prefix(const Load& l, const std::vector<lora::Linear>& linears, bool inspect_blocks) {
   ExportPrefix out;
   const std::size_t block_linear_count = std::size_t(block_count) * 4;
@@ -973,20 +884,64 @@ void write_export_prefix(Load& l, const std::vector<lora::Linear>& linears, cons
   }
 }
 
-int load_w4a4_blocks(Model& model, Load& l, Heap& scratch, const std::filesystem::path& checkpoint, bool self_contained,
-                     const W4A4LoadOptions& w4a4, const std::vector<lora::Linear>& linears,
-                     std::size_t effective_budget_bytes, std::size_t blk_value_bytes, std::size_t blk_stage_bytes,
-                     std::size_t blk_factor_bytes, Clock::time_point t_load_start) {
-  return load_quantized_blocks(quant::Format::w4a4, model, l, scratch, checkpoint, self_contained, w4a4, linears,
-                               effective_budget_bytes, blk_value_bytes, blk_stage_bytes, blk_factor_bytes, t_load_start);
-}
+int load_quantized_blocks(quant::Format format, Model& model, Load& l, Heap& scratch,
+                          const std::filesystem::path& checkpoint, bool self_contained, const W4A4LoadOptions& opts,
+                          const std::vector<lora::Linear>& linears, std::size_t effective_budget_bytes,
+                          std::size_t blk_value_bytes, std::size_t blk_stage_bytes, std::size_t blk_factor_bytes,
+                          Clock::time_point t_load_start) {
+  QuantConfig cfg = QuantConfig::make(format, opts);
+  const auto specs = build_block_specs(linears, cfg);
+  if (self_contained) {
+    const auto views = inspect_layers(cfg, l.file, checkpoint, specs);
+    return load_from_views(cfg, model, l, checkpoint, scratch, opts, specs, views, effective_budget_bytes, t_load_start,
+                           cfg.is_nvfp4() ? "loaded" : "self-contained", {});
+  }
 
-int load_nvfp4_blocks(Model& model, Load& l, Heap& scratch, const std::filesystem::path& checkpoint,
-                      bool self_contained, const W4A4LoadOptions& opts, const std::vector<lora::Linear>& linears,
-                      std::size_t effective_budget_bytes, std::size_t blk_value_bytes, std::size_t blk_stage_bytes,
-                      std::size_t blk_factor_bytes, Clock::time_point t_load_start) {
-  return load_quantized_blocks(quant::Format::nvfp4, model, l, scratch, checkpoint, self_contained, opts, linears,
-                               effective_budget_bytes, blk_value_bytes, blk_stage_bytes, blk_factor_bytes, t_load_start);
+  const auto t_cal = Clock::now();
+  const bool is_image_model = !model.weights.has_audio && model.weights.pdd_steps > 1;
+  const std::filesystem::path act_scales_path =
+      quant::resolve_act_scales(opts.act_scales, checkpoint, h3_act_scales_spec(is_image_model), nullptr);
+  const CachePlan cache = resolve_cache_plan(cfg, checkpoint, l.stack, act_scales_path, opts);
+  quant::sweep_stale_temps(cache.path.parent_path(), cfg.tag);
+
+  if (auto hit = try_open_cache(cfg, cache, specs); hit) {
+    return load_from_views(cfg, model, l, cache.path, scratch, opts, specs, hit->views, effective_budget_bytes,
+                           t_load_start, "cache hit", cache.key);
+  }
+
+  CalibSession session(cfg, quant::layer_bounds(specs), opts.hessians_dir, act_scales_path, true);
+  std::vector<TensorSpec> file_specs;
+  append_layer_specs(cfg, specs, file_specs);
+  SafetensorsStreamWriter writer(cache.path, file_specs, build_metadata(cfg, false, act_scales_path, cache.schema_tag));
+
+  const int resident = detail::load_dit_blocks(
+      model, l, scratch, effective_budget_bytes,
+      session.scratch_bytes(blk_value_bytes + blk_stage_bytes + blk_factor_bytes),
+      [&](int i, int j) {
+        const quant::LinearSpec& sp = specs[std::size_t(i) * 4 + j];
+        return layer_weight_bytes(cfg, sp, sp.rank, cfg.group_size, true);
+      },
+      [&](int r) {
+        if (!opts.on_calibrate) log_cache_miss(cfg, cache.key, r);
+        session.bind_scratch(l, scratch, blk_value_bytes, blk_stage_bytes, blk_factor_bytes);
+      },
+      [&](int, int, std::size_t idx) {
+        const quant::LinearSpec& sp = specs[idx];
+        void* out_mem = l.alloc(layer_weight_bytes(cfg, sp, sp.rank, cfg.group_size, true));
+        return session.run_layer(l, linears[idx], sp, static_cast<int>(idx), out_mem, writer);
+      },
+      [&](int i) {
+        report_progress(opts.on_calibrate, cfg.tag, "calibrating", i + 1, block_count, t_cal, cache.key, true);
+      });
+
+  writer.finish();
+  detail::drain_uploader(l);
+  gpu::sync_setup(l.stream);
+  const double secs = std::chrono::duration<double>(Clock::now() - t_cal).count();
+  const double gb = double(std::filesystem::file_size(cache.path)) / 1e9;
+  log(cfg.tag, std::format("calibrated & cached (key={} · {:.2f} GB · {:.2f} s · {})", cache.key, gb, secs,
+                           cache.path.string()));
+  return resident;
 }
 
 }

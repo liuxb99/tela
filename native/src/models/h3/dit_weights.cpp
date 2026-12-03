@@ -1,3 +1,4 @@
+#include "models/h3/dit_graph.h"
 #include "models/h3/dit_weights_internal.h"
 
 #include "core/bump.h"
@@ -281,6 +282,7 @@ void finish_block(Model& model, Load& l, int i, std::byte* stage_buf) {
     w.blocks[i] = rebase_block(w.blocks[i], std::uintptr_t(stage_buf), model.heap.base_address() + w.block_offset[i]);
     l.block_stage = nullptr;
   }
+  os::trim_working_set();
 }
 
 int pick_resident_blocks(std::size_t effective_budget_bytes, std::size_t non_block_bytes,
@@ -549,14 +551,12 @@ void stream_dit_blocks(Model& model, detail::Load& l, Heap& scratch, const std::
   using linear::Format;
   Weights& w = model.weights;
   int resident = block_count;
-  if (model.profile.precision.weights == Format::int4) {
-    resident = detail::load_w4a4_blocks(model, l, scratch, checkpoint, self_contained_w4a4, w4a4, linears,
-                                        plan.effective_budget_bytes, plan.blk_value_bytes, plan.blk_stage_bytes,
-                                        plan.blk_factor_bytes, t_load_start);
-  } else if (model.profile.precision.weights == Format::nvfp4) {
-    resident = detail::load_nvfp4_blocks(model, l, scratch, checkpoint, self_contained_nvfp4, w4a4, linears,
-                                         plan.effective_budget_bytes, plan.blk_value_bytes, plan.blk_stage_bytes,
-                                         plan.blk_factor_bytes, t_load_start);
+  if (model.profile.precision.weights == Format::int4 || model.profile.precision.weights == Format::nvfp4) {
+    const bool is_nvfp4 = model.profile.precision.weights == Format::nvfp4;
+    resident = detail::load_quantized_blocks(
+        is_nvfp4 ? quant::Format::nvfp4 : quant::Format::w4a4, model, l, scratch, checkpoint,
+        is_nvfp4 ? self_contained_nvfp4 : self_contained_w4a4, w4a4, linears, plan.effective_budget_bytes,
+        plan.blk_value_bytes, plan.blk_stage_bytes, plan.blk_factor_bytes, t_load_start);
   } else {
     const Format target = model.profile.precision.weights;
     const std::size_t fold_scratch =
@@ -620,6 +620,7 @@ void load(Model& model, const std::filesystem::path& checkpoint, const lora::Sta
   PinnedUploader uploader("dit_uploader_unpinned");
   detail::Load l =
       detail::make_load(checkpoint, file, stack, model.heap, stream, w4a4.adapter_overlay, overlay_owner, &uploader);
+  if (model.graph_cache) model.graph_cache->clear();
   model.heap.reset();
   model.refiner_pinned.reset();
   model.vram_budget = w4a4.vram_budget;
@@ -677,6 +678,7 @@ void load(Model& model, const std::filesystem::path& checkpoint, const lora::Sta
 }
 
 void attach_branches(Model& model, const lora::Stack& stack, cudaStream_t stream) {
+  if (model.graph_cache) model.graph_cache->clear();
   Weights& w = model.weights;
   w.branch_factors.clear();
   for (Block& blk : w.blocks) blk.branch = {};

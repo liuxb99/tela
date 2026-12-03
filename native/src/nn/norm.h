@@ -70,8 +70,8 @@ struct Gate {
   constexpr bool is_ranged() const noexcept { return ranges != nullptr && count > 0; }
 
   Gate slice(int r0, int n) const {
-    if (r0 < 0 || n < 0 || begin + r0 > h.rows || n > h.rows - (begin + r0)) [[unlikely]]
-      detail::throw_oob("Gate::slice", begin + r0, n, h.rows);
+    if (begin < 0 || begin > h.rows || r0 < 0 || n < 0 || r0 > h.rows - begin || n > h.rows - begin - r0) [[unlikely]]
+      detail::throw_oob("Gate::slice", std::int64_t(begin) + r0, n, h.rows);
     return {h, scale, stride, ranges, count, begin + r0};
   }
 

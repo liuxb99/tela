@@ -1,4 +1,4 @@
-#include "models/qwen3vl/kernels/qwen3vl_kernels.cuh"
+#include "models/qwen3vl/kernels/qwen3vl_kernels.h"
 
 #include "core/check.h"
 #include "core/math.h"

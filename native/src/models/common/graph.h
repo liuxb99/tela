@@ -57,6 +57,17 @@ struct GraphHandle {
   GraphHandle& operator=(const GraphHandle&) = delete;
 };
 
+struct GraphExecHandle {
+  cudaGraphExec_t exec = nullptr;
+  GraphExecHandle() = default;
+  ~GraphExecHandle() noexcept {
+    if (exec) cudaGraphExecDestroy(exec);
+  }
+  GraphExecHandle(const GraphExecHandle&) = delete;
+  GraphExecHandle& operator=(const GraphExecHandle&) = delete;
+  cudaGraphExec_t release() noexcept { return std::exchange(exec, nullptr); }
+};
+
 }
 
 template <class Key, class Payload = std::monostate>
@@ -158,11 +169,13 @@ GraphCaptureResult capture_or_replay(GraphCache<Key, Payload, MaxEntries>& cache
   }
   if (end_err != cudaSuccess || captured.graph == nullptr) return {GraphReplay::fallback, cudaGetErrorName(end_err)};
 
-  cudaGraphExec_t exec = nullptr;
-  const cudaError_t inst_err = cudaGraphInstantiate(&exec, captured.graph, 0);
-  if (inst_err != cudaSuccess || exec == nullptr) return {GraphReplay::fallback, cudaGetErrorName(inst_err)};
+  detail::GraphExecHandle exec_guard;
+  const cudaError_t inst_err = cudaGraphInstantiate(&exec_guard.exec, captured.graph, 0);
+  if (inst_err != cudaSuccess || exec_guard.exec == nullptr)
+    return {GraphReplay::fallback, cudaGetErrorName(inst_err)};
 
-  auto& inserted = cache.insert(key, exec, make_payload());
+  auto& inserted = cache.insert(key, exec_guard.exec, make_payload());
+  const cudaGraphExec_t exec = exec_guard.release();
   CUDA_CHECK(cudaGraphLaunch(exec, stream));
   if (out_entry) *out_entry = &inserted;
   return {GraphReplay::captured, nullptr};

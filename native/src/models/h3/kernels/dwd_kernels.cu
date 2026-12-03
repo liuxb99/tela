@@ -1,4 +1,4 @@
-#include "models/h3/kernels/dwd_kernels.cuh"
+#include "models/h3/kernels/dwd_kernels.h"
 
 #include "core/check.h"
 #include "core/math.h"

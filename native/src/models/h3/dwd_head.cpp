@@ -4,7 +4,7 @@
 #include "core/check.h"
 #include "core/log.h"
 #include "core/safetensors.h"
-#include "models/h3/kernels/dwd_kernels.cuh"
+#include "models/h3/kernels/dwd_kernels.h"
 #include "nn/ctx.h"
 #include "nn/linear.h"
 #include "nn/mlp.h"
@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <initializer_list>

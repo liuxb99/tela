@@ -10,6 +10,7 @@
 
 #include <cublasLt.h>
 #include <cuda_bf16.h>
+#include <library_types.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -280,7 +281,7 @@ void run_branch(std::span<const Factors> factors, linear::Input input, const __n
         apply_factor(f, in, m, cols, y + std::size_t(r0) * f.out_rows, 1.f, nullptr, 0, mid, blas_ws, stream);
       first = false;
     }
-    if (need_delta && !first) detail::gate_slice(*gate, delta, gate->begin + r0, m, out_rows, stream);
+    if (need_delta && !first) gate_slice(*gate, delta, gate->begin + r0, m, out_rows, stream);
   }
 }
 
@@ -308,8 +309,6 @@ void swiglu_strip(const __nv_bfloat16* fc1, int row_begin, int row_count, int co
   CUDA_CHECK(cudaGetLastError());
 }
 
-namespace detail {
-
 void gate_slice(const linear::Gate& gate, const __nv_bfloat16* delta, int row_begin, int row_count, int width,
                 cudaStream_t stream) {
   if (row_count <= 0) return;
@@ -318,6 +317,8 @@ void gate_slice(const linear::Gate& gate, const __nv_bfloat16* delta, int row_be
       gate.count, row_begin, row_count, width);
   CUDA_CHECK(cudaGetLastError());
 }
+
+namespace detail {
 
 void bf16_gemm(const __nv_bfloat16* x, const __nv_bfloat16* w, __nv_bfloat16* y, int m, int n, int k,
                std::int64_t ldx, std::int64_t ldy, float alpha, float beta, void* ws, std::size_t ws_bytes,
