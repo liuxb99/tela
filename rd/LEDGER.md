@@ -132,3 +132,7 @@
 - B 臂（render, --spark off --vram-budget 15gb + gpumon2 採樣）投遞中 proc_5c151172b655：目標 peak_mem/peak_util/PCIe tx-rx 總量 + budget15 上限驗證。
 - 採樣工具：scratch/gpumon2.py（nvidia-smi 2s 間隔 + pynvml PCIe throughput 累加，SIGTERM 安全落盤）。INFERENCE：pynvml GeForce PCIe counters 可用性待 B 臂實測驗證（samples tx/rx 若全 -1 即 NOT_VERIFIED，改用 stream 字節推算）。
 
+
+## Git 帳務更正（2026-12-04，FACT）
+- 實查：sfumato-ai/tela origin 無 feat/tela-native-rd 分支且 liuxb99 無寫入權（push 403）；先前紀錄的 8d688c0e/9f2826e7 等 sha 在本地與遠端均查無 → 舊推送紀錄標 NOT_VERIFIED。
+- 新建 fork `liuxb99/tela`（gh api forks，ASCII 名稱修正多次 Cyrillic 'о' 教訓入 skill）。RD 分支重建：feat/tela-native-rd @ 09596739（LEDGER+R06b 帳 + 全 rd 產出物 audit A-E/logs/r05/scripts），remote 名 fork，credential.helper='!gh auth git-credential'。后續 RD commit 一律 push fork 並以 ls-remote 驗證。
