@@ -160,6 +160,9 @@ foreach(target vae audio_vae)
     target_link_libraries(h3_${target} PUBLIC h3_nn)
   endif()
 endforeach()
+if(TARGET h3_text_encoder)
+  target_link_libraries(h3_text_encoder PUBLIC h3_nn)
+endif()
 
 add_library(h3 SHARED $<TARGET_OBJECTS:h3_engine>)  # the C API for servers and other languages
 target_include_directories(h3 PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
