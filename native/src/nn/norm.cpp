@@ -10,8 +10,9 @@ namespace h3::nn {
 namespace detail {
 
 [[noreturn]] void throw_oob(const char* op, int r0, int n, int rows) {
-  throw std::out_of_range(std::string(op) + ": [" + std::to_string(r0) + ", " + std::to_string(r0 + n) +
-                          ") out of bounds for rows=" + std::to_string(rows));
+  throw std::out_of_range(std::string(op) + ": [" + std::to_string(r0) + ", " +
+                          std::to_string(r0 + n) + ") out of bounds for rows=" +
+                          std::to_string(rows));
 }
 
 [[noreturn]] void throw_bad_view(std::size_t got_bytes, std::size_t want_bytes) {
@@ -34,8 +35,9 @@ void ada_norm_chunk(Ctx& c, const AdaNorm& norm, Tensor<__nv_bfloat16> h, int r0
     return;
   }
   norm::ada_norm_slice(h.data, norm.residual ? norm.residual->y : nullptr,
-                       norm.residual ? norm.residual->gate : nullptr, norm.weight, norm.eps, norm.shift, norm.scale,
-                       norm.stride, norm.ranges, norm.count, r0, n, h.cols, norm.center_mean, out.data, c.stream);
+                       norm.residual ? norm.residual->gate : nullptr, norm.weight, norm.eps,
+                       norm.shift, norm.scale, norm.stride, norm.ranges, norm.count, r0, n, h.cols,
+                       norm.center_mean, out.data, c.stream);
 }
 
 }
@@ -79,31 +81,18 @@ void add_inplace(Ctx& c, Tensor<__nv_bfloat16> dst, Tensor<const __nv_bfloat16> 
 }
 
 void add_gated(Ctx& c, const Gate& gate, Tensor<const __nv_bfloat16> y) {
-  if (gate.h.cols != y.cols || gate.begin < 0 || gate.begin > gate.h.rows || y.rows > gate.h.rows - gate.begin)
+  if (gate.h.cols != y.cols || gate.begin < 0 || gate.begin > gate.h.rows ||
+      y.rows > gate.h.rows - gate.begin)
     throw std::invalid_argument("nn::add_gated: shape or range mismatch");
   if (y.empty() || c.is_measuring()) return;
-  if (gate.is_ranged()) {
-    if (gate.begin == 0 && y.rows == gate.h.rows) {
-      norm::gate(gate.h.data, y.data, gate.scale, gate.stride, gate.ranges, gate.count, y.cols, c.stream);
-    } else {
-      lora::gate_slice(gate.raw(), y.data, gate.begin, y.rows, y.cols, c.stream);
-    }
+  if (!gate.is_ranged()) {
+    norm::gate_broadcast(gate.h.row(gate.begin), y.data, gate.scale, y.rows, y.cols, c.stream);
     return;
   }
-  norm::gate_broadcast(gate.h.row(gate.begin), y.data, gate.scale, y.rows, y.cols, c.stream);
-}
-
-linear::Norm AdaNorm::raw() const noexcept {
-  return linear::Norm{
-      .weight = weight,
-      .eps = eps,
-      .shift = shift,
-      .scale = scale,
-      .stride = stride,
-      .ranges = ranges,
-      .count = count,
-      .residual = residual,
-  };
+  if (gate.begin == 0 && y.rows == gate.h.rows)
+    norm::gate(gate.h.data, y.data, gate.scale, gate.stride, gate.ranges, gate.count, y.cols, c.stream);
+  else
+    lora::gate_slice(gate.raw(), y.data, gate.begin, y.rows, y.cols, c.stream);
 }
 
 void AdaNorm::forward(Ctx& c, Tensor<const __nv_bfloat16> x, Tensor<__nv_bfloat16> out) const {
@@ -116,15 +105,8 @@ void AdaNorm::forward(Ctx& c, Tensor<const __nv_bfloat16> x, Tensor<__nv_bfloat1
     norm::modulate(x.data, weight, eps, shift, scale, stride, ranges, count, x.cols, out.data, c.stream);
     return;
   }
-  if (!is_ranged()) {
-    if (center_mean)
-      norm::layer_ada_broadcast(x.data, weight, eps, shift, scale, x.rows, x.cols, out.data, c.stream);
-    else
-      norm::rms_ada_broadcast(x.data, weight, eps, shift, scale, x.rows, x.cols, out.data, c.stream);
-    return;
-  }
-  norm::ada_norm_slice(const_cast<__nv_bfloat16*>(x.data), nullptr, nullptr, weight, eps, shift, scale, stride, ranges,
-                       count, 0, x.rows, x.cols, center_mean, out.data, c.stream);
+  norm::ada_norm_slice(const_cast<__nv_bfloat16*>(x.data), nullptr, nullptr, weight, eps, shift,
+                       scale, stride, ranges, count, 0, x.rows, x.cols, center_mean, out.data, c.stream);
 }
 
 void AdaNorm::forward_with_residual(Ctx& c, Tensor<__nv_bfloat16> h, Tensor<__nv_bfloat16> out) const {

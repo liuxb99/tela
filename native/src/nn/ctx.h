@@ -7,6 +7,7 @@
 #include <cuda_runtime_api.h>
 
 #include <cstddef>
+#include <utility>
 
 namespace h3::nn {
 
@@ -85,28 +86,23 @@ struct Ctx {
     Scope(Ctx* c, std::size_t off) noexcept : ctx(c), saved(off) {}
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
-    Scope(Scope&& o) noexcept : ctx(o.ctx), saved(o.saved) { o.ctx = nullptr; }
+    Scope(Scope&& o) noexcept : ctx(std::exchange(o.ctx, nullptr)), saved(o.saved) {}
     Scope& operator=(Scope&& o) noexcept {
       if (this != &o) {
-        if (ctx && saved <= ctx->scratch.offset) ctx->rewind_to(saved);
-        ctx = o.ctx;
+        reset_nothrow();
+        ctx = std::exchange(o.ctx, nullptr);
         saved = o.saved;
-        o.ctx = nullptr;
       }
       return *this;
     }
     void rewind() {
-      if (ctx) {
-        Ctx* c = ctx;
-        ctx = nullptr;
-        c->rewind_to(saved);
-      }
+      if (Ctx* c = std::exchange(ctx, nullptr)) c->rewind_to(saved);
     }
-    ~Scope() noexcept {
-      if (ctx) {
-        if (saved <= ctx->scratch.offset) ctx->rewind_to(saved);
-        ctx = nullptr;
-      }
+    ~Scope() noexcept { reset_nothrow(); }
+
+   private:
+    void reset_nothrow() noexcept {
+      if (Ctx* c = std::exchange(ctx, nullptr); c && saved <= c->scratch.offset) c->rewind_to(saved);
     }
   };
 
@@ -117,8 +113,7 @@ struct Ctx {
     scratch.offset = off;
   }
   std::size_t total_bytes(std::size_t align = 256) const noexcept {
-    const std::size_t hi = scratch.offset > peak_bytes ? scratch.offset : peak_bytes;
-    return round_up(hi, align);
+    return round_up(scratch.offset > peak_bytes ? scratch.offset : peak_bytes, align);
   }
 };
 

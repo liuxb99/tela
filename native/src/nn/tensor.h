@@ -27,7 +27,6 @@ struct Tensor {
   constexpr bool has_data() const noexcept { return data != nullptr; }
   constexpr std::size_t numel() const noexcept { return std::size_t(rows) * std::size_t(cols); }
   constexpr std::size_t bytes() const noexcept { return numel() * sizeof(T); }
-
   constexpr T* row(int r) const noexcept { return data + std::size_t(r) * std::size_t(cols); }
 
   Tensor<T> slice(int r0, int n) const {
@@ -65,7 +64,6 @@ struct CodedTensor {
   int group_size = 0;
   int rank = 0;
   int hadamard = 0;
-
   Tensor<const __nv_bfloat16> plain{};
   linear::Input plain_kind = linear::Input::plain;
 

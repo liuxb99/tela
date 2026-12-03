@@ -38,9 +38,8 @@ __device__ __forceinline__ float block_reduce_sum(float val, float* shared) {
   for (int offset = 16; offset > 0; offset >>= 1) val += __shfl_xor_sync(0xffffffffu, val, offset);
   if (lane == 0) shared[wid] = val;
   __syncthreads();
-  float total = 0.f;
   if (wid == 0) {
-    total = (lane < (block_threads / warp_size)) ? shared[lane] : 0.f;
+    float total = (lane < (block_threads / warp_size)) ? shared[lane] : 0.f;
 #pragma unroll
     for (int offset = 4; offset > 0; offset >>= 1) total += __shfl_xor_sync(0xffffffffu, total, offset);
     if (lane == 0) shared[0] = total;
@@ -60,7 +59,8 @@ __device__ Floats8 unpack(uint4 raw) {
   const __nv_bfloat162* pairs = reinterpret_cast<const __nv_bfloat162*>(&raw);
   for (int i = 0; i < 4; ++i) {
     const float2 pair = __bfloat1622float2(pairs[i]);
-    out.v[2 * i] = pair.x, out.v[2 * i + 1] = pair.y;
+    out.v[2 * i] = pair.x;
+    out.v[2 * i + 1] = pair.y;
   }
   return out;
 }
@@ -132,7 +132,8 @@ __global__ void __launch_bounds__(block_threads)
 gate_kernel(uint4* __restrict__ x, const uint4* __restrict__ y, const float* gate, int stride, const Range* ranges,
             int count, int width) {
   const std::size_t vectors = width / vector_width;
-  const std::size_t thread = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x, threads = std::size_t(gridDim.x) * blockDim.x;
+  const std::size_t thread = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+  const std::size_t threads = std::size_t(gridDim.x) * blockDim.x;
   for (int r = 0; r < count; ++r) {
     const Range range = ranges[r];
     const float* row_gate = gate + std::size_t(range.mod) * stride;
@@ -145,48 +146,38 @@ gate_kernel(uint4* __restrict__ x, const uint4* __restrict__ y, const float* gat
   }
 }
 
-template <class ActT, class WeightT>
+template <class ActT, class WeightT, bool CenterMean>
 __global__ void __launch_bounds__(block_threads)
-rms_norm_kernel(const ActT* x, const WeightT* __restrict__ weight, int rows, int cols, float eps, ActT* out) {
+row_norm_kernel(const ActT* x, const WeightT* __restrict__ weight, const WeightT* __restrict__ bias,
+                int rows, int cols, float eps, ActT* out) {
   const int row = int(blockIdx.x);
   if (row >= rows) return;
   const ActT* xr = x + std::size_t(row) * cols;
   ActT* yr = out + std::size_t(row) * cols;
   __shared__ float shared[block_threads / warp_size];
+
+  float mean = 0.f;
+  if constexpr (CenterMean) {
+    float sum = 0.f;
+    for (int c = threadIdx.x; c < cols; c += block_threads) sum += to_f32(xr[c]);
+    mean = block_reduce_sum(sum, shared) / float(cols);
+  }
+
   float ss = 0.f;
   for (int c = threadIdx.x; c < cols; c += block_threads) {
-    const float v = to_f32(xr[c]);
-    ss = fmaf(v, v, ss);
+    const float d = to_f32(xr[c]) - mean;
+    ss = fmaf(d, d, ss);
   }
   const float inv = rsqrtf(block_reduce_sum(ss, shared) / float(cols) + eps);
-  for (int c = threadIdx.x; c < cols; c += block_threads) {
-    const float w = weight ? to_f32(weight[c]) : 1.f;
-    yr[c] = from_f32<ActT>(to_f32(xr[c]) * inv * w);
-  }
-}
 
-template <class ActT, class WeightT>
-__global__ void __launch_bounds__(block_threads)
-layer_norm_kernel(const ActT* x, const WeightT* __restrict__ weight, const WeightT* __restrict__ bias, int rows,
-                  int cols, float eps, ActT* out) {
-  const int row = int(blockIdx.x);
-  if (row >= rows) return;
-  const ActT* xr = x + std::size_t(row) * cols;
-  ActT* yr = out + std::size_t(row) * cols;
-  __shared__ float shared[block_threads / warp_size];
-  float sum = 0.f;
-  for (int c = threadIdx.x; c < cols; c += block_threads) sum += to_f32(xr[c]);
-  const float mean = block_reduce_sum(sum, shared) / float(cols);
-  float var = 0.f;
-  for (int c = threadIdx.x; c < cols; c += block_threads) {
-    const float d = to_f32(xr[c]) - mean;
-    var = fmaf(d, d, var);
-  }
-  const float inv = rsqrtf(block_reduce_sum(var, shared) / float(cols) + eps);
   for (int c = threadIdx.x; c < cols; c += block_threads) {
     const float w = weight ? to_f32(weight[c]) : 1.f;
-    const float b = bias ? to_f32(bias[c]) : 0.f;
-    yr[c] = from_f32<ActT>(fmaf((to_f32(xr[c]) - mean) * inv, w, b));
+    if constexpr (CenterMean) {
+      const float b = bias ? to_f32(bias[c]) : 0.f;
+      yr[c] = from_f32<ActT>(fmaf((to_f32(xr[c]) - mean) * inv, w, b));
+    } else {
+      yr[c] = from_f32<ActT>(to_f32(xr[c]) * inv * w);
+    }
   }
 }
 
@@ -261,8 +252,7 @@ gate_broadcast_kernel(__nv_bfloat16* __restrict__ h, const __nv_bfloat16* __rest
   const std::size_t total = std::size_t(rows) * cols;
   const std::size_t i = std::size_t(blockIdx.x) * block_threads + threadIdx.x;
   if (i >= total) return;
-  const int c = int(i % std::size_t(cols));
-  const float g = scale ? scale[c] : 1.f;
+  const float g = scale ? scale[int(i % std::size_t(cols))] : 1.f;
   h[i] = __float2bfloat16_rn(fmaf(__bfloat162float(y[i]), g, __bfloat162float(h[i])));
 }
 
@@ -310,19 +300,12 @@ void require_vectors(const void* pointer, const char* name, int width) {
     throw std::invalid_argument(std::string("norm: ") + name + " needs a width of a multiple of 8 and a 16-byte aligned pointer");
 }
 
-template <class ActT, class WeightT>
-void launch_rms_norm(const ActT* x, const WeightT* weight, int rows, int cols, float eps, ActT* out,
-                     cudaStream_t stream) {
+template <bool CenterMean, class ActT, class WeightT>
+void launch_row_norm(const ActT* x, const WeightT* weight, const WeightT* bias, int rows, int cols,
+                     float eps, ActT* out, cudaStream_t stream) {
   if (rows <= 0 || cols <= 0) return;
-  rms_norm_kernel<ActT, WeightT><<<rows, block_threads, 0, stream>>>(x, weight, rows, cols, eps, out);
-  CUDA_CHECK(cudaGetLastError());
-}
-
-template <class ActT, class WeightT>
-void launch_layer_norm(const ActT* x, const WeightT* weight, const WeightT* bias, int rows, int cols, float eps,
-                       ActT* out, cudaStream_t stream) {
-  if (rows <= 0 || cols <= 0) return;
-  layer_norm_kernel<ActT, WeightT><<<rows, block_threads, 0, stream>>>(x, weight, bias, rows, cols, eps, out);
+  row_norm_kernel<ActT, WeightT, CenterMean><<<rows, block_threads, 0, stream>>>(
+      x, weight, bias, rows, cols, eps, out);
   CUDA_CHECK(cudaGetLastError());
 }
 
@@ -339,8 +322,8 @@ void project_adaln(const float* curve, int n, const __nv_bfloat16* w, const floa
                    cudaStream_t stream) {
   require_vectors(curve, "curve", vector_width);
   require_vectors(w, "w", vector_width);
-  project_kernel<<<blocks_for(outputs, block_threads), block_threads, 0, stream>>>(curve, n, reinterpret_cast<const uint4*>(w), bias,
-                                                                                    outputs, out);
+  project_kernel<<<blocks_for(outputs, block_threads), block_threads, 0, stream>>>(
+      curve, n, reinterpret_cast<const uint4*>(w), bias, outputs, out);
   CUDA_CHECK(cudaGetLastError());
 }
 
@@ -352,10 +335,11 @@ void modulate(const __nv_bfloat16* x, const __nv_bfloat16* weight, float eps, co
   require_vectors(out, "out", width);
   require_vectors(shift, "shift", width);
   require_vectors(scale, "scale", width);
-  if (width > max_vectors * warp_size * vector_width) throw std::invalid_argument("norm: modulate holds rows up to 6144 wide");
-  const int grid = resident_blocks_cached(modulate_kernel);
-  modulate_kernel<<<grid, block_threads, 0, stream>>>(reinterpret_cast<const uint4*>(x), reinterpret_cast<const uint4*>(weight), eps,
-                                                      shift, scale, stride, ranges, count, width, reinterpret_cast<uint4*>(out));
+  if (width > max_vectors * warp_size * vector_width)
+    throw std::invalid_argument("norm: modulate holds rows up to 6144 wide");
+  modulate_kernel<<<resident_blocks_cached(modulate_kernel), block_threads, 0, stream>>>(
+      reinterpret_cast<const uint4*>(x), reinterpret_cast<const uint4*>(weight), eps, shift, scale,
+      stride, ranges, count, width, reinterpret_cast<uint4*>(out));
   CUDA_CHECK(cudaGetLastError());
 }
 
@@ -364,63 +348,38 @@ void gate(__nv_bfloat16* x, const __nv_bfloat16* y, const float* gate, int strid
   require_vectors(x, "x", width);
   require_vectors(y, "y", width);
   require_vectors(gate, "gate", width);
-  const int grid = resident_blocks_cached(gate_kernel);
-  gate_kernel<<<grid, block_threads, 0, stream>>>(reinterpret_cast<uint4*>(x), reinterpret_cast<const uint4*>(y), gate, stride, ranges,
-                                                  count, width);
+  gate_kernel<<<resident_blocks_cached(gate_kernel), block_threads, 0, stream>>>(
+      reinterpret_cast<uint4*>(x), reinterpret_cast<const uint4*>(y), gate, stride, ranges, count, width);
   CUDA_CHECK(cudaGetLastError());
 }
 
-void rms_norm(const __nv_bfloat16* x, const __nv_bfloat16* weight, int rows, int cols, float eps, __nv_bfloat16* out,
-              cudaStream_t stream) {
-  launch_rms_norm(x, weight, rows, cols, eps, out, stream);
-}
-void rms_norm(const __half* x, const __half* weight, int rows, int cols, float eps, __half* out, cudaStream_t stream) {
-  launch_rms_norm(x, weight, rows, cols, eps, out, stream);
-}
-void rms_norm(const __nv_bfloat16* x, const float* weight, int rows, int cols, float eps, __nv_bfloat16* out,
-              cudaStream_t stream) {
-  launch_rms_norm(x, weight, rows, cols, eps, out, stream);
-}
-void rms_norm(const __half* x, const float* weight, int rows, int cols, float eps, __half* out, cudaStream_t stream) {
-  launch_rms_norm(x, weight, rows, cols, eps, out, stream);
-}
+#define H3_DEFINE_RMS_NORM(ActT, WeightT)                                                           \
+  void rms_norm(const ActT* x, const WeightT* weight, int rows, int cols, float eps, ActT* out,     \
+                cudaStream_t stream) {                                                              \
+    launch_row_norm<false>(x, weight, static_cast<const WeightT*>(nullptr), rows, cols, eps, out,   \
+                           stream);                                                                 \
+  }
+H3_DEFINE_RMS_NORM(__nv_bfloat16, __nv_bfloat16)
+H3_DEFINE_RMS_NORM(__half, __half)
+H3_DEFINE_RMS_NORM(__nv_bfloat16, float)
+H3_DEFINE_RMS_NORM(__half, float)
+#undef H3_DEFINE_RMS_NORM
 
-void layer_norm(const __nv_bfloat16* x, const __nv_bfloat16* weight, const __nv_bfloat16* bias, int rows, int cols,
-                float eps, __nv_bfloat16* out, cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const __nv_bfloat16* x, const __half* weight, const __half* bias, int rows, int cols, float eps,
-                __nv_bfloat16* out, cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const __nv_bfloat16* x, const float* weight, const float* bias, int rows, int cols, float eps,
-                __nv_bfloat16* out, cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const __half* x, const __nv_bfloat16* weight, const __nv_bfloat16* bias, int rows, int cols, float eps,
-                __half* out, cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const __half* x, const __half* weight, const __half* bias, int rows, int cols, float eps, __half* out,
-                cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const __half* x, const float* weight, const float* bias, int rows, int cols, float eps, __half* out,
-                cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const float* x, const __nv_bfloat16* weight, const __nv_bfloat16* bias, int rows, int cols, float eps,
-                float* out, cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const float* x, const __half* weight, const __half* bias, int rows, int cols, float eps, float* out,
-                cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
-void layer_norm(const float* x, const float* weight, const float* bias, int rows, int cols, float eps, float* out,
-                cudaStream_t stream) {
-  launch_layer_norm(x, weight, bias, rows, cols, eps, out, stream);
-}
+#define H3_DEFINE_LAYER_NORM(ActT, WeightT)                                                         \
+  void layer_norm(const ActT* x, const WeightT* weight, const WeightT* bias, int rows, int cols,    \
+                  float eps, ActT* out, cudaStream_t stream) {                                      \
+    launch_row_norm<true>(x, weight, bias, rows, cols, eps, out, stream);                           \
+  }
+H3_DEFINE_LAYER_NORM(__nv_bfloat16, __nv_bfloat16)
+H3_DEFINE_LAYER_NORM(__nv_bfloat16, __half)
+H3_DEFINE_LAYER_NORM(__nv_bfloat16, float)
+H3_DEFINE_LAYER_NORM(__half, __nv_bfloat16)
+H3_DEFINE_LAYER_NORM(__half, __half)
+H3_DEFINE_LAYER_NORM(__half, float)
+H3_DEFINE_LAYER_NORM(float, __nv_bfloat16)
+H3_DEFINE_LAYER_NORM(float, __half)
+H3_DEFINE_LAYER_NORM(float, float)
+#undef H3_DEFINE_LAYER_NORM
 
 void add_inplace(__nv_bfloat16* dst, const __nv_bfloat16* src, std::size_t count, cudaStream_t stream) {
   if (count == 0) return;
@@ -470,23 +429,16 @@ void gate_broadcast(__nv_bfloat16* h, const __nv_bfloat16* y, const float* scale
   CUDA_CHECK(cudaGetLastError());
 }
 
-void gelu_tanh(__nv_bfloat16* x, std::size_t count, cudaStream_t stream) {
-  launch_act<__nv_bfloat16, ActKind::gelu_tanh>(x, count, stream);
-}
-void gelu_tanh(float* x, std::size_t count, cudaStream_t stream) {
-  launch_act<float, ActKind::gelu_tanh>(x, count, stream);
-}
-void gelu_exact(__nv_bfloat16* x, std::size_t count, cudaStream_t stream) {
-  launch_act<__nv_bfloat16, ActKind::gelu_exact>(x, count, stream);
-}
-void gelu_exact(float* x, std::size_t count, cudaStream_t stream) {
-  launch_act<float, ActKind::gelu_exact>(x, count, stream);
-}
-void silu(__nv_bfloat16* x, std::size_t count, cudaStream_t stream) {
-  launch_act<__nv_bfloat16, ActKind::silu>(x, count, stream);
-}
-void silu(float* x, std::size_t count, cudaStream_t stream) {
-  launch_act<float, ActKind::silu>(x, count, stream);
-}
+#define H3_DEFINE_ACT(Name)                                                      \
+  void Name(__nv_bfloat16* x, std::size_t count, cudaStream_t stream) {          \
+    launch_act<__nv_bfloat16, ActKind::Name>(x, count, stream);                  \
+  }                                                                              \
+  void Name(float* x, std::size_t count, cudaStream_t stream) {                  \
+    launch_act<float, ActKind::Name>(x, count, stream);                          \
+  }
+H3_DEFINE_ACT(gelu_tanh)
+H3_DEFINE_ACT(gelu_exact)
+H3_DEFINE_ACT(silu)
+#undef H3_DEFINE_ACT
 
 }

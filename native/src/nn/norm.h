@@ -103,7 +103,7 @@ struct AdaNorm {
     return !center_mean && weight != nullptr && shift != nullptr && scale != nullptr && is_ranged();
   }
 
-  linear::Norm raw() const noexcept;
+  linear::Norm raw() const noexcept { return {weight, eps, shift, scale, stride, ranges, count, residual}; }
 
   Tensor<__nv_bfloat16> operator()(Ctx& c, Tensor<const __nv_bfloat16> x) const {
     auto out = c.alloc<__nv_bfloat16>(x.rows, x.cols);

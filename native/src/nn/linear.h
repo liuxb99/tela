@@ -11,6 +11,7 @@
 #include <cuda_runtime_api.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 
 namespace h3::nn {
@@ -80,18 +81,39 @@ struct Linear {
 static_assert(std::is_trivially_copyable_v<Linear>);
 
 inline void dense_gemm(Ctx& c, const linear::DenseGemm& args) {
-  if (c.is_measuring()) return;
-  linear::dense_gemm(args, c.stream);
+  if (!c.is_measuring()) linear::dense_gemm(args, c.stream);
 }
 
 namespace detail {
-std::size_t coded_bytes_for(linear::Format format, linear::Path path, linear::Input input, int rows, int cols,
-                            const linear::Weight& w);
+enum class NormMode : std::uint8_t { none, rms, ada };
+enum class OutMode : std::uint8_t { write_y, add_h, add_gate };
+
+struct PreparedInput {
+  linear::Coded coded{};
+  Tensor<const __nv_bfloat16> plain{};
+};
+
+std::size_t coded_bytes_for(linear::Format format, linear::Path path, linear::Input input, int rows,
+                            int cols, const linear::Weight& w);
 bool is_fused_int4_qnorm(linear::Format format, linear::Path path, const linear::Weight& w) noexcept;
 bool needs_qnorm_tmp(linear::Format format, linear::Path path, const linear::Weight& w) noexcept;
 linear::Coded run_quantize_norm(linear::Format format, linear::Path path, const AdaNorm& norm,
-                                Tensor<__nv_bfloat16> h, int r0, int n, const linear::Weight& w, void* ws_mem,
-                                __nv_bfloat16* norm_tmp, cudaStream_t stream);
+                                Tensor<__nv_bfloat16> h, int r0, int n, const linear::Weight& w,
+                                void* ws_mem, __nv_bfloat16* norm_tmp, cudaStream_t stream);
+void emit_post(PostChunkFn fn, void* post_ctx, int post_begin, int post_end, int r0, int n,
+               Tensor<__nv_bfloat16> out_chunk, const Gate* chunk_gate,
+               Tensor<const __nv_bfloat16> in_chunk, linear::Input in_kind, cudaStream_t stream);
+PreparedInput prep_linear_in(const Linear& lin, Ctx& c, NormMode norm_mode,
+                             const RmsNorm<__nv_bfloat16>* rms, const AdaNorm* ada,
+                             Tensor<const __nv_bfloat16> x_in, Tensor<__nv_bfloat16> h_mut,
+                             int local, int global_r0, int n, bool fuse_qnorm,
+                             Tensor<__nv_bfloat16> norm_tmp, Workspace ws, int tap_slot);
+void finish_linear_out(const Linear& lin, Ctx& c, OutMode out_mode, const linear::Coded& coded,
+                       Tensor<const __nv_bfloat16> plain, linear::Input in_kind, Workspace br_ws,
+                       Tensor<__nv_bfloat16> y_out, Tensor<__nv_bfloat16> h_out,
+                       const Gate* gate_out, Tensor<__nv_bfloat16> y_tmp, bool fuse_gate,
+                       PostChunkFn post, void* post_ctx, int post_begin, int post_end, int local,
+                       int global_r0, int n);
 }
 
 }
