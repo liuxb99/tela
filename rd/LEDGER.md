@@ -1,0 +1,134 @@
+# tela 原生 CUDA 引擎研發 Ledger（ODA 整合評估）
+
+**任務**：在 ODA 實機研究 sfumato-ai/tela（原生 C++20/CUDA 推理引擎），評估整合進現有 MV 自動化產線。目標：<100 s/鏡 → <80 s/鏡 → 60 s/鏡（畫質/一致性/音畫同步不可明顯退化）。
+
+## 上游與授權
+- 上游：`https://github.com/sfumato-ai/tela` @ commit `b193485926da2315feffa45b3698ea5909d54d0e`（2026-12-02 22:33 +0100，clone 於 `D:/AI-Design/tela-native`，54MB，55 .cu / 609 C/C++）
+- 授權：**Sfumato Source-Available Community License v1.0**（2026-12）。個人/非商業/年營收與累計募資皆 <US$1M 之實體：可自由使用、修改、編譯、合併、分發（可撤銷 revocable）。達門檻須向 francesco@sfumato.ai 購商業授權。再分發：保留 LICENSE + 標明修改 + 下游受同條款。模型權重各自授權（MiniMax-H3、Qwen3-VL、BigVGAN、Ostris VAE、社群 LoRA）。
+- **合規判定**：ODA 內部研發與自用產線＝免授權費路徑；若產品商業化需先確認營收門檻。移植程式碼入我方倉庫時必須附 LICENSE 註明來源與修改。
+
+## 環境實測（2026-12-01）
+- Host：DESKTOP-ODAQN0D（tailscale 100.123.189.11），Windows 11，**RAM 63.3 GB（≠任務假設 128GB）**
+- GPU：**1× RTX 5060 Ti 16GB（sm_120）可用**；Intel Arc 140T iGPU（OK）；**第二張 5060 Ti PnP Status=Unknown（疑似 USB4 斷線）**→ R06/R09 雙卡階段前嘗試復原（windows-egpu-stability）；單卡研發不受阻
+- CUDA Toolkit 13.3（nvcc V13.3.33）、驅動 610.88、cmake 4.4.2、VS2022 Installer 存在（MSVC 待查）、git＝`C:/Program Files/Git/cmd/git.exe`
+- 磁碟：D: 剩 1.1TB
+
+## 正式產線基線（比較基準，來源＝minimax-h3-acceleration skill 實測記錄）
+- 配方：pika-flex6-ref2v（NVFP4 凍結配方，PR #37 PASS）＋ SelfLift 保守版，1344×768×124f@24，CFG=1.0，sol_attn/sol_vae，雙 worker 單卡架構
+- 速度：暖機穩態 **120–145 s/鏡**（100 鏡收官 P50=145s / P95=228s / mean=159s；分帶 107f 123–127s、124f 133–137s）；VRAM 峰 15,631–16,311 MiB；單鏡 wall 拆解：SelfLift ≈90%（HR 3步 77–79s 含每鏡 ~12s setup、LR 3步 ≈25s）、VAE ≈5.6%、SaveVideo ≈3.7%
+- 冷啟 >1000s（含模型載入+TE init）；每鏡 GPU 端重建 +60–100s（閒置後）
+
+## 权重盤點（tela 需求 vs 本機 Shared/models）
+- 已有：ref2va_int8_convrot 32G、fl2va_nvfp4_dmitrydb 11G、pika_h3_flex_ref2va_comfy_bf16 1.9G、TE qwen3vl nvfp4_awq 15G、video_vae int8/fp16、audio_vae fp32、sol_vae int8、latent_upscaler fp16
+- **缺**：`minimax-h3-ref2va-int4.safetensors`（Sfumato 11.77GB）、`minimax-h3-ref2va-nvfp4.safetensors`（12.53GB）、TE `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`（~24.5GB）、可選 image VAE/LoRA → R02/R03 前下載 ~49GB（來源 Comfy-Org/MiniMax-H3 + sfumato-ai/MiniMax-H3-INT4 + sfumato-ai/MiniMax-H3-NVFP4，下載前逐檔核對 HF LFS oid）
+- 注意：tela 的 TE 預設吃 `int8_convrot` 格式；本機現有 TE 是 `nvfp4_awq` 格式（ComfyUI 路徑），**tela 能否吃 nvfp4_awq TE = NOT_VERIFIED**（等 area D 回覆）
+
+## CLI/架構速記（docs/cli.md 全讀）
+- 模型目錄 `~/.tela/models` fallback `~/ComfyUI/models`（可指本機 Shared）
+- 精度旗標：`--quant dit=bf16|int8|w4a8|nvfp4|int4`、`dense=|sparse=fp8|int8`、`vae-enc/vae-dec`、`text=int8|int4`；nvfp4 需 sm_120/121、int4 W4A4 需 sm_86/89
+- `--sampler lcm|euler|piflow`、`--knots`（預設即 **Pika 6-step ladder**！）、`--cfg`（預設 1.0）、`--shift 12/3`（雙流 flow shift）、`--spark on/off`+topk/warmup/min-rows、`--step-cache off|reuse|tea|taylor`、`--ref path[:size]` 可重複（圖片/影片/音訊）、`--audio forced|generate|none|path`、`--vram-budget auto|6gb|8gb|12gb|16gb`、`--window-frames/overlap/blend/rope`（MultiDiffusion）、`--ref-tokens full|codec|pcrg`、`--dwd-adapter`（pi-H3）
+- LoRA：`--lora file[:strength[:fold|branch|ref]]`，支援 Diffusers `.lora_A/B` 與 Kohya `lora_unet_*`；INT4 用 `:branch`（BF16 runtime branch）、INT8 用 `:fold`；`tela quantize` 可烘 custom folded INT4/NVFP4
+- Server：`tela serve --listen host:port`，常駐 DiT+codec+Qwen KV prefix cache，`POST /render`（JSON，回 wall_ms/dit_ms/decode_ms... 分段計時）、`POST /free`、`/health`；串行執行
+- `tela doctor`：GPU/sm_arch/駐留計畫/模型/ffmpeg 檢查
+
+## 與正式配方的初步 parity 疑點（待 area D 審計覆核）
+- sol_attn（ComfyUI BlockSparseAttention selection=sol-attn, τ=1.3）↔ tela Spark：不同實作，等效性未證
+- sol_vae（LBH sol-VAE int8_convrot）↔ tela vae-dec=int8（LBH 自家 convrot VAE）：tela 即 LBH-H3 系血脉？作者 Francesco Ligabue＝LBH 關聯需確認
+- SelfLift 二階段 ↔ tela 無對應旗標初步證據 → 可能 ABSENT（R05 移植候選）
+- 124 幀＝17k+5 網格 ✓（tela 文檔明列 73/124/209）；1344×768 需 multiple-of-32 ✓（1344/768 皆整除）
+
+## 輪次記錄
+### R01 源碼全面審計 — 完成（2026-12-03）
+- 環境實測 ✔ / README+LICENSE+docs/cli.md 全讀 ✔ / 基線匯入 ✔ / 权重盤點 ✔
+- 深度審計筆記四區全數完成（A 子代理後程補完寫檔）：`rd/audit/A-kernels-quant.md`、`B-accelerators.md`、`C-vram-models.md`、`D-recipe-parity-server.md`（含 file:line 引用）。
+  - SM120 判定：`gpu_caps.cu check_sm120_device` 要求 SM major==12 且 minor∈{0,2}（5060Ti=12.0 過閘）；CMake `H3_HAVE_SM120_ARCH` 僅對 arch 120/120a/120f 開啟（CMakeLists.txt:141）；CUDA 13.2+ 才編譯 `fp4gemm_sm120.cu`（CUTLASS SM120 block-scaled MMA＝原生 NVFP4 Tensor Core）。
+  - 精度路由（A 全檔覆核後**修正**先前「靜默退回」假設）：**無靜默精度 fallback**——所有 mismatch 顯式 throw（weights.cpp:595-610 載入端拒錯配、profile.cpp:79-87 決定層 throw、engine.cpp:399-402 執行期印 W4A4/W4A8/NVFP4/NVFP4A8 標籤）。`has_fp4` 硬編碼 cc==120||121；W4A4(int4 base) 在 cc≥90 被 dispatch 排除（s4x4 移除）；dense/sparse 預設 mma_fp8(cc≥89)。自足 NVFP4 ckpt 自動選 nvfp4 base 而非 nvfp4a8（options.cpp:521-527）。16GB 卡 DiT 低精度選項＝NVFP4/NVFP4A8/W4A8/INT8，engine 建議 w4a8（engine.cpp:633-638）。
+  - 功能面：Spark top-k sparse（τ 可調）、TeaCache poly3、TileShare、CUDA graph、HTTP 常駐（/render 分段計時＋KV prefix cache）、LoRA fold/branch、MultiDiffusion 分窗、TE pageable/streaming 皆存在且有 CLI/Env 開關（詳見 B/C/D 筆記）。
+  - **sm_120 加速器可用性修正（B 區）**：TileShare 僅掛 `vae-dec=int4`，而 int4 decoder 在 sm_90+ 被拒（options.cpp:507-513）→ **5060 Ti 不可用 TileShare**；CUDA Graph 全 repo 零命中＝**未實作**；TeaCache 在 6 步梯最多跳 1 步（天花板 ~17%，閾值校準於 25 步情境）；windowed 渲染強制關 step-cache（長片與步快取互斥）；Spark 6 步前 2 步必 dense、min_rows=12288（≤8MP 靜態圖實質 dense）。→ 6 步產線可用加速器僅 Spark、step-cache 單 pass、prefix/encode cache。
+  - **R05 配方缺口清單（D 區）**：sol_attn(τ=1.3) ABSENT（僅 lcm/euler/piflow，需 --knots 匯入等效 sigma 或 τ→--shift 數值對映）；sol_vae 無對應概念；初始 latent 釘選 ABSENT（僅 seed 重播，跨引擎 noise 產生器一致性待驗證）；ref 強度不可調（僅 per-picture megapixels）；:fold 在自包含 NVFP4/W4A4 ckpt 被拒 → pika-flex6 需 INT8 base+w4a8 fold 或改 :branch；幀格 17k+5（124 恰合法）、時間 latent 映射 17→5 與 ComfyUI 4k+1 不同（跨引擎 latent 時間軸不可直搬）；fps 固定 24；server sheets≤16 鍵、單請求 1 guide。
+
+### R02 Windows 原生編譯 — 完成（2026-12-03，實測證據在 `rd/logs/`）
+- 工具鏈：VS 18 Community（MSVC 14.51.36231）＋ Windows SDK 10.0.26100.0 ＋ CUDA 13.3 ＋ CMake 4.4.2 ＋ Ninja 1.13.2。
+- configure：`cmake --preset sm120` 成功（繞障：MSYS 下須顯式給 cl.exe/rc.exe/mt.exe 絕對路徑；CUDA 13 CCCL 需 `/Zc:preprocessor`，經 `-DCMAKE_CUDA_FLAGS=-Xcompiler=/Zc:preprocessor` 注入）。
+- build 65/65 全過（`rd/logs/build-sm120c.log` + `dll-link.log`：h3.dll 節點兩次 LNK1104 系 transient 檔案鎖，重試即過）：產出 `native/build/sm120/h3.exe`(27.7MB)、`h3-bench.exe`、`h3-validate.exe`、`h3.dll`、tela_w4a4、全部 test_*.exe。
+- `h3.exe --help` 正常（sfumato tela 0.3.2 abi v2）；`h3.exe doctor --json` 實測（`rd/logs/doctor.json`）：GPU cc=120 supported、16GB 預算 max_resident_blocks=50（DiT 可全駐留）、vram_free 15.2GB、驅動 13030、ffmpeg 8.1.2、音訊 VAE/影片 VAE int8 皆識別、checkpoint 六檔格式偵測正確（含 NVFP4 metadata）。
+- 「必須實際生成影片」→ 見 R03 smoke（TE 下載完即跑）。
+
+### R03 單卡最小模型驗證 — 全項 PASS（2026-12-03，smoke1+smoke2 實據）
+- **smoke1.mp4 產出 PASS**（`render_exit=0`）：h3.exe 原生引擎實生成 h264 256×256@24、22 幀、AAC 音軌（`--audio generate`）、dur 0.917s；逐幀亮度 mean≈123-129/var≈2400/無 NaN/無黑屏（ffprobe+抽幀統計）；vision 覆核 f6：場景連貫（湖面日出、光線物理自洽）、提示三要素齊備，主體白鴿於 0.06MP  smoke 尺度結構失真＝低解析煙霧可接受、R10 正式解析度復測。
+- 精度路由實據：引擎橫幅印 `int8.base.mma_fp8.mma_fp8`＋`streamed_blocks 27/50 resident`，與 A 區審計「無靜默退回、顯式標籤」一致；分段計時 enc=56.7s（TE Evict＋pageable，見 R08）/ dit=10.85s / vae=1.23s，total 84.6s。
+- CLI 坑（實測）：①prompt 必須 `--prompt <text>`；②default preset 寫死作者檔名 → 顯式 `--checkpoint`；③`--frames 13` 自動貼上 17k+5 格＝22 幀（engine 自動對齊，非 bug）。
+- 官方 TE `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` 27.1GB 已入 models/text_encoders（SHA 與 HF manifest 一致）。
+- smoke2（seed 43，同規格）**PASS＋GPU 直證**：`render_exit=0`，nvidia-smi 每 2s 取樣 150 點 → **util 峰值 100%、>50% 樣本存在、VRAM 峰值 11.8GB＜16GB**（kernel 真執行、顯存分配正確）；encode_ms=110.9s（TE pageable＋與 bench 併發搶磁碟）/sample 10.9s/decode 1.2s。→ **R03 五項驗收全 PASS**（kernel 執行✓、無靜默退回✓[顯式橫幅標籤]、GPU 記憶體✓、影片+音訊解碼✓、無 NaN/黑屏✓[抽幀統計+vision 覆核]）。
+
+### X01–X07 跨平台支線（CUDA/Vulkan/Metal/CPU 共用 C++ 核心）— 平行進行，不阻塞 P0
+- 規格立檔 `rd/XPLATFORM-ANDROID.md`（使用者 2026-12-03 指令 10 條逐條入帳；Android-P1＝單 DiT block 數值對拍 PASS，Android-P2＝最小影片生成；成果納入 AI-Phone-Worker；編譯成功≠推理成功）。
+- **X01 源碼分離審計 — 完成**（`rd/audit/E-xplatform-split.md`，子代理實測盤點 169 檔）：完全通用 C++ 僅 **23 檔(13.6%)**；CUDA 專屬＝54 .cu/.cuh＋72 個直接寫 CUDA 的 host 檔；灰色地帶 20 檔。(a) 模組化有、抽象層無——直調自由函數＋`linear.cpp kind_of(Format,Path)` switch，簽名自帶 cudaStream_t/__nv_bfloat16；唯一天然解耦縫＝C API（h3/engine.h stream 以 void* 過界）。(b) 抽 backend 介面需觸及 ~80-90 檔、五種呼叫模式。(c) **CPU fallback 完全不存在**（無 __aarch64__/NEON/#if 分支；W4A4 是 CUDA 外掛庫非 CPU 碼）。(d) CMake 阻礙集中單檔（LANGUAGES 含 CUDA、CUDAToolkit REQUIRED、無後端開關）。(e) 依賴：cublasLt 高可替代、CUTLASS headers 中、driver VMM 需等價機制、cuDNN 零使用。工作量：結構改造 1-1.5 人月＋CPU 後端 3-6 人月＝CPU 端到端 bf16/int8。三大風險：①CUDA 型別穿層汙染（全系統型別替換）②計算核心 100% 裝置化＋`--use_fast_math` 綁死 bitwise ③排程語意綁 NVIDIA driver VMM。→ **X02 設計定調**：以 C API seam 為基底做 handle 化 stream＋op 函數指標表（init 時綁定、CUDA 直通零拷貝），CPU oracle 可複用既有 `tests/l0/nvfp4_oracle.h`（quantize_host/gemm_a8_reference_host 已在 upstream）。
+
+### R04 量化四臂對拍 — 第一輪完成（dense 基線）✅ 4/4 exit 0＋標籤實測
+- 規格：1344×768、124 幀、6 步、seed 42、`--spark off`、`--audio none`、同 prompt、預設 knots/sampler、無 LoRA（純 DiT 對拍）
+- 四臂 wall（端到端，含每次重建 pageable TE）：A int8=513s（perf 291.7s，sample_ms=151.2）｜B w4a8=379s（190.0s，sample 161.5）｜C nvfp4=352s（242.9s，sample **138.6 最快**）｜D nvfp4a8=475s（230.8s，sample 175.6）
+- 引擎 quant 標籤逐臂實讀：`int8.base`／`int4.w4a8`（INT4 ckpt 自動路由 W4A8，weight=fpA/intW，與 quantize 工具 w4a4 自足匯出係兩條路）／`nvfp4.base`／`nvfp4.w4a8`＝引擎四條量化路徑全在 5060 Ti 跑通，無靜默退回
+- 顯存：resident 50/50 blocks 全駐留（int8 10.3GB、nvfp4 更省）；VRAM 全程取樣無 OOM
+- 畫質覆核（幀 60，vision 三聯圖 A|B|C）：三臂皆連貫、無色帶/無塊狀偽影/無結構崩壞；差異屬軌跡擾動（B 色調飽和偏移、C 幽靈鳥+暗塊、逐像素 mean|d| 12–20/255）→ R04 判定 **quant 維度 PASS**（正式配方一致性屬 R05）
+- 已知汙染項：TE pageable 重新 encode 每次 50–164s 抖動（熱頁快、冷頁慢）；sample_ms（純 DiT+cache）為可信速度軸
+- 第二輪完成（chain2，熱頁狀態）：A2/C2/D2 全 exit 0，標籤重抽一致（`int8.base`／`nvfp4.base`／`nvfp4.w4a8`）；**sample_ms 跨輪重複性 Δ≤0.3s**（int8 151.2/151.3、nvfp4 138.6/138.6、nvfp4a8 175.7/175.7）→ 量化速度差為真，端到端 wall 抖動源於 TE
+- 新發現：`text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream`——ODA 63GB RAM 不足以 pin 27GB TE＋12.5GB DiT，TE 走 mmap 流式，每次進程 encode 50–164s。整合階段（R06 server 常駐）是消除手段；或降低 DiT 顯存/磁盤快取方案
+- 產線映射初判：sample_ms 最快臂 C=138.6s ＞ 使用者目標 <100s；TE 常駐＋spark+sol_attn 後才有機會進 100s 內（R06/R07）
+### R05 前置盤點 — 配方等價性確認 ✅
+- `native/presets/default.txt` 即凍結配方等價物：`checkpoint=…ref2va_Pruned_v1.3_int8` + `lora=pika_h3_flex_ref2va_v1_bf16:1` + `knots=1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0`（flex6 階梯）+ `spark=on`
+- CLI 能力實讀：`--ref sheet.png:0.92mp`（多參考圖＋解析度後綴）、`--ref guide.mp4`（參考影片）、`--audio forced/generate/none`、`--lora none --lora X:1.0:branch` 多段、`--spark-topk/--spark-warmup`、`--cfg/--shift`（cli.md:98-135）
+- **配方缺口**：正式產線的 sol_attn(τ1.3)/sol_vae 在 tela repo 零命中（grep cli.md 無 sol）→ tela 加速路徑＝spark block-sparse＋knots 階梯；對拍時 ComfyUI 基線含 sol、tela 用 spark，畫質等價性屬 R10 覆核
+- 待辦：素材四件套盤點 ✅ 完成（見下）
+- 素材四件套（deleg_a552174b，全部實測路徑）：產線唯一帶參考音訊鏡 `r23p-p5`（job-1796024298833891200-3590753a，succeeded，pika-flex6-ref2v/REF2VA）：prompt「南宫晚对嘴演唱，情绪随旋律起伏，电影感」＋`character_nangong_wan.jpg`＋`rea\chorus_ref.wav`(37s/44.1k)＋成片基線 `D:\AI-Work\ODA-H3-Fastest\output\gpu0\comfyx\job-…-3590753a_00001_.mp4`(832x480/24fps/124f/5.167s/含音軌)
+- 凍結 workflow 參數實讀（ComfyX-wt-concat/recipes/pika-flex6-ref2v/comfyx-workflow.json）：1344x768/24fps/6步/seed42/cfg1.0/τ1.3/sol 加速＋latent upscaler；六權重：DiT int8_convrot、TE qwen3vl nvfp4、sol_vae int8_convrot、audio_vae fp32、upscaler fp16、flex LoRA
+- **R05 重現投遞**（proc_bac87418f3b1）：同 ckpt/LoRA(`pika_h3_flex_ref2va_v1_bf16:1`)/832x480/124f/6步/seed42/cfg1.0/`--audio forced`（chorus_ref.wav 前 5.167s 包成 guide.mp4）→ `rd/out/r05_r23p5.mp4`；成片後與基線並排 QC（角色身份/對嘴/音軌）
+- **pin 覆核翻案**：`H3_HOST_PIN_LIMIT_MB=30000` 於 pinned-6572147e build 無效（encode 127.3s≈未 pin 127.1s，log 自報 `text_d2h_pageable(low_host_ram)`+`text_evictions=1`）；先前「env honored verbatim」判定作廢 → TE 常駐需源碼級修改或 persistent server（R06/R07）
+
+### R05 正式配方相容 — 功能 PASS / 速度未達 ⚠（2026-12-03）
+- 成片 `rd/out/r05_r23p5.mp4`：h264 832x480 124f ＋ AAC 44.1k，dur 5.1667s 與產線基線逐位相同；labels `int8.base.mma_fp8.mma_fp8`（凍結 ckpt 直載）
+- 計時：wall 567s（冷啟全含）；clip 內 enc 66.9s ＋ **sample(DiT) 91.9s** ＋ decode 5.8s ＝ 195.8s。同鏡產線實測 182.2s（job JSON timestamps 07:38:18.8→07:41:21.1，ComfyUI 熱模型常駐）→ 進程冷啟＋TE 重複搬頁是主要劣於熱產線之因
+- **streamed_blocks=20/50**（R04 同 budget 為 50/50）：音訊鏈（audio VAE＋guide 解碼）擠佔 heap → 30 blocks 串流，DiT 速度被拖累；R06 調查點＝audio path 的 heap 預留策略＋vram-budget 顯式調高實驗
+- QC（vision，幀60 三聯 `qc/r05_cmp_f60.png`：ref|ComfyUI|tela）：角色身份/服裝/五官與參考圖高度一致；tela 幀**無色帶、無塊狀偽影、無結構崩壞**，清晰度細節量相當；色彩同色系僅細微冷暖偏移。註：該鏡本體＝角色轉 turnaround 排版鏡，對嘴不適用；tela 幀排版比對嘴鏡更貼 ref
+- 音軌：tela `--audio forced` 將 guide 音訊原樣 mux（mean −19.5dB）；產線為 REF2VA 生成語音（mean −16.7dB）——內容不同源但同素材， loudness 差 2.8dB 屬預期路徑差異
+- 判定：配方相容（ckpt/LoRA/ref/guide/forced-audio/6步/cfg1.0 全鏈真跑通、成片無退化）＝ **PASS**；第一階段 <100s/鏡 **未達**（壁壘依序：TE 常駐(源碼級)、audio-path heap 預留、進程常駐）
+
+### R06 加速消融 — 首轮三臂完成（2026-12-03，同 r23p-p5 鏡）
+| 臂 | 參數差異 | sample_ms(DiT) | wall | 備註 |
+|---|---|---|---|---|
+| 基線 | R05（auto） | 91.9s | 567s | streamed 20/50 |
+| E1 | `--vram-budget 15gb` | 91.8s | 518s | budget≡auto(14404MiB)；resident 27/50 |
+| E2 | `--spark off` | 91.7s | ~510s | ＝基線（見發現①） |
+| E3 | `--spark on` | **74.2s (−19%)** | 551s | vision QC：構圖/身份/色彩全一致，僅極輕微柔化 |
+
+- **發現①（重大更正）**：引擎 spark **預設關閉**（`src/plan/plan.h:25` `Variant variant = Variant::dense`；`preset` 僅在「未給 checkpoint 也未給 preset」時自動載入，`apps/h3/main.cpp:317-329`）→ 此前所有顯式 `--checkpoint` 執行 spark 從未啟用。CLI 無 `--spark` 專屬旗標但走通用 `--key value` 直通（`make.cpp:311` `k=="spark"`）；`--spark on` 即生效
+- 發現②：6 步下 block 串流懲罰≈0（resident 27 vs 30/50，sample_ms 差 <0.2s）→ vram-budget 非速度槓桿；heap_used 18.5GB>budget 14.4GB 為計量口徑（host/磁碟段計入）
+- 發現③：encode_ms 雙峰 66.9（OS 檔快鎖熱）/119–127（冷）——TE 27GB 檔的 OS cache 狀態決定；真正槓桿＝讓 TE 常驻 host pinned 或 GPU
+- 發現④：spark 有效條件 `spark_sparse_rows∈[17*tile, 16*8192]`（make.cpp:51-56），480p 在帶內、無 fallback
+- 速度現況：DiT 74.2s **已達第二階段 <80s 門檻**；單鏡全鏈 <100s 需消掉 TE load/encode（探针實驗進行中：rename-TE 強制 miss × env pin 判定）
+
+### R07 serve 常駐模式 — **第一階段 <100s/鏡 達成（93.2s）**（2026-12-03）
+命令：`h3.exe serve --models … --checkpoint <int8_convrot> --lora pika_flex:1 --spark on --port 8765`；客戶端 POST /render JSON（prompt/out/seed/cfg/steps/size/frames/audio/refs[]，媒體欄位見 `apps/h3/serve.h parse_media_fields`）
+| 請求 | 條件 | wall | encode | sample | decode |
+|---|---|---|---|---|---|
+| 冷啟動 | 服務載入 | **341s 一次性** | — | — | — |
+| r1 | 冷 OS cache＋prefix miss | 203.3s | 118.6s | 74.3s | 5.8s |
+| r2 | 同 prompt（cache hit） | **80.7s** | 0.03s | 74.1s | 5.8s |
+| r3 | **新 prompt（產線口徑）** | **93.2s** | 9.5s | 74.3s | 5.8s |
+
+- 對照：產線 P50 145s／124 幀帶 133–137s → **serve 93.2s ≈ 0.64–0.70×**；vs 本引擎 render 模式 195.8s → −52%
+- 機制：serve 載入後 TE GPU pack 進 heap（restore_ms 2–7ms）、prompt/sheet/guide/sound cache 命中、DiT resident 30/50；encode 每 request 僅 TE forward 9.5s
+- VRAM：in use 10.5/17.1 GB（health vram_free 5.1GB）→ 單卡 16GB 內可與系統共存；**ODA 本機僅一張 5060 Ti → R08 雙卡並行本機 N/A**（跨機另論）
+- QC：r2 幀 60 與產線/render 身份/服裝/構圖/色彩全一致無偽影；r3（新 prompt 特寫鏡）同一角色、生成正常（vision 覆核通過）
+- 坑：serve 在 model load 前就 bind port（載入中 health 無回應）；`H3_HOST_PIN_LIMIT_MB` 設大會把 pinned pool 吃光 → `vae encoder weights: need 360MB pinned, only 332MB available` 直接崩潰（render 模式會 fallback、serve 不會）；serve 模式不需該 env
+- 環境坑：本機 bash 的 curl 對 127.0.0.1 靜默失效（rc 騙人/無輸出），HTTP 探測改 python urllib；native ffprobe 不接受 MSYS 路徑（須 `D:/…`）
+- 判定：**serve＝正式 dispatch 整合路徑（R10 雛形），第一階段目標 PASS**
+
+## R06b 補測（2026-12-04，FACT）
+- 硬體盤點：ODA 本機 `nvidia-smi -L` 僅 1 張 RTX 5060 Ti 16GB（GPU-5e673561）。使用者 R12 雙卡前提在本機不成立 → R12 將以單卡雙常駐 worker 驗證隔離設計＋跨機(ComfyX)另議，標記 FACT/NOT_VERIFIED。
+- 產線盤點：output/gpu0/comfyx 共 1938 支 job meta；其中「古風電影/具名角色」真實鏡頭 ≈593，基準浸泡重複(a cat/aurora/cherry…×139)已標記排除。R11 資料集由子代理構建中(rd/r11/)。
+- R10 前置 FACT：原生引擎具 W4A4 載入路徑（engine.cpp `options.w4a4_weights`+act_scales 校準回調+w4a4 fold_loras；quant 事件 "W4A4"），且 apps 具 `tela quantize --in <ckpt> -o out --format int4|nvfp4 [--act-scales] [--hadamard] [--lora …]` 產量化工具 → W4A4×flex6 配方技術上可生成；逐層對拍計畫待 R06b 收尾後執行。
+- R06b-A 臂（render, --spark on --vram-budget 15gb）：rc=0，sample_ms=74542.2（對照 E3 spark-on auto 74212.3，Δ0.4%）、resident 27→streamed 21/50、prompt_ms=60963(TE 冷)、restore_ms=33960。成片 rd/out/r06b_sparkon.mp4。GPU peak/PCIe 採樣因 MSYS 路徑轉換失敗未獲（已修：改傳 C:/ 路徑）。
+- B 臂（render, --spark off --vram-budget 15gb + gpumon2 採樣）投遞中 proc_5c151172b655：目標 peak_mem/peak_util/PCIe tx-rx 總量 + budget15 上限驗證。
+- 採樣工具：scratch/gpumon2.py（nvidia-smi 2s 間隔 + pynvml PCIe throughput 累加，SIGTERM 安全落盤）。INFERENCE：pynvml GeForce PCIe counters 可用性待 B 臂實測驗證（samples tx/rx 若全 -1 即 NOT_VERIFIED，改用 stream 字節推算）。
+
