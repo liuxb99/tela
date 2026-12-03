@@ -199,46 +199,6 @@ embed_and_norm0_quant_int4_kernel(const float* __restrict__ z, int T, int H, int
   rms_norm_quant_int4_128(v, ss, row, sw.norm1, q_codes, q_scale_gn, scale_stride);
 }
 
-__global__ void __launch_bounds__(256)
-layernorm_patches_kernel(const __half* __restrict__ x, int num_patches, int rows_per_tile,
-                         const float* __restrict__ weight, const float* __restrict__ bias, __half* __restrict__ out) {
-  const int dst_row = blockIdx.x;
-  const int src_row = (dst_row / num_patches) * rows_per_tile + (dst_row % num_patches);
-  const int tid = threadIdx.x, c0 = tid * 8;
-  const uint4 xraw = reinterpret_cast<const uint4*>(x + std::size_t(src_row) * k_dec_dim)[tid];
-  const auto* xh2 = reinterpret_cast<const __half2*>(&xraw);
-  float vals[8], sum = 0.f;
-#pragma unroll
-  for (int i = 0; i < 4; ++i) {
-    const float2 f = __half22float2(xh2[i]);
-    vals[2 * i] = f.x, vals[2 * i + 1] = f.y, sum += f.x + f.y;
-  }
-
-  __shared__ float wbuf_sum[8], wbuf_var[8];
-  const float mean = block_reduce_sum_8(sum, wbuf_sum) * (1.f / float(k_dec_dim));
-
-  float var = 0.f;
-#pragma unroll
-  for (int i = 0; i < 8; ++i) {
-    const float d = vals[i] - mean;
-    var += d * d;
-  }
-  const float total_var = block_reduce_sum_8(var, wbuf_var);
-  const float rstd = rsqrtf(total_var * (1.f / float(k_dec_dim)) + k_dec_eps);
-
-  const float4 w0 = *reinterpret_cast<const float4*>(weight + c0), w1 = *reinterpret_cast<const float4*>(weight + c0 + 4);
-  const float4 b0 = *reinterpret_cast<const float4*>(bias + c0), b1 = *reinterpret_cast<const float4*>(bias + c0 + 4);
-  const float gw[8] = {w0.x, w0.y, w0.z, w0.w, w1.x, w1.y, w1.z, w1.w};
-  const float gb[8] = {b0.x, b0.y, b0.z, b0.w, b1.x, b1.y, b1.z, b1.w};
-  uint4 ovec;
-  auto* oh2 = reinterpret_cast<__half2*>(&ovec);
-#pragma unroll
-  for (int i = 0; i < 4; ++i)
-    oh2[i] = __float22half2_rn({fmaf((vals[2 * i] - mean) * rstd, gw[2 * i], gb[2 * i]),
-                                fmaf((vals[2 * i + 1] - mean) * rstd, gw[2 * i + 1], gb[2 * i + 1])});
-  reinterpret_cast<uint4*>(out + std::size_t(dst_row) * k_dec_dim)[tid] = ovec;
-}
-
 __global__ void unpatchify_kept_fp16_kernel(const float* __restrict__ proj, const float* __restrict__ bias,
                                             const int* __restrict__ kept_frames, int kept_count, int n_tiles, int T,
                                             int H, int W, __half* __restrict__ out, int t_off, int t_cnt) {
@@ -463,6 +423,39 @@ tileshare_blend_norm_quant_kernel(TileShareBlend blend, bool is_last, std::uint8
   else rms_norm_convrot_quant_int8(v, ss, row_s, blend.norm_w, q8, s8);
 }
 
+__device__ __forceinline__ __half normalize_fp16(__half x, int c) {
+  constexpr float mean[3] = {k_imagenet_mean[0], k_imagenet_mean[1], k_imagenet_mean[2]};
+  constexpr float stdv[3] = {k_imagenet_std[0], k_imagenet_std[1], k_imagenet_std[2]};
+  __half v = __hmul(__hadd(x, __float2half_rn(1.f)), __float2half_rn(0.5f));
+  return __hdiv(__hsub(v, __float2half_rn(mean[c])), __float2half_rn(stdv[c]));
+}
+
+template <bool IsModelIn>
+__global__ void extract_tiles_kernel(const void* __restrict__ raw_src, int valid_t, int height, int width,
+                                     const TileCoord* __restrict__ coords, int count, int d, int th, int tw,
+                                     __half* __restrict__ out) {
+  const std::size_t idx = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (idx >= std::size_t(count) * d * th * tw) return;
+  const int x = int(idx % tw);
+  std::size_t rem = idx / tw;
+  const int y = int(rem % th);
+  rem /= th;
+  const int t = int(rem % d), b = int(rem / d);
+  const int src_t = t < valid_t ? t : (valid_t - 1), src_y = coords[b].y0 + y, src_x = coords[b].x0 + x;
+  __half* dst = out + idx * k_rgb_channels;
+  if constexpr (!IsModelIn) {
+    const auto* p = static_cast<const std::uint8_t*>(raw_src) +
+                    ((std::size_t(src_t) * height + src_y) * width + src_x) * k_rgb_channels;
+    for (int c = 0; c < k_rgb_channels; ++c)
+      dst[c] = normalize_fp16(__float2half_rn(float(p[c]) / 255.f * 2.f - 1.f), c);
+  } else {
+    const auto* src = static_cast<const __half*>(raw_src);
+    const std::size_t plane = std::size_t(valid_t) * height * width;
+    const std::size_t pos = (std::size_t(src_t) * height + src_y) * width + src_x;
+    for (int c = 0; c < k_rgb_channels; ++c) dst[c] = normalize_fp16(src[c * plane + pos], c);
+  }
+}
+
 }
 
 void launch_build_rope(int B, int T, int H, int W, float2* rope, std::int32_t* segs, cudaStream_t stream) {
@@ -486,12 +479,6 @@ void launch_embed_norm0_quant_int4(const float* z, int B, int T, int H, int W, b
   const int total_rows = B * (T * H * W + k_dec_suffix_tokens);
   embed_and_norm0_quant_int4_kernel<<<total_rows, 256, 0, stream>>>(
       z, T, H, W, apply_post_quant, sw, x_out, q_codes, q_scale_gn, scale_stride);
-  CUDA_CHECK(cudaGetLastError());
-}
-
-void launch_layernorm_patches(const __half* x, int total_patches, int num_patches, int rows_per_tile,
-                              const float* weight, const float* bias, __half* out, cudaStream_t stream) {
-  layernorm_patches_kernel<<<total_patches, 256, 0, stream>>>(x, num_patches, rows_per_tile, weight, bias, out);
   CUDA_CHECK(cudaGetLastError());
 }
 
@@ -560,6 +547,20 @@ void launch_denorm_pack_tiles(const float* latent, const float* mean, const floa
   const std::size_t n = std::size_t(B) * k_latent_channels * ct * th_lat * tw_lat;
   denorm_pack_tiles_kernel<<<blocks_for(n, 256), 256, 0, stream>>>(
       latent, mean, stdv, tile_yx, B, t_src, t0_lat, ct, h_lat, w_lat, th_lat, tw_lat, dev_z);
+  CUDA_CHECK(cudaGetLastError());
+}
+
+void launch_extract_tiles(const void* raw_src, bool is_model_in, int valid_t, int height, int width,
+                          const TileCoord* coords, int count, int d, int th, int tw, __half* out,
+                          cudaStream_t stream) {
+  const std::size_t elems = std::size_t(count) * d * th * tw;
+  if (is_model_in) {
+    extract_tiles_kernel<true><<<blocks_for(elems, 256), 256, 0, stream>>>(
+        raw_src, valid_t, height, width, coords, count, d, th, tw, out);
+  } else {
+    extract_tiles_kernel<false><<<blocks_for(elems, 256), 256, 0, stream>>>(
+        raw_src, valid_t, height, width, coords, count, d, th, tw, out);
+  }
   CUDA_CHECK(cudaGetLastError());
 }
 
