@@ -73,7 +73,6 @@ inline void gate_slice(const linear::Gate& gate, const __nv_bfloat16* delta, int
   detail::gate_slice(gate, delta, row_begin, row_count, width, stream);
 }
 
-std::size_t branch_scratch_bytes(std::span<const Factors> factors, int rows);
 std::size_t branch_scratch_bytes(std::span<const Factors> factors, int rows, int cols,
                                  linear::Input input = linear::Input::plain, bool gated = true);
 void branch(std::span<const Factors> factors, linear::Input input, const __nv_bfloat16* x, int rows, int cols,

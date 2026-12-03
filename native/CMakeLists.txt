@@ -114,7 +114,7 @@ add_library(h3_nn STATIC
 target_link_libraries(h3_nn PUBLIC h3_kernels h3_lora)
 
 h3_library(h3_model src/models/dit/*.cpp src/models/dit/*.cu)
-target_link_libraries(h3_model PUBLIC h3_gpu h3_plan h3_lora)
+target_link_libraries(h3_model PUBLIC h3_gpu h3_plan h3_lora h3_nn)
 target_include_directories(h3_model SYSTEM PRIVATE third_party)  # nlohmann/json, for PDD config metadata
 
 h3_library(h3_engine src/engine/*.cpp)

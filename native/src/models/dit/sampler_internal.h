@@ -5,9 +5,24 @@
 
 #include <cuda_runtime.h>
 
+#include <cstddef>
 #include <vector>
 
 namespace h3::model::detail {
+
+struct DitScratchBytes {
+  std::size_t attn_scratch = 0;
+  std::size_t out_scratch = 0;
+  std::size_t mlp_scratch = 0;
+  std::size_t attn_ws = 0;
+  int swiglu_chunk = mlp_rows;
+  int qkv_chunk = 0;
+  bool needs_full_y = false;
+};
+
+DitScratchBytes measure_dit_scratch(const Model& model, int rows, int text, int ref_rows,
+                                    const plan::Settings& attention, const layout::Layout& layout,
+                                    const layout::Layout* layout_uncond);
 
 StepKind step_kind_of(Sampler sampler);
 int text_rows(const Request& request);

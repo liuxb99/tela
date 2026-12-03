@@ -1,6 +1,8 @@
 #pragma once
 
 #include "core/math.h"
+#include "core/pinned_uploader.h"
+#include "core/safetensors.h"
 #include "kernels/linear/calibrate_int4.h"
 #include "models/dit/hessian_capture.h"
 #include "models/dit/model.h"
@@ -23,15 +25,13 @@ namespace h3::model::detail {
 
 inline constexpr std::string_view root = "model.diffusion_model.";
 
-class PinnedUploader;
-
 struct Load {
   const std::filesystem::path& path;
   const Safetensors& file;
   const lora::Stack& stack;
   Heap& heap;
   cudaStream_t stream;
-  PinnedUploader* uploader = nullptr;
+  ::h3::PinnedUploader* uploader = nullptr;
   std::string_view root = detail::root;
   const std::filesystem::path* overlay_path = nullptr;
   const Safetensors* overlay = nullptr;
@@ -66,14 +66,10 @@ std::string_view detect_overlay_root(const Safetensors& file);
 std::string strip_diffusion_prefix(std::string_view key);
 Load make_load(const std::filesystem::path& checkpoint, const Safetensors& file, const lora::Stack& stack,
                Heap& heap, cudaStream_t stream, const std::filesystem::path& adapter_overlay,
-               std::optional<Safetensors>& overlay_owner, PinnedUploader* uploader = nullptr);
+               std::optional<Safetensors>& overlay_owner, ::h3::PinnedUploader* uploader = nullptr);
 ResolvedTensor resolve_tensor(const Load& l, std::string_view rel_name, bool count_hit = true);
 bool has_tensor(const Load& l, std::string_view rel_name);
 
-const TensorView& expect(const Safetensors& file, const std::filesystem::path& path, const std::string& name,
-                         Dtype dtype, const std::vector<std::int64_t>& shape);
-const TensorView& expect_float(const Safetensors& file, const std::filesystem::path& path, const std::string& name,
-                               const std::vector<std::int64_t>& shape);
 void upload(const Load& l, void* to, const void* from, std::size_t bytes);
 void drain_uploader(const Load& l);
 
@@ -81,7 +77,7 @@ template <class T>
 const T* upload(const Load& l, const std::string& name, const std::vector<std::int64_t>& shape) {
   constexpr Dtype target_dtype = std::is_same_v<T, float> ? Dtype::f32 : Dtype::bf16;
   const ResolvedTensor res = resolve_tensor(l, name);
-  const TensorView& view = expect_float(*res.file, *res.path, res.name, shape);
+  const TensorView& view = ::h3::expect_float(*res.file, res.name, shape);
   std::size_t count = 1;
   for (std::int64_t d : shape) count *= static_cast<std::size_t>(d);
   const std::size_t bytes = count * sizeof(T);
@@ -128,13 +124,11 @@ int load_dit_blocks(Model& model, Load& l, Heap& scratch, std::size_t effective_
                                             scratch_full, scratch_full + round_up(max_block_raw, gran));
   on_plan_fn(resident);
   std::byte* stage_buf = nullptr;
-  if (resident < block_count) {
-    model.heap.reserve_host(total_logical);
-    stage_buf = static_cast<std::byte*>(scratch.alloc(max_block_raw, 256));
-  }
+  if (resident < block_count) stage_buf = static_cast<std::byte*>(scratch.alloc(max_block_raw, 256));
   for (int i = 0; i < block_count; ++i) {
     model.heap.align_granularity();
     w.block_offset[i] = model.heap.used();
+    if (i == resident) model.heap.reserve_host(total_logical, w.block_offset[i]);
     if (i >= resident) {
       l.block_stage = stage_buf;
       l.block_base_offset = w.block_offset[i];

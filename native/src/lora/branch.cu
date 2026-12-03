@@ -345,18 +345,6 @@ std::size_t branch_scratch_bytes(std::span<const Factors> factors, int rows, int
   return l.act_bytes + l.mid_bytes + detail::kBlasWsBytes;
 }
 
-std::size_t branch_scratch_bytes(std::span<const Factors> factors, int rows) {
-  if (factors.empty() || rows <= 0) return 0;
-  int max_rank = 0;
-  for (const Factors& f : factors) max_rank = std::max(max_rank, f.rank);
-  if (max_rank <= 0) return 0;
-  const std::size_t act_bytes =
-      round_up(std::size_t(std::min(rows, kSwigluStrip)) * (model::ffn + model::hidden) * sizeof(__nv_bfloat16), kAlign);
-  const std::size_t mid_bytes =
-      round_up(std::size_t(std::min(rows, kPlainStrip)) * std::size_t(max_rank) * sizeof(__nv_bfloat16), kAlign);
-  return act_bytes + mid_bytes + detail::kBlasWsBytes;
-}
-
 void branch(std::span<const Factors> factors, linear::Input input, const __nv_bfloat16* x, int rows, int cols,
             __nv_bfloat16* y, void* scratch, cudaStream_t stream) {
   run_branch(factors, input, x, rows, cols, y, nullptr, scratch, stream);

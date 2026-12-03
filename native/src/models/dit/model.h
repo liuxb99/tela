@@ -10,6 +10,7 @@
 #include "layout/layout.h"
 #include "lora/lora.h"
 #include "lora/ref_branch.h"
+#include "models/dit/sampler_steps.h"
 #include "plan/plan.h"
 
 #include <cuda_bf16.h>
@@ -123,7 +124,6 @@ struct Latents {
 };
 
 struct Buffers {
-
   Latents latents;
   __nv_bfloat16* text_states = nullptr;
   float *cond_video = nullptr, *cond_audio = nullptr;
@@ -145,12 +145,14 @@ struct Buffers {
 
   __nv_bfloat16* h = nullptr;
   float *video_rows = nullptr, *audio_rows = nullptr;
-  __nv_bfloat16 *h1 = nullptr, *qkv = nullptr, *attn = nullptr, *y = nullptr, *h2 = nullptr, *fc1 = nullptr;
-  void *codes_qkv = nullptr, *codes_out = nullptr, *codes_fc1 = nullptr, *codes_fc2 = nullptr;
+  __nv_bfloat16 *attn = nullptr, *y = nullptr;
   float *adaln = nullptr, *head_adaln = nullptr, *head_rows = nullptr;
-  void *attn_workspace = nullptr, *plan_scratch = nullptr, *branch_scratch = nullptr, *ref_branch_scratch = nullptr;
-  void* stream_ring = nullptr;
-  std::size_t attn_workspace_bytes = 0;
+  void *attn_scratch = nullptr, *out_scratch = nullptr, *mlp_scratch = nullptr;
+  void *plan_scratch = nullptr, *ref_branch_scratch = nullptr, *stream_ring = nullptr;
+  std::size_t attn_scratch_bytes = 0;
+  std::size_t out_scratch_bytes = 0;
+  std::size_t mlp_scratch_bytes = 0;
+  std::size_t attn_ws_bytes = 0;
   int swiglu_chunk = mlp_rows;
   int qkv_chunk = 0;
   int qkv_cfg_branch = 0;
@@ -165,9 +167,7 @@ struct Buffers {
 
 struct Progress {
   void* ctx = nullptr;
-
   void (*on_block)(void* ctx, int step, int steps, int block, int blocks, cudaStream_t stream) = nullptr;
-
   void (*on_step_x0)(void* ctx, int step, int steps, const float* denoised, bool is_device,
                      int video_t, int video_h, int video_w, double step_ms, cudaStream_t stream) = nullptr;
 };
@@ -250,8 +250,6 @@ struct Modulation {
 };
 Modulation assign_modulation(const Request& request, float sigma);
 
-float shift_sigma(float sigma, float from, float to);
-
 void run_refiner(Model& model, const __nv_bfloat16* states, int rows, __nv_bfloat16* text, cudaStream_t stream);
 
 Block rebase_block(const Block& src, std::uintptr_t old_base, std::uintptr_t new_base);
@@ -260,12 +258,6 @@ void run_block(Model& model, const Block& block, const plan::Position& at, const
                const plan::Settings& attention, __nv_bfloat16* h, cudaStream_t stream);
 void run_block(Model& model, const plan::Position& at, const Modulation& mod, const plan::Settings& attention,
                __nv_bfloat16* h, cudaStream_t stream);
-
-void run_linear(const Model& model, linear::Format format, const linear::Weight& w, std::span<const lora::Factors> branch,
-                const __nv_bfloat16* x, int rows, void* codes, __nv_bfloat16* y, cudaStream_t stream);
-void run_mlp(const Model& model, linear::Format format, const linear::Weight& fc1, const linear::Weight& fc2,
-             std::span<const lora::Factors> fc1_branch, std::span<const lora::Factors> fc2_branch,
-             const __nv_bfloat16* x, int rows, __nv_bfloat16* y, cudaStream_t stream);
 
 void evaluate(Model& model, const Request& request, int step, const plan::Settings& attention, const float* x_in,
               float* denoised, cudaStream_t stream);
