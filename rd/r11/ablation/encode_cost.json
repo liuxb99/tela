@@ -1,0 +1,20 @@
+[
+ {
+  "tag": "E_full80",
+  "chars": 573,
+  "http": 200,
+  "wall_s": 254.9,
+  "encode_ms": 160060,
+  "dit_ms": 79208,
+  "hit": true
+ },
+ {
+  "tag": "F_shot02_full",
+  "chars": 1192,
+  "http": 200,
+  "wall_s": 224.1,
+  "encode_ms": 127090,
+  "dit_ms": 78679,
+  "hit": false
+ }
+]

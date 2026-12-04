@@ -1,0 +1,50 @@
+[
+ {
+  "tag": "A_cold_none",
+  "audio": "none",
+  "refs": 1,
+  "http": 200,
+  "wall_s": 226.4,
+  "encode_ms": 131471.0282,
+  "dit_ms": 76776.5009765625,
+  "sample_ms": 78172.5012,
+  "decode_ms": 5830.5425,
+  "cache_hit": false
+ },
+ {
+  "tag": "B_cold_forced",
+  "audio": "forced",
+  "refs": 2,
+  "http": 200,
+  "wall_s": 221.5,
+  "encode_ms": 124364.8147,
+  "dit_ms": 78966.8955078125,
+  "sample_ms": 80258.9361,
+  "decode_ms": 5824.6363,
+  "cache_hit": false
+ },
+ {
+  "tag": "C_hit_none",
+  "audio": "none",
+  "refs": 1,
+  "http": 200,
+  "wall_s": 210.3,
+  "encode_ms": 120179.0914,
+  "dit_ms": 76325.8408203125,
+  "sample_ms": 77563.9421,
+  "decode_ms": 5821.1906,
+  "cache_hit": false
+ },
+ {
+  "tag": "D_hit_forced",
+  "audio": "forced",
+  "refs": 2,
+  "http": 200,
+  "wall_s": 209.2,
+  "encode_ms": 111961.5527,
+  "dit_ms": 79016.96484375,
+  "sample_ms": 80263.6519,
+  "decode_ms": 5825.8235,
+  "cache_hit": false
+ }
+]

@@ -1,0 +1,11 @@
+01 http=200 wall=138.29s resp_ms=138254.616 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.167, 'audio': 'aac'} ok=True
+02 http=200 wall=214.33s resp_ms=214320.7674 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.167, 'audio': 'aac'} ok=True
+03 http=200 wall=207.62s resp_ms=207601.6437 verify={'nb_frames': '107', 'w': 832, 'h': 480, 'duration_s': 4.459, 'audio': 'aac'} ok=True
+04 http=200 wall=213.62s resp_ms=213588.4882 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.167, 'audio': 'aac'} ok=True
+05 http=200 wall=243.91s resp_ms=243880.0576 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.167, 'audio': 'aac'} ok=True
+06 http=200 wall=161.78s resp_ms=161755.7877 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.167, 'audio': 'aac'} ok=True
+07 http=200 wall=216.91s resp_ms=216897.3627 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.167, 'audio': 'aac'} ok=True
+08 http=200 wall=272.38s resp_ms=272371.0339 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.167, 'audio': 'aac'} ok=True
+09 http=200 wall=210.71s resp_ms=210681.5055 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.166667, 'audio': None} ok=True
+10 http=200 wall=211.97s resp_ms=211949.5807 verify={'nb_frames': '124', 'w': 832, 'h': 480, 'duration_s': 5.166667, 'audio': None} ok=True
+summary: {"shots": 10, "fail_count": 0, "median_wall_s": 212.79500000000002, "p95_wall_s": 259.5685, "median_resp_ms": 212769.03444999998}

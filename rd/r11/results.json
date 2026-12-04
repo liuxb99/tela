@@ -1,0 +1,271 @@
+{
+ "summary": {
+  "shots": 10,
+  "fail_count": 0,
+  "median_wall_s": 212.79500000000002,
+  "p95_wall_s": 259.5685,
+  "median_resp_ms": 212769.03444999998
+ },
+ "results": [
+  {
+   "idx": 1,
+   "job_id": "job-1795756465806436700-4216d88e",
+   "audio": "forced",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 138.29,
+   "resp_elapsed_ms": 138254.616,
+   "timing": {
+    "encode_ms": 46822.2577,
+    "dit_ms": 79248.0732421875,
+    "sample_ms": 80610.6752,
+    "decode_ms": 5822.1516,
+    "pack_ms": 154.5761
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/01_job-1795756465806436/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.167,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 2,
+   "job_id": "job-1795900512377323800-4640baa0",
+   "audio": "forced",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 214.33,
+   "resp_elapsed_ms": 214320.7674,
+   "timing": {
+    "encode_ms": 123709.1132,
+    "dit_ms": 78690.1865234375,
+    "sample_ms": 79979.4137,
+    "decode_ms": 5819.5156,
+    "pack_ms": 134.2477
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/02_job-1795900512377323/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.167,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 3,
+   "job_id": "job-1795761321166265100-b9f8c3f2",
+   "audio": "forced",
+   "frames_req": 107,
+   "http_code": 200,
+   "wall_s": 207.62,
+   "resp_elapsed_ms": 207601.6437,
+   "timing": {
+    "encode_ms": 126613.1409,
+    "dit_ms": 69916.69140625,
+    "sample_ms": 71207.3406,
+    "decode_ms": 5111.512,
+    "pack_ms": 120.0021
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/03_job-1795761321166265/out_r11.mp4",
+   "verify": {
+    "nb_frames": "107",
+    "w": 832,
+    "h": 480,
+    "duration_s": 4.459,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 4,
+   "job_id": "job-1795930581397765300-a0f8e4cf",
+   "audio": "forced",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 213.62,
+   "resp_elapsed_ms": 213588.4882,
+   "timing": {
+    "encode_ms": 122803.5395,
+    "dit_ms": 78688.265625,
+    "sample_ms": 79912.6801,
+    "decode_ms": 5817.6057,
+    "pack_ms": 153.247
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/04_job-1795930581397765/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.167,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 5,
+   "job_id": "job-1795154003846693700-79513a40",
+   "audio": "forced",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 243.91,
+   "resp_elapsed_ms": 243880.0576,
+   "timing": {
+    "encode_ms": 151705.75400000002,
+    "dit_ms": 79717.9033203125,
+    "sample_ms": 80971.862,
+    "decode_ms": 5829.6862,
+    "pack_ms": 158.3092
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/05_job-1795154003846693/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.167,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 6,
+   "job_id": "job-1795101692571716900-0b42743a",
+   "audio": "forced",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 161.78,
+   "resp_elapsed_ms": 161755.7877,
+   "timing": {
+    "encode_ms": 71088.4414,
+    "dit_ms": 78479.6171875,
+    "sample_ms": 79777.1396,
+    "decode_ms": 5828.248,
+    "pack_ms": 151.5757
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/06_job-1795101692571716/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.167,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 7,
+   "job_id": "job-1795135861169233200-6674d433",
+   "audio": "forced",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 216.91,
+   "resp_elapsed_ms": 216897.3627,
+   "timing": {
+    "encode_ms": 125157.6778,
+    "dit_ms": 79010.6220703125,
+    "sample_ms": 80350.2763,
+    "decode_ms": 5830.6293,
+    "pack_ms": 140.4875
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/07_job-1795135861169233/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.167,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 8,
+   "job_id": "job-1795489962975559500-25457106",
+   "audio": "forced",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 272.38,
+   "resp_elapsed_ms": 272371.0339,
+   "timing": {
+    "encode_ms": 182245.94290000002,
+    "dit_ms": 78038.4716796875,
+    "sample_ms": 79273.0233,
+    "decode_ms": 5819.8358,
+    "pack_ms": 140.6943
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/08_job-1795489962975559/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.167,
+    "audio": "aac"
+   },
+   "ok": true
+  },
+  {
+   "idx": 9,
+   "job_id": "job-1795053291999518500-ac9a309f",
+   "audio": "none",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 210.71,
+   "resp_elapsed_ms": 210681.5055,
+   "timing": {
+    "encode_ms": 123695.60819999999,
+    "dit_ms": 75070.53125,
+    "sample_ms": 76270.4206,
+    "decode_ms": 5821.1942,
+    "pack_ms": 182.8622
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/09_job-1795053291999518/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.166667,
+    "audio": null
+   },
+   "ok": true
+  },
+  {
+   "idx": 10,
+   "job_id": "job-1795616188050212000-b7e6d72a",
+   "audio": "none",
+   "frames_req": 124,
+   "http_code": 200,
+   "wall_s": 211.97,
+   "resp_elapsed_ms": 211949.5807,
+   "timing": {
+    "encode_ms": 124881.3609,
+    "dit_ms": 75163.787109375,
+    "sample_ms": 76489.4471,
+    "decode_ms": 5816.3591,
+    "pack_ms": 141.9812
+   },
+   "note": "",
+   "out": "D:/AI-Design/tela-native/rd/r11/shots/10_job-1795616188050212/out_r11.mp4",
+   "verify": {
+    "nb_frames": "124",
+    "w": 832,
+    "h": 480,
+    "duration_s": 5.166667,
+    "audio": null
+   },
+   "ok": true
+  }
+ ]
+}

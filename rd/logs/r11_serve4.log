@@ -1,0 +1,108 @@
+dit_load budget_mib=14404 refiner=pinned resident=27/50 heap_mapped_mib=10046.0 heap_used_mib=18555.6
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+video_vae loaded ViT3DDecoder file=minimax_h3_video_vae_int8_convrot.safetensors prec=int8
+  . : = +###   sfumato - tela v0.3.2  ready in 351.8 s
+   : = +####   gpu        RTX 5060 Ti (sm_120, 17.1 GB) | int8.base.mma_fp8.mma_fp8
+  . : = +###   weights    minimax_h3_ref2va_pruned_int8_convrot | 19.5 GB streamed (27/50)
+   : = +####   LoRAs      pika_h3_flex_ref2va_v1_bf16 1.0 fold
+  . : = +###   attention  Spark fidelity | top-k 20 % | 2 dense steps
+               memory     10.5 GB of 17.1 GB in use | arena 0.0 GB
+tela serve: listening on 127.0.0.1:8765 gpu=RTX 5060 Ti ready_s=351.80
+text_encoder prefix=miss
+cache prompt=miss sheet=miss guide=miss sound=miss
+text_encoder prefix=hit
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2242.3 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=131206.3 sheet_ms=248.5 guide_ms=0.0 sound_ms=0.0 pack_ms=143.6 restore_ms=976.3 sample_ms=78172.5 decode_ms=5830.5
+render · render · 5.2 s at 0.38 MP · 223.7 s (DiT 78.0 · encode 131.5 · decode 5.8 · other 8.4) · 43.3 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=1 streamed_blocks=17/50 overlap_encode=OFF enc=131.47s dit=78.01s vae=5.83s total=223.67s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (decode_vram)
+text_encoder prefix=hit
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+cache prompt=miss sheet=hit guide=hit sound=miss
+text_encoder prefix=hit
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2290.2 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=122205.7 sheet_ms=0.0 guide_ms=0.0 sound_ms=2118.1 pack_ms=142.3 restore_ms=184.5 sample_ms=80258.9 decode_ms=5824.6
+render · render · 5.2 s at 0.38 MP · 214.1 s (DiT 80.0 · encode 124.4 · decode 5.8 · other 3.8) · 41.4 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=1 streamed_blocks=17/50 overlap_encode=OFF enc=124.36s dit=80.04s vae=5.82s total=214.08s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (decode_vram); text_weights_unpinned(x1: host_ram_budget_mmap)
+text_encoder prefix=hit
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+cache prompt=miss sheet=hit guide=hit sound=miss
+text_encoder prefix=hit
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2242.3 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=120144.3 sheet_ms=0.0 guide_ms=0.0 sound_ms=0.1 pack_ms=145.6 restore_ms=511.6 sample_ms=77563.9 decode_ms=5821.2
+render · render · 5.2 s at 0.38 MP · 207.5 s (DiT 77.4 · encode 120.2 · decode 5.8 · other 4.1) · 40.2 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=2 streamed_blocks=17/50 overlap_encode=OFF enc=120.18s dit=77.42s vae=5.82s total=207.52s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=2 (ensure_vram); text_weights_unpinned(x1: host_ram_budget_mmap)
+text_encoder prefix=hit
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+cache prompt=miss sheet=hit guide=hit sound=miss
+text_encoder prefix=hit
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2290.2 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=109833.4 sheet_ms=0.0 guide_ms=0.0 sound_ms=2068.3 pack_ms=132.2 restore_ms=189.0 sample_ms=80263.7 decode_ms=5825.8
+render · render · 5.2 s at 0.38 MP · 201.7 s (DiT 80.1 · encode 112.0 · decode 5.8 · other 3.8) · 39.0 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=1 streamed_blocks=17/50 overlap_encode=OFF enc=111.96s dit=80.08s vae=5.83s total=201.69s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (decode_vram); text_weights_unpinned(x1: host_ram_budget_mmap)
+cache prompt=hit sheet=hit guide=hit sound=hit
+text_encoder prefix=hit
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2290.2 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=160045.8 sheet_ms=0.0 guide_ms=0.0 sound_ms=0.0 pack_ms=147.2 restore_ms=181.3 sample_ms=80539.4 decode_ms=5822.6
+render · render · 5.2 s at 0.38 MP · 250.0 s (DiT 80.3 · encode 160.1 · decode 5.8 · other 3.9) · 48.4 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=1 streamed_blocks=17/50 overlap_encode=OFF enc=160.06s dit=80.28s vae=5.82s total=250.02s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (decode_vram); text_weights_unpinned(x1: host_ram_budget_mmap)
+text_encoder prefix=miss
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+cache prompt=miss sheet=miss guide=hit sound=miss
+text_encoder prefix=hit
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2284.7 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=123968.0 sheet_ms=198.3 guide_ms=0.0 sound_ms=1977.0 pack_ms=141.6 restore_ms=181.0 sample_ms=80005.1 decode_ms=5827.6
+render · render · 5.2 s at 0.38 MP · 217.0 s (DiT 79.8 · encode 127.1 · decode 5.8 · other 4.3) · 42.0 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=1 streamed_blocks=17/50 overlap_encode=OFF enc=127.09s dit=79.77s vae=5.83s total=216.95s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (decode_vram); text_weights_unpinned(x1: host_ram_budget_mmap)
+text_encoder prefix=miss
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+cache prompt=miss sheet=miss guide=hit sound=miss
+text_encoder prefix=hit
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2122.0 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=105126.9 sheet_ms=0.2 guide_ms=0.0 sound_ms=0.1 pack_ms=137.5 restore_ms=330.7 sample_ms=35696.4 decode_ms=5790.2
+render · render · 5.2 s at 0.38 MP · 150.6 s (DiT 35.6 · encode 105.2 · decode 5.8 · other 4.0) · 29.1 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=2 streamed_blocks=17/50 overlap_encode=OFF enc=105.16s dit=35.62s vae=5.79s total=150.55s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=2 (ensure_vram); text_weights_unpinned(x1: host_ram_budget_mmap)
+text_encoder prefix=miss
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
+cache prompt=miss sheet=miss guide=hit sound=miss
+text_encoder prefix=hit
+codecs evicted text_encoder after encode
+dit_stream resident=33/50 streamed=17 ring_mib=739.2 arena_mib=2237.0 heap_mib=12266.0
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=121577.8 sheet_ms=196.4 guide_ms=0.0 sound_ms=1912.7 pack_ms=140.8 restore_ms=186.2 sample_ms=78660.6 decode_ms=5823.1
+render · render · 5.2 s at 0.38 MP · 213.1 s (DiT 78.5 · encode 124.6 · decode 5.8 · other 4.3) · 41.3 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=OFF(mode) mlp_gate=ON text_evictions=1 heap_parks=1 streamed_blocks=17/50 overlap_encode=OFF enc=124.58s dit=78.47s vae=5.82s total=213.13s
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (decode_vram); text_weights_unpinned(x1: host_ram_budget_mmap)
+cache prompt=hit sheet=hit guide=hit sound=hit
+text_encoder prefix=hit
+[tela:perf] event=text_weights_pin_fallback reason=host_ram_budget impact=mmap_stream
+text_weights host=mmap gb=25.59 slot_mb=465.3 pieces=53
