@@ -1,0 +1,10 @@
+DRY w101 t= 192.4 dir D:\AI-Design\tela-native\rd\r14\windows\w03\w101 clip False motion False guide False tela False
+DRY w102 t= 197.6 dir D:\AI-Design\tela-native\rd\r14\windows\w03\w102 clip False motion False guide False tela False
+DRY w103 t= 202.8 dir D:\AI-Design\tela-native\rd\r14\windows\w03\w103 clip False motion False guide False tela False
+[sched] acquire 21 rc 0 ACQUIRED task 21 vram_free=1.05GB ram_free=17.15GB
+w101 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w101 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\w101\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 106.3}
+w101 json {'frames': 124}
+w101 ERROR RuntimeError("guide missing after blender run:\n00:14.516  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0108.png'\n00:14.594  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0109.png'\n00:14.672  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0110.png'\n00:14.750  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0111.png'\n00:14.844  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\
+[sched] acquire 22 rc 0 ACQUIRED task 22 vram_free=7.97GB ram_free=10.59GB
+w101 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}

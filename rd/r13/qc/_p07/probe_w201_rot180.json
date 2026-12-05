@@ -1,0 +1,28 @@
+{
+ "guide": {
+  "frames": 124,
+  "det_orig": 0.484,
+  "det_with_180_retry": 0.5,
+  "recovered_frames": [
+   14,
+   30
+  ],
+  "n_recovered": 2
+ },
+ "clip": {
+  "frames": 124,
+  "det_orig": 0.685,
+  "det_with_180_retry": 0.75,
+  "recovered_frames": [
+   19,
+   61,
+   77,
+   78,
+   79,
+   117,
+   120,
+   121
+  ],
+  "n_recovered": 8
+ }
+}

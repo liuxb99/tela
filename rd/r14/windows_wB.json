@@ -1,0 +1,170 @@
+{
+ "tag": "wB",
+ "src": "D:\\AI-Design\\mp4\\oda\\repro-spider-20261119\\source.mp4",
+ "frames": 124,
+ "size": "1344x768",
+ "windows": [
+  {
+   "name": "w401",
+   "idx": 401,
+   "t": 89.0,
+   "stages": {
+    "cut": {
+     "w": 1280,
+     "h": 720,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": true
+    },
+    "mocap": {
+     "pt": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w401\\gvhmr\\clip\\hmr4d_results.pt",
+     "wall_s": 89.2
+    },
+    "json": {
+     "frames": 124
+    },
+    "guide": {
+     "w": 1344,
+     "h": 768,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": false
+    },
+    "tela": {
+     "w": 1344,
+     "h": 768,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": true
+    }
+   },
+   "errors": [],
+   "mocap_s": 89.2,
+   "motion_frames": 124,
+   "guide_probe": {
+    "w": 1344,
+    "h": 768,
+    "frames": "124",
+    "dur": 5.167,
+    "has_audio": false
+   },
+   "tela_s": 352.2,
+   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15826.2546,\"dit_ms\":197101.337890625,\"encode_ms\":133868.9818,\"frames\":124,\"height\":768,\"io_ms\":2112.3271999999997,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wB\\\\w401\\\\tela_w401_wB.mp4\",\"pack_ms\":340.0922,\"restore_ms\":38.3299,\"sample_ms\":197992.1694,\"wall_ms\":352114.3687,\"width\":1344}",
+   "tela_probe": {
+    "w": 1344,
+    "h": 768,
+    "frames": "124",
+    "dur": 5.167,
+    "has_audio": true
+   }
+  },
+  {
+   "name": "w402",
+   "idx": 402,
+   "t": 94.166667,
+   "stages": {
+    "cut": {
+     "w": 1280,
+     "h": 720,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": true
+    },
+    "mocap": {
+     "pt": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\gvhmr\\clip\\hmr4d_results.pt",
+     "wall_s": 82.8
+    },
+    "json": {
+     "frames": 124
+    },
+    "guide": {
+     "w": 1344,
+     "h": 768,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": false
+    },
+    "tela": {
+     "w": 1344,
+     "h": 768,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": true
+    }
+   },
+   "errors": [],
+   "mocap_s": 82.8,
+   "motion_frames": 124,
+   "guide_probe": {
+    "w": 1344,
+    "h": 768,
+    "frames": "124",
+    "dur": 5.167,
+    "has_audio": false
+   },
+   "tela_s": 352.1,
+   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15865.5889,\"dit_ms\":197042.810546875,\"encode_ms\":133313.606,\"frames\":124,\"height\":768,\"io_ms\":2529.4909,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wB\\\\w402\\\\tela_w402_wB.mp4\",\"pack_ms\":346.8146,\"restore_ms\":32.8499,\"sample_ms\":197928.5575,\"wall_ms\":352034.0131,\"width\":1344}",
+   "tela_probe": {
+    "w": 1344,
+    "h": 768,
+    "frames": "124",
+    "dur": 5.167,
+    "has_audio": true
+   }
+  },
+  {
+   "name": "w403",
+   "idx": 403,
+   "t": 99.333333,
+   "stages": {
+    "cut": {
+     "w": 1280,
+     "h": 720,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": true
+    },
+    "mocap": {
+     "pt": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w403\\gvhmr\\clip\\hmr4d_results.pt",
+     "wall_s": 83.7
+    },
+    "json": {
+     "frames": 124
+    },
+    "guide": {
+     "w": 1344,
+     "h": 768,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": false
+    },
+    "tela": {
+     "w": 1344,
+     "h": 768,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": true
+    }
+   },
+   "errors": [],
+   "mocap_s": 83.7,
+   "motion_frames": 124,
+   "guide_probe": {
+    "w": 1344,
+    "h": 768,
+    "frames": "124",
+    "dur": 5.167,
+    "has_audio": false
+   },
+   "tela_s": 355.4,
+   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15827.3651,\"dit_ms\":196818.896484375,\"encode_ms\":137163.4691,\"frames\":124,\"height\":768,\"io_ms\":2039.3327,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wB\\\\w403\\\\tela_w403_wB.mp4\",\"pack_ms\":420.5539,\"restore_ms\":35.931,\"sample_ms\":197698.8841,\"wall_ms\":355305.0184,\"width\":1344}",
+   "tela_probe": {
+    "w": 1344,
+    "h": 768,
+    "frames": "124",
+    "dur": 5.167,
+    "has_audio": true
+   }
+  }
+ ]
+}

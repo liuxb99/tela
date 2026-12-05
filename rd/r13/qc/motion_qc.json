@@ -1,0 +1,1386 @@
+{
+ "generated_at": "2026-12-05T22:32:50+0800",
+ "harness": "D:\\AI-Design\\tela-native\\rd\\r13\\qc\\motion_qc.py",
+ "pose_backend": "mediapipe PoseLandmarker tasks/IMAGE, pose_landmarker_full.task float16, CPU/XNNPACK",
+ "null_model": {
+  "type": "block time-shuffle of source stream",
+  "block_frames": 8,
+  "n": 30,
+  "seed": 1234,
+  "also": "time-reversed source"
+ },
+ "controls": {
+  "selftest_pipeline_ceiling": {
+   "1": {
+    "pearson_angle": 0.9347,
+    "pearson_pos": 0.9675,
+    "joint_distance": 0.0145,
+    "note": "same content, different resolution+codec -> pipeline sensitivity ceiling"
+   },
+   "2": {
+    "pearson_angle": 0.8939,
+    "pearson_pos": 0.929,
+    "joint_distance": 0.0211,
+    "note": "same content, different resolution+codec -> pipeline sensitivity ceiling"
+   },
+   "3": {
+    "pearson_angle": 0.8713,
+    "pearson_pos": 0.9244,
+    "joint_distance": 0.0355,
+    "note": "same content, different resolution+codec -> pipeline sensitivity ceiling"
+   },
+   "4": {
+    "pearson_angle": 0.9451,
+    "pearson_pos": 0.9492,
+    "joint_distance": 0.0207,
+    "note": "same content, different resolution+codec -> pipeline sensitivity ceiling"
+   },
+   "6": {
+    "pearson_angle": 0.8351,
+    "pearson_pos": 0.7888,
+    "joint_distance": 0.0739,
+    "note": "same content, different resolution+codec -> pipeline sensitivity ceiling"
+   }
+  },
+  "cross_shot_floor": {
+   "1->2": {
+    "pearson_angle": 0.0802,
+    "joint_distance": 0.3858
+   },
+   "1->3": {
+    "pearson_angle": 0.009,
+    "joint_distance": 0.3484
+   },
+   "1->4": {
+    "pearson_angle": 0.0384,
+    "joint_distance": 0.7112
+   },
+   "1->6": {
+    "pearson_angle": -0.1061,
+    "joint_distance": 0.4332
+   },
+   "2->1": {
+    "pearson_angle": -0.1492,
+    "joint_distance": 0.4315
+   },
+   "2->3": {
+    "pearson_angle": -0.1056,
+    "joint_distance": 0.3201
+   },
+   "2->4": {
+    "pearson_angle": -0.0147,
+    "joint_distance": 0.5908
+   },
+   "2->6": {
+    "pearson_angle": -0.0094,
+    "joint_distance": 0.3413
+   },
+   "3->1": {
+    "pearson_angle": -0.045,
+    "joint_distance": 0.3896
+   },
+   "3->2": {
+    "pearson_angle": 0.057,
+    "joint_distance": 0.3961
+   },
+   "3->4": {
+    "pearson_angle": -0.0063,
+    "joint_distance": 0.9481
+   },
+   "3->6": {
+    "pearson_angle": -0.032,
+    "joint_distance": 0.5203
+   },
+   "4->1": {
+    "pearson_angle": 0.1003,
+    "joint_distance": 0.3619
+   },
+   "4->2": {
+    "pearson_angle": 0.3033,
+    "joint_distance": 0.2857
+   },
+   "4->3": {
+    "pearson_angle": -0.187,
+    "joint_distance": 0.3519
+   },
+   "4->6": {
+    "pearson_angle": 0.1042,
+    "joint_distance": 0.2975
+   },
+   "6->1": {
+    "pearson_angle": 0.0378,
+    "joint_distance": 0.5418
+   },
+   "6->2": {
+    "pearson_angle": 0.2915,
+    "joint_distance": 0.2131
+   },
+   "6->3": {
+    "pearson_angle": -0.0619,
+    "joint_distance": 0.4299
+   },
+   "6->4": {
+    "pearson_angle": 0.0164,
+    "joint_distance": 0.8751
+   }
+  },
+  "cross_shot_floor_mean": {
+   "pearson_angle": 0.016,
+   "joint_distance": 0.4587
+  }
+ },
+ "thresholds": [
+  {
+   "metric": "pose_pearson_angle",
+   "rule": ">= 0.35",
+   "definition": "mean pairwise Pearson over 16 joint-angle series",
+   "justification": "the harness's own SELFTEST (same clip re-encoded at 832x480) scores 0.87-0.95, so a faithful render should approach that; the block-shuffled null is ~0 with std ~0.06, so 0.35 is already 5+ sigma above chance."
+  },
+  {
+   "metric": "pose_null_z",
+   "rule": ">= 2.0",
+   "definition": "z of the real angle correlation against 30 shuffled nulls",
+   "justification": "2 sigma => the correspondence is not explainable by chance."
+  },
+  {
+   "metric": "pose_null_p_perm",
+   "rule": "< 0.05",
+   "definition": "permutation p = (1+k)/(N+1)",
+   "justification": "standard alpha; N=30 gives a floor of p=0.032."
+  },
+  {
+   "metric": "joint_distance",
+   "rule": "<= null p5",
+   "definition": "mean per-joint 2D distance in torso units (upper body)",
+   "justification": "lower is better; being below the 5th percentile of the shuffled null is the strongest available 'same choreography' statement. Cross-shot (different dance) sits at the null level."
+  },
+  {
+   "metric": "phase_lag_ms",
+   "rule": "|lag| <= 83 ms (2 frames)",
+   "definition": "cross-correlation lag of motion-energy envelopes",
+   "justification": "one frame of jitter comes from independent decoders; >2 frames is temporal displacement."
+  },
+  {
+   "metric": "ioU_skeleton",
+   "rule": ">= 0.45 (secondary)",
+   "definition": "hip/torso-aligned skeleton raster IoU, 128px/2px strokes",
+   "justification": "secondary only: it is dominated by the shared standing posture and stays ~0.35 even against a shuffled source, so it is reported but not decisive."
+  },
+  {
+   "metric": "rhythm_corr",
+   "rule": ">= 0.50",
+   "definition": "Pearson(motion-energy envelope, audio onset envelope)",
+   "justification": "dancing on the beat should explain >50% of onset-envelope variance."
+  },
+  {
+   "metric": "plausible_dance",
+   "rule": "0.25 <= amp_ratio <= 4",
+   "definition": "motion-amplitude ratio generated/source",
+   "justification": "catches a static/garbage render: a body moving a comparable amount."
+  }
+ ],
+ "shots": [
+  {
+   "shot": 1,
+   "dir": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\01_job-1795756465806436",
+   "videos": {
+    "src": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\01_job-1795756465806436\\source.mp4",
+     "w": 1344,
+     "h": 768,
+     "frames": 124
+    },
+    "gen": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\01_job-1795756465806436\\out_r11.mp4",
+     "w": 832,
+     "h": 480,
+     "frames": 124
+    }
+   },
+   "pose_detect_rate": {
+    "source": 1.0,
+    "generated": 0.597,
+    "guide": null
+   },
+   "measurable": true,
+   "pose": {
+    "pearson_angle_mean": 0.1367,
+    "spearman_angle_mean": 0.1117,
+    "pearson_pos_mean": 0.0661,
+    "spearman_pos_mean": 0.1408,
+    "angle_features_used": 16,
+    "angle_mean_frames": 99,
+    "pos_features_used": 30,
+    "pos_mean_frames": 100,
+    "mirror_angle": 0.0754,
+    "mirror_pos": -0.0107,
+    "mirror_better": false,
+    "per_feature_angle": [
+     {
+      "name": "torso_lean",
+      "r": 0.037,
+      "n": 107
+     },
+     {
+      "name": "shoulder_tilt",
+      "r": -0.025,
+      "n": 107
+     },
+     {
+      "name": "hip_tilt",
+      "r": 0.048,
+      "n": 107
+     },
+     {
+      "name": "head_tilt",
+      "r": -0.009,
+      "n": 107
+     },
+     {
+      "name": "l_elbow",
+      "r": 0.559,
+      "n": 89
+     },
+     {
+      "name": "r_elbow",
+      "r": 0.518,
+      "n": 85
+     },
+     {
+      "name": "l_shoulder",
+      "r": 0.354,
+      "n": 92
+     },
+     {
+      "name": "r_shoulder",
+      "r": 0.483,
+      "n": 86
+     },
+     {
+      "name": "l_hipflex",
+      "r": 0.013,
+      "n": 106
+     },
+     {
+      "name": "r_hipflex",
+      "r": -0.013,
+      "n": 102
+     },
+     {
+      "name": "l_knee",
+      "r": 0.003,
+      "n": 105
+     },
+     {
+      "name": "r_knee",
+      "r": -0.212,
+      "n": 100
+     },
+     {
+      "name": "l_arm_elev",
+      "r": 0.376,
+      "n": 98
+     },
+     {
+      "name": "r_arm_elev",
+      "r": 0.373,
+      "n": 92
+     },
+     {
+      "name": "l_leg_spread",
+      "r": -0.188,
+      "n": 105
+     },
+     {
+      "name": "r_leg_spread",
+      "r": -0.126,
+      "n": 102
+     }
+    ]
+   },
+   "geometry": {
+    "joint_distance_torso_units": 0.3169,
+    "joint_distance_frames": 74,
+    "ioU_skeleton": 0.1854,
+    "ioU_skeleton_frames": 74,
+    "ioU_silhouette": 0.3037,
+    "ioU_silhouette_frames": 124,
+    "ioU_skeleton_vs_broken_guide": null
+   },
+   "phase": {
+    "lag_frames": -8.666,
+    "lag_ms": -361.1,
+    "corr_at_best_lag": 0.1506,
+    "corr_at_zero_lag": -0.0377,
+    "pixel_lag_ms": 12.2,
+    "pixel_corr": 0.1649
+   },
+   "rhythm": {
+    "vs_guide_wav": {
+     "r_src": -0.2174,
+     "r_gen": 0.1907,
+     "lag_ms": 306.5,
+     "beat_hit_gen": 0.125,
+     "beat_hit_src": 0.125,
+     "onsets": 8
+    },
+    "vs_source_audio": {
+     "r_src": -0.2174,
+     "r_gen": 0.1907,
+     "lag_ms": 306.5,
+     "beat_hit_gen": 0.125,
+     "beat_hit_src": 0.125,
+     "onsets": 8
+    }
+   },
+   "energy": {
+    "amplitude_source": 1.904,
+    "amplitude_generated": 13.257,
+    "amplitude_ratio_gen_over_src": 6.962
+   },
+   "null": {
+    "model": "block time-shuffle of source (8f, N=30, seed=1234)",
+    "pose_real": 0.1014,
+    "pose_null": {
+     "n": 60,
+     "mean": 0.0052,
+     "std": 0.0468,
+     "p95": 0.0917,
+     "p5": -0.0589,
+     "max": 0.0985,
+     "z": 2.06,
+     "p_perm": 0.0164
+    },
+    "angle_null": {
+     "n": 30,
+     "mean": 0.0051,
+     "std": 0.0511,
+     "p95": 0.0839,
+     "p5": -0.0745,
+     "max": 0.0985,
+     "z": 2.58,
+     "p_perm": 0.0323
+    },
+    "pos_null": {
+     "n": 30,
+     "mean": 0.0053,
+     "std": 0.042,
+     "p95": 0.0875,
+     "p5": -0.0522,
+     "max": 0.0974,
+     "z": 1.45,
+     "p_perm": 0.129
+    },
+    "joint_distance_real": 0.3169,
+    "joint_distance_null": {
+     "n": 30,
+     "mean": 0.387,
+     "std": 0.0252,
+     "p95": 0.4239,
+     "p5": 0.3521,
+     "max": 0.4256,
+     "z": 2.78,
+     "p_perm": 0.0323
+    },
+    "iou_real": 0.1854,
+    "iou_null": {
+     "n": 30,
+     "mean": 0.1952,
+     "std": 0.0113,
+     "p95": 0.2153,
+     "p5": 0.1793,
+     "max": 0.2159,
+     "z": -0.86,
+     "p_perm": 0.7742
+    },
+    "rhythm_real": 0.1401,
+    "rhythm_null": {
+     "n": 30,
+     "mean": 0.0347,
+     "std": 0.1152,
+     "p95": 0.2012,
+     "p5": -0.1666,
+     "max": 0.2343,
+     "z": 0.92,
+     "p_perm": 0.2581
+    },
+    "reversed": {
+     "pearson_angle": -0.0345,
+     "joint_distance": 0.4104,
+     "ioU_skeleton": 0.1971
+    }
+   },
+   "verdict": {
+    "pose": "FAIL",
+    "phase": "FAIL",
+    "geometry": "PASS",
+    "rhythm": "FAIL",
+    "plausible_dance": "FAIL",
+    "overall": "FAIL"
+   }
+  },
+  {
+   "shot": 2,
+   "dir": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\02_job-1795900512377323",
+   "videos": {
+    "src": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\02_job-1795900512377323\\source.mp4",
+     "w": 1280,
+     "h": 720,
+     "frames": 124
+    },
+    "gen": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\02_job-1795900512377323\\out_r11.mp4",
+     "w": 832,
+     "h": 480,
+     "frames": 124
+    }
+   },
+   "pose_detect_rate": {
+    "source": 0.992,
+    "generated": 0.992,
+    "guide": null
+   },
+   "measurable": true,
+   "pose": {
+    "pearson_angle_mean": 0.3885,
+    "spearman_angle_mean": 0.4479,
+    "pearson_pos_mean": 0.4238,
+    "spearman_pos_mean": 0.4353,
+    "angle_features_used": 12,
+    "angle_mean_frames": 122,
+    "pos_features_used": 26,
+    "pos_mean_frames": 122,
+    "mirror_angle": 0.3824,
+    "mirror_pos": 0.0135,
+    "mirror_better": false,
+    "per_feature_angle": [
+     {
+      "name": "torso_lean",
+      "r": -0.256,
+      "n": 124
+     },
+     {
+      "name": "shoulder_tilt",
+      "r": 0.515,
+      "n": 124
+     },
+     {
+      "name": "hip_tilt",
+      "r": 0.323,
+      "n": 124
+     },
+     {
+      "name": "head_tilt",
+      "r": 0.642,
+      "n": 124
+     },
+     {
+      "name": "l_elbow",
+      "r": 0.48,
+      "n": 123
+     },
+     {
+      "name": "r_elbow",
+      "r": 0.431,
+      "n": 123
+     },
+     {
+      "name": "l_shoulder",
+      "r": 0.696,
+      "n": 124
+     },
+     {
+      "name": "r_shoulder",
+      "r": 0.649,
+      "n": 124
+     },
+     {
+      "name": "l_hipflex",
+      "r": 0.802,
+      "n": 114
+     },
+     {
+      "name": "r_hipflex",
+      "r": 0.371,
+      "n": 118
+     },
+     {
+      "name": "l_arm_elev",
+      "r": 0.029,
+      "n": 123
+     },
+     {
+      "name": "r_arm_elev",
+      "r": -0.02,
+      "n": 123
+     }
+    ]
+   },
+   "geometry": {
+    "joint_distance_torso_units": 0.193,
+    "joint_distance_frames": 122,
+    "ioU_skeleton": 0.2752,
+    "ioU_skeleton_frames": 122,
+    "ioU_silhouette": 0.3909,
+    "ioU_silhouette_frames": 124,
+    "ioU_skeleton_vs_broken_guide": null
+   },
+   "phase": {
+    "lag_frames": 3.845,
+    "lag_ms": 160.2,
+    "corr_at_best_lag": 0.5652,
+    "corr_at_zero_lag": 0.4464,
+    "pixel_lag_ms": -1.0,
+    "pixel_corr": 0.2981
+   },
+   "rhythm": {
+    "vs_guide_wav": {
+     "r_src": -0.0468,
+     "r_gen": 0.1428,
+     "lag_ms": -191.4,
+     "beat_hit_gen": 0.167,
+     "beat_hit_src": null,
+     "onsets": 6
+    },
+    "vs_source_audio": {
+     "r_src": -0.0468,
+     "r_gen": 0.1428,
+     "lag_ms": -191.4,
+     "beat_hit_gen": 0.167,
+     "beat_hit_src": null,
+     "onsets": 6
+    }
+   },
+   "energy": {
+    "amplitude_source": 0.96,
+    "amplitude_generated": 2.847,
+    "amplitude_ratio_gen_over_src": 2.964
+   },
+   "null": {
+    "model": "block time-shuffle of source (8f, N=30, seed=1234)",
+    "pose_real": 0.4061,
+    "pose_null": {
+     "n": 60,
+     "mean": -0.002,
+     "std": 0.0782,
+     "p95": 0.1596,
+     "p5": -0.1116,
+     "max": 0.2035,
+     "z": 5.22,
+     "p_perm": 0.0164
+    },
+    "angle_null": {
+     "n": 30,
+     "mean": -0.013,
+     "std": 0.0804,
+     "p95": 0.1298,
+     "p5": -0.1093,
+     "max": 0.2035,
+     "z": 5.0,
+     "p_perm": 0.0323
+    },
+    "pos_null": {
+     "n": 30,
+     "mean": 0.009,
+     "std": 0.0743,
+     "p95": 0.138,
+     "p5": -0.1104,
+     "max": 0.1703,
+     "z": 5.58,
+     "p_perm": 0.0323
+    },
+    "joint_distance_real": 0.193,
+    "joint_distance_null": {
+     "n": 30,
+     "mean": 0.2819,
+     "std": 0.0214,
+     "p95": 0.3112,
+     "p5": 0.2453,
+     "max": 0.3203,
+     "z": 4.16,
+     "p_perm": 0.0323
+    },
+    "iou_real": 0.2752,
+    "iou_null": {
+     "n": 30,
+     "mean": 0.1846,
+     "std": 0.0144,
+     "p95": 0.2139,
+     "p5": 0.1654,
+     "max": 0.2196,
+     "z": 6.28,
+     "p_perm": 0.0323
+    },
+    "rhythm_real": -0.1871,
+    "rhythm_null": {
+     "n": 30,
+     "mean": -0.0005,
+     "std": 0.1057,
+     "p95": 0.1852,
+     "p5": -0.1808,
+     "max": 0.2536,
+     "z": -1.77,
+     "p_perm": 0.9355
+    },
+    "reversed": {
+     "pearson_angle": -0.1929,
+     "joint_distance": 0.3187,
+     "ioU_skeleton": 0.1461
+    }
+   },
+   "verdict": {
+    "pose": "PASS",
+    "phase": "FAIL",
+    "geometry": "PASS",
+    "rhythm": "FAIL",
+    "plausible_dance": "PASS",
+    "overall": "FAIL"
+   }
+  },
+  {
+   "shot": 3,
+   "dir": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\03_job-1795761321166265",
+   "videos": {
+    "src": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\03_job-1795761321166265\\source.mp4",
+     "w": 1344,
+     "h": 768,
+     "frames": 107
+    },
+    "gen": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\03_job-1795761321166265\\out_r11.mp4",
+     "w": 832,
+     "h": 480,
+     "frames": 107
+    },
+    "guide": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r13\\guide_shot03.mp4",
+     "w": 768,
+     "h": 432,
+     "frames": 107
+    }
+   },
+   "pose_detect_rate": {
+    "source": 0.626,
+    "generated": 0.813,
+    "guide": 0.215
+   },
+   "measurable": true,
+   "pose": {
+    "pearson_angle_mean": 0.0362,
+    "spearman_angle_mean": -0.0598,
+    "pearson_pos_mean": 0.2036,
+    "spearman_pos_mean": 0.1782,
+    "angle_features_used": 16,
+    "angle_mean_frames": 74,
+    "pos_features_used": 30,
+    "pos_mean_frames": 81,
+    "mirror_angle": 0.0015,
+    "mirror_pos": 0.0443,
+    "mirror_better": false,
+    "per_feature_angle": [
+     {
+      "name": "torso_lean",
+      "r": -0.074,
+      "n": 89
+     },
+     {
+      "name": "shoulder_tilt",
+      "r": -0.022,
+      "n": 103
+     },
+     {
+      "name": "hip_tilt",
+      "r": 0.322,
+      "n": 89
+     },
+     {
+      "name": "head_tilt",
+      "r": -0.31,
+      "n": 103
+     },
+     {
+      "name": "l_elbow",
+      "r": 0.352,
+      "n": 66
+     },
+     {
+      "name": "r_elbow",
+      "r": 0.687,
+      "n": 93
+     },
+     {
+      "name": "l_shoulder",
+      "r": -0.165,
+      "n": 67
+     },
+     {
+      "name": "r_shoulder",
+      "r": 0.273,
+      "n": 89
+     },
+     {
+      "name": "l_hipflex",
+      "r": -0.121,
+      "n": 48
+     },
+     {
+      "name": "r_hipflex",
+      "r": 0.259,
+      "n": 84
+     },
+     {
+      "name": "l_knee",
+      "r": -0.031,
+      "n": 44
+     },
+     {
+      "name": "r_knee",
+      "r": -0.505,
+      "n": 56
+     },
+     {
+      "name": "l_arm_elev",
+      "r": -0.157,
+      "n": 67
+     },
+     {
+      "name": "r_arm_elev",
+      "r": 0.206,
+      "n": 93
+     },
+     {
+      "name": "l_leg_spread",
+      "r": -0.161,
+      "n": 44
+     },
+     {
+      "name": "r_leg_spread",
+      "r": 0.029,
+      "n": 56
+     }
+    ]
+   },
+   "geometry": {
+    "joint_distance_torso_units": 0.2948,
+    "joint_distance_frames": 61,
+    "ioU_skeleton": 0.119,
+    "ioU_skeleton_frames": 61,
+    "ioU_silhouette": 0.6355,
+    "ioU_silhouette_frames": 107,
+    "ioU_skeleton_vs_broken_guide": 0.0332
+   },
+   "phase": {
+    "lag_frames": -3.013,
+    "lag_ms": -125.5,
+    "corr_at_best_lag": 0.3977,
+    "corr_at_zero_lag": 0.2174,
+    "pixel_lag_ms": 9.7,
+    "pixel_corr": 0.1255
+   },
+   "rhythm": {
+    "vs_guide_wav": {
+     "r_src": -0.1172,
+     "r_gen": 0.3171,
+     "lag_ms": -0.7,
+     "beat_hit_gen": 0.167,
+     "beat_hit_src": null,
+     "onsets": 6
+    },
+    "vs_source_audio": {
+     "r_src": -0.1172,
+     "r_gen": 0.3171,
+     "lag_ms": -0.7,
+     "beat_hit_gen": 0.167,
+     "beat_hit_src": null,
+     "onsets": 6
+    }
+   },
+   "energy": {
+    "amplitude_source": 5.925,
+    "amplitude_generated": 7.48,
+    "amplitude_ratio_gen_over_src": 1.262
+   },
+   "null": {
+    "model": "block time-shuffle of source (8f, N=30, seed=1234)",
+    "pose_real": 0.1199,
+    "pose_null": {
+     "n": 60,
+     "mean": -0.0013,
+     "std": 0.0722,
+     "p95": 0.117,
+     "p5": -0.1289,
+     "max": 0.1471,
+     "z": 1.68,
+     "p_perm": 0.0656
+    },
+    "angle_null": {
+     "n": 30,
+     "mean": 0.0019,
+     "std": 0.0634,
+     "p95": 0.0916,
+     "p5": -0.1127,
+     "max": 0.1471,
+     "z": 0.54,
+     "p_perm": 0.3871
+    },
+    "pos_null": {
+     "n": 30,
+     "mean": -0.0046,
+     "std": 0.0799,
+     "p95": 0.1211,
+     "p5": -0.1508,
+     "max": 0.1358,
+     "z": 2.6,
+     "p_perm": 0.0323
+    },
+    "joint_distance_real": 0.2948,
+    "joint_distance_null": {
+     "n": 30,
+     "mean": 0.2992,
+     "std": 0.0268,
+     "p95": 0.3462,
+     "p5": 0.2593,
+     "max": 0.3576,
+     "z": 0.17,
+     "p_perm": 0.5161
+    },
+    "iou_real": 0.119,
+    "iou_null": {
+     "n": 30,
+     "mean": 0.1176,
+     "std": 0.0068,
+     "p95": 0.127,
+     "p5": 0.1066,
+     "max": 0.1306,
+     "z": 0.22,
+     "p_perm": 0.4516
+    },
+    "rhythm_real": 0.3171,
+    "rhythm_null": {
+     "n": 30,
+     "mean": 0.0064,
+     "std": 0.1225,
+     "p95": 0.184,
+     "p5": -0.1796,
+     "max": 0.1903,
+     "z": 2.54,
+     "p_perm": 0.0323
+    },
+    "reversed": {
+     "pearson_angle": 0.0272,
+     "joint_distance": 0.2737,
+     "ioU_skeleton": 0.1322
+    }
+   },
+   "verdict": {
+    "pose": "FAIL",
+    "phase": "FAIL",
+    "geometry": "FAIL",
+    "rhythm": "FAIL",
+    "plausible_dance": "PASS",
+    "overall": "FAIL"
+   }
+  },
+  {
+   "shot": 4,
+   "dir": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\04_job-1795930581397765",
+   "videos": {
+    "src": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\04_job-1795930581397765\\source.mp4",
+     "w": 1280,
+     "h": 720,
+     "frames": 124
+    },
+    "gen": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\04_job-1795930581397765\\out_r11.mp4",
+     "w": 832,
+     "h": 480,
+     "frames": 124
+    },
+    "guide": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r13\\guide_shot04.mp4",
+     "w": 768,
+     "h": 432,
+     "frames": 124
+    }
+   },
+   "pose_detect_rate": {
+    "source": 0.984,
+    "generated": 0.823,
+    "guide": 0.218
+   },
+   "measurable": true,
+   "pose": {
+    "pearson_angle_mean": 0.1783,
+    "spearman_angle_mean": 0.185,
+    "pearson_pos_mean": 0.0676,
+    "spearman_pos_mean": 0.1718,
+    "angle_features_used": 16,
+    "angle_mean_frames": 87,
+    "pos_features_used": 30,
+    "pos_mean_frames": 96,
+    "mirror_angle": 0.1022,
+    "mirror_pos": 0.0533,
+    "mirror_better": false,
+    "per_feature_angle": [
+     {
+      "name": "torso_lean",
+      "r": -0.073,
+      "n": 106
+     },
+     {
+      "name": "shoulder_tilt",
+      "r": -0.197,
+      "n": 108
+     },
+     {
+      "name": "hip_tilt",
+      "r": 0.261,
+      "n": 106
+     },
+     {
+      "name": "head_tilt",
+      "r": 0.318,
+      "n": 108
+     },
+     {
+      "name": "l_elbow",
+      "r": 0.098,
+      "n": 105
+     },
+     {
+      "name": "r_elbow",
+      "r": 0.504,
+      "n": 105
+     },
+     {
+      "name": "l_shoulder",
+      "r": 0.527,
+      "n": 105
+     },
+     {
+      "name": "r_shoulder",
+      "r": 0.548,
+      "n": 104
+     },
+     {
+      "name": "l_hipflex",
+      "r": 0.093,
+      "n": 101
+     },
+     {
+      "name": "r_hipflex",
+      "r": -0.093,
+      "n": 103
+     },
+     {
+      "name": "l_knee",
+      "r": 0.208,
+      "n": 36
+     },
+     {
+      "name": "r_knee",
+      "r": 0.063,
+      "n": 33
+     },
+     {
+      "name": "l_arm_elev",
+      "r": 0.59,
+      "n": 105
+     },
+     {
+      "name": "r_arm_elev",
+      "r": 0.09,
+      "n": 105
+     },
+     {
+      "name": "l_leg_spread",
+      "r": -0.226,
+      "n": 37
+     },
+     {
+      "name": "r_leg_spread",
+      "r": 0.143,
+      "n": 33
+     }
+    ]
+   },
+   "geometry": {
+    "joint_distance_torso_units": 0.5435,
+    "joint_distance_frames": 100,
+    "ioU_skeleton": 0.1458,
+    "ioU_skeleton_frames": 100,
+    "ioU_silhouette": 0.4377,
+    "ioU_silhouette_frames": 124,
+    "ioU_skeleton_vs_broken_guide": 0.0452
+   },
+   "phase": {
+    "lag_frames": 10.221,
+    "lag_ms": 425.9,
+    "corr_at_best_lag": 0.5448,
+    "corr_at_zero_lag": 0.3972,
+    "pixel_lag_ms": -69.1,
+    "pixel_corr": 0.4321
+   },
+   "rhythm": {
+    "vs_guide_wav": {
+     "r_src": 0.1118,
+     "r_gen": 0.1031,
+     "lag_ms": 139.9,
+     "beat_hit_gen": 0.143,
+     "beat_hit_src": 0.286,
+     "onsets": 7
+    },
+    "vs_source_audio": {
+     "r_src": 0.1118,
+     "r_gen": 0.1031,
+     "lag_ms": 139.9,
+     "beat_hit_gen": 0.143,
+     "beat_hit_src": 0.286,
+     "onsets": 7
+    }
+   },
+   "energy": {
+    "amplitude_source": 1.595,
+    "amplitude_generated": 4.51,
+    "amplitude_ratio_gen_over_src": 2.828
+   },
+   "null": {
+    "model": "block time-shuffle of source (8f, N=30, seed=1234)",
+    "pose_real": 0.1229,
+    "pose_null": {
+     "n": 60,
+     "mean": -0.0039,
+     "std": 0.0414,
+     "p95": 0.0624,
+     "p5": -0.0672,
+     "max": 0.1241,
+     "z": 3.06,
+     "p_perm": 0.0328
+    },
+    "angle_null": {
+     "n": 30,
+     "mean": -0.01,
+     "std": 0.0523,
+     "p95": 0.0836,
+     "p5": -0.0713,
+     "max": 0.1241,
+     "z": 3.6,
+     "p_perm": 0.0323
+    },
+    "pos_null": {
+     "n": 30,
+     "mean": 0.0021,
+     "std": 0.025,
+     "p95": 0.0386,
+     "p5": -0.0417,
+     "max": 0.0587,
+     "z": 2.62,
+     "p_perm": 0.0323
+    },
+    "joint_distance_real": 0.5435,
+    "joint_distance_null": {
+     "n": 30,
+     "mean": 0.6098,
+     "std": 0.0282,
+     "p95": 0.6474,
+     "p5": 0.5523,
+     "max": 0.6498,
+     "z": 2.35,
+     "p_perm": 0.0645
+    },
+    "iou_real": 0.1458,
+    "iou_null": {
+     "n": 30,
+     "mean": 0.1397,
+     "std": 0.0062,
+     "p95": 0.1506,
+     "p5": 0.1298,
+     "max": 0.1549,
+     "z": 0.99,
+     "p_perm": 0.1935
+    },
+    "rhythm_real": -0.023,
+    "rhythm_null": {
+     "n": 30,
+     "mean": 0.0162,
+     "std": 0.1038,
+     "p95": 0.1679,
+     "p5": -0.1545,
+     "max": 0.2227,
+     "z": -0.38,
+     "p_perm": 0.6774
+    },
+    "reversed": {
+     "pearson_angle": -0.0447,
+     "joint_distance": 0.5944,
+     "ioU_skeleton": 0.1438
+    }
+   },
+   "verdict": {
+    "pose": "FAIL",
+    "phase": "FAIL",
+    "geometry": "PASS",
+    "rhythm": "FAIL",
+    "plausible_dance": "PASS",
+    "overall": "FAIL"
+   }
+  },
+  {
+   "shot": 5,
+   "dir": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\05_job-1795154003846693",
+   "videos": {
+    "src": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\05_job-1795154003846693\\source.mp4",
+     "w": 1280,
+     "h": 720,
+     "frames": 124
+    },
+    "gen": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\05_job-1795154003846693\\out_r11.mp4",
+     "w": 832,
+     "h": 480,
+     "frames": 124
+    },
+    "guide": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r13\\guide_shot05.mp4",
+     "w": 768,
+     "h": 432,
+     "frames": 124
+    }
+   },
+   "pose_detect_rate": {
+    "source": 0.613,
+    "generated": 0.008,
+    "guide": 0.403
+   },
+   "measurable": false,
+   "verdict": {
+    "overall": "UNMEASURABLE"
+   },
+   "reason": "pose backend cannot track the human in one of the clips (source det 0.61, generated det 0.01); the clip is either not on screen or too degraded for landmark detection",
+   "pixel_only": {
+    "lag_ms": 362.3,
+    "corr": 0.1642,
+    "amp_ratio": 0.0
+   }
+  },
+  {
+   "shot": 6,
+   "dir": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\06_job-1795101692571716",
+   "videos": {
+    "src": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\06_job-1795101692571716\\source.mp4",
+     "w": 1280,
+     "h": 720,
+     "frames": 124
+    },
+    "gen": {
+     "path": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\06_job-1795101692571716\\out_r11.mp4",
+     "w": 832,
+     "h": 480,
+     "frames": 124
+    }
+   },
+   "pose_detect_rate": {
+    "source": 0.581,
+    "generated": 0.613,
+    "guide": null
+   },
+   "measurable": true,
+   "pose": {
+    "pearson_angle_mean": 0.1957,
+    "spearman_angle_mean": 0.2026,
+    "pearson_pos_mean": 0.0922,
+    "spearman_pos_mean": 0.1178,
+    "angle_features_used": 11,
+    "angle_mean_frames": 74,
+    "pos_features_used": 24,
+    "pos_mean_frames": 81,
+    "mirror_angle": 0.1527,
+    "mirror_pos": 0.0143,
+    "mirror_better": false,
+    "per_feature_angle": [
+     {
+      "name": "torso_lean",
+      "r": 0.127,
+      "n": 70
+     },
+     {
+      "name": "shoulder_tilt",
+      "r": -0.187,
+      "n": 97
+     },
+     {
+      "name": "hip_tilt",
+      "r": -0.257,
+      "n": 70
+     },
+     {
+      "name": "head_tilt",
+      "r": 0.205,
+      "n": 97
+     },
+     {
+      "name": "l_elbow",
+      "r": 0.527,
+      "n": 86
+     },
+     {
+      "name": "r_elbow",
+      "r": 0.459,
+      "n": 80
+     },
+     {
+      "name": "l_shoulder",
+      "r": 0.439,
+      "n": 65
+     },
+     {
+      "name": "r_shoulder",
+      "r": 0.238,
+      "n": 61
+     },
+     {
+      "name": "l_hipflex",
+      "r": -0.083,
+      "n": 25
+     },
+     {
+      "name": "l_arm_elev",
+      "r": 0.342,
+      "n": 86
+     },
+     {
+      "name": "r_arm_elev",
+      "r": 0.343,
+      "n": 80
+     }
+    ]
+   },
+   "geometry": {
+    "joint_distance_torso_units": 0.2501,
+    "joint_distance_frames": 51,
+    "ioU_skeleton": 0.2141,
+    "ioU_skeleton_frames": 51,
+    "ioU_silhouette": 0.4847,
+    "ioU_silhouette_frames": 124,
+    "ioU_skeleton_vs_broken_guide": null
+   },
+   "phase": {
+    "lag_frames": 9.831,
+    "lag_ms": 409.6,
+    "corr_at_best_lag": 0.7104,
+    "corr_at_zero_lag": 0.1657,
+    "pixel_lag_ms": -125.0,
+    "pixel_corr": 0.2663
+   },
+   "rhythm": {
+    "vs_guide_wav": {
+     "r_src": -0.1988,
+     "r_gen": 0.1223,
+     "lag_ms": -180.4,
+     "beat_hit_gen": 0.125,
+     "beat_hit_src": null,
+     "onsets": 8
+    },
+    "vs_source_audio": {
+     "r_src": -0.1988,
+     "r_gen": 0.1223,
+     "lag_ms": -180.4,
+     "beat_hit_gen": 0.125,
+     "beat_hit_src": null,
+     "onsets": 8
+    }
+   },
+   "energy": {
+    "amplitude_source": 3.452,
+    "amplitude_generated": 7.265,
+    "amplitude_ratio_gen_over_src": 2.104
+   },
+   "null": {
+    "model": "block time-shuffle of source (8f, N=30, seed=1234)",
+    "pose_real": 0.1439,
+    "pose_null": {
+     "n": 60,
+     "mean": 0.0152,
+     "std": 0.0745,
+     "p95": 0.1372,
+     "p5": -0.1079,
+     "max": 0.1983,
+     "z": 1.73,
+     "p_perm": 0.0656
+    },
+    "angle_null": {
+     "n": 30,
+     "mean": 0.0173,
+     "std": 0.0847,
+     "p95": 0.1473,
+     "p5": -0.0927,
+     "max": 0.1983,
+     "z": 2.1,
+     "p_perm": 0.0645
+    },
+    "pos_null": {
+     "n": 30,
+     "mean": 0.0132,
+     "std": 0.0626,
+     "p95": 0.1024,
+     "p5": -0.117,
+     "max": 0.1166,
+     "z": 1.26,
+     "p_perm": 0.0968
+    },
+    "joint_distance_real": 0.2501,
+    "joint_distance_null": {
+     "n": 30,
+     "mean": 0.4126,
+     "std": 0.0362,
+     "p95": 0.4598,
+     "p5": 0.3434,
+     "max": 0.4909,
+     "z": 4.49,
+     "p_perm": 0.0323
+    },
+    "iou_real": 0.2141,
+    "iou_null": {
+     "n": 30,
+     "mean": 0.1685,
+     "std": 0.0171,
+     "p95": 0.1925,
+     "p5": 0.1391,
+     "max": 0.1993,
+     "z": 2.66,
+     "p_perm": 0.0323
+    },
+    "rhythm_real": -0.1762,
+    "rhythm_null": {
+     "n": 30,
+     "mean": 0.0072,
+     "std": 0.1512,
+     "p95": 0.2217,
+     "p5": -0.1709,
+     "max": 0.3946,
+     "z": -1.21,
+     "p_perm": 0.9355
+    },
+    "reversed": {
+     "pearson_angle": 0.04,
+     "joint_distance": 0.3187,
+     "ioU_skeleton": 0.1902
+    }
+   },
+   "verdict": {
+    "pose": "FAIL",
+    "phase": "FAIL",
+    "geometry": "PASS",
+    "rhythm": "FAIL",
+    "plausible_dance": "PASS",
+    "overall": "FAIL"
+   }
+  }
+ ],
+ "elapsed_s": 89.2
+}

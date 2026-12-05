@@ -1,0 +1,10 @@
+[windows] 3 窗口, 372 帧, 15.500000s @ 24fps
+[windows] 音轨: 3 段原片窗口拼接（89.000000..104.500000），剪接点 0 个 (source 212.950s)
+[windows] ffmpeg 运行中 ...
+[windows] manifest -> D:\AI-Design\tela-native\rd\mvpipe\runs\w04\assemble_manifest.json
+[verify] PASS -> D:\AI-Design\tela-native\rd\mvpipe\runs\w04\assemble_report.json
+[verify] 音源相关性: corr=0.999461, delay=+0.000 帧 (+0.0 ms)
+[verify] 对照区段 corr=0.073342（越低越能证明取自该区段）
+[verify] 音轨剪接点 0 个（窗口连续，原声整段相接）
+
+[mvpipe] rc=0 elapsed=9.0s cmd=D:\AI-Design\mocap\env\Scripts\python.exe D:\AI-Design\tela-native\rd\r13\mv\mv_assemble_windows.py --windows D:\AI-Design\tela-native\rd\mvpipe\runs\w04\windows_w04_build.json --out D:\AI-Design\tela-native\rd\r14\mv_w04.mp4 --fps 24 --frames 124 --width 1344 --height 768 --manifest D:\AI-Design\tela-native\rd\mvpipe\runs\w04\assemble_manifest.json --report D:\AI-Design\tela-native\rd\mvpipe\runs\w04\assemble_report.json --verify --strict

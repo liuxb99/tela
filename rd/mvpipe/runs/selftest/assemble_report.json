@@ -1,0 +1,409 @@
+{
+  "pass": true,
+  "generated_utc": "2026-12-05T15:38:18Z",
+  "file": "D:\\AI-Design\\tela-native\\rd\\mvpipe\\runs\\selftest\\mv_single.mp4",
+  "manifest": "D:\\AI-Design\\tela-native\\rd\\mvpipe\\runs\\selftest\\assemble_manifest.json",
+  "checks": [
+    {
+      "name": "video_stream_present",
+      "pass": true,
+      "detail": "codec=h264",
+      "measured": {}
+    },
+    {
+      "name": "video_codec_h264",
+      "pass": true,
+      "detail": "codec=h264",
+      "measured": {}
+    },
+    {
+      "name": "resolution",
+      "pass": true,
+      "detail": "measured=1344x768 expected=1344x768",
+      "measured": {}
+    },
+    {
+      "name": "fps",
+      "pass": true,
+      "detail": "measured=24/1 expected=24.0",
+      "measured": {}
+    },
+    {
+      "name": "total_frames",
+      "pass": true,
+      "detail": "decoded_pts=124 count_frames=124 expected=124",
+      "measured": {}
+    },
+    {
+      "name": "pts_continuity",
+      "pass": true,
+      "detail": "max_step_deviation=0.000001s (0.001ms), first_pts=0.000000, last_pts=5.125000",
+      "measured": {
+        "max_step_deviation_sec": 1e-06,
+        "first_pts": 0.0,
+        "last_pts": 5.125
+      }
+    },
+    {
+      "name": "video_starts_at_zero",
+      "pass": true,
+      "detail": "first_pts=0.000000",
+      "measured": {}
+    },
+    {
+      "name": "segment_frames",
+      "pass": true,
+      "detail": "idx=0 124/124",
+      "measured": {}
+    },
+    {
+      "name": "segment_total",
+      "pass": true,
+      "detail": "sum=124 expected=124",
+      "measured": {}
+    },
+    {
+      "name": "audio_stream_present",
+      "pass": true,
+      "detail": "codec=aac",
+      "measured": {}
+    },
+    {
+      "name": "audio_codec_aac",
+      "pass": true,
+      "detail": "codec=aac",
+      "measured": {}
+    },
+    {
+      "name": "audio_format",
+      "pass": true,
+      "detail": "sample_rate=48000 channels=2",
+      "measured": {}
+    },
+    {
+      "name": "audio_starts_at_zero",
+      "pass": true,
+      "detail": "audio_start_time=0.000000",
+      "measured": {}
+    },
+    {
+      "name": "av_duration_delta",
+      "pass": true,
+      "detail": "audio=5.166000s video=5.166667s delta=-0.000667s (-0.02 frames), tol=0.041667s(1 frame)",
+      "measured": {
+        "audio_duration_sec": 5.166,
+        "video_duration_sec": 5.166667,
+        "av_delta_sec": -0.000667,
+        "av_delta_frames": -0.016
+      }
+    },
+    {
+      "name": "container_duration",
+      "pass": true,
+      "detail": "container=5.166667s video=5.166667s delta=+0.000000s",
+      "measured": {
+        "container_duration_sec": 5.166667,
+        "container_delta_sec": 0.0
+      }
+    },
+    {
+      "name": "black_segments",
+      "pass": true,
+      "detail": "black_events=0, over_0.5s=0",
+      "measured": {
+        "black_segments": []
+      }
+    },
+    {
+      "name": "freeze_segments",
+      "pass": true,
+      "detail": "freeze_events=0, over_2.0s=0",
+      "measured": {
+        "freeze_segments": []
+      }
+    },
+    {
+      "name": "luma_sampling",
+      "pass": true,
+      "detail": "median_YAVG=63.59 min=57.03 dark(<8)=0/25",
+      "measured": {}
+    },
+    {
+      "name": "windows_segment_frames",
+      "pass": true,
+      "detail": "w0 124/124",
+      "measured": {
+        "segments": [
+          {
+            "idx": 0,
+            "t": 89.0,
+            "declared_frames": 124,
+            "cut": false,
+            "measured_frames": 124,
+            "start_frame": 0,
+            "end_frame": 124,
+            "first_pts": 0.0,
+            "last_pts": 5.125,
+            "t_gap_sec": null,
+            "content_offset_sec": 0.0,
+            "pass": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "windows_total_frames",
+      "pass": true,
+      "detail": "decoded_pts=124 expected=124 (1 windows x 124 frames)",
+      "measured": {}
+    },
+    {
+      "name": "windows_audio_source_corr",
+      "pass": true,
+      "detail": "corr=0.999567 (min 0.90), delay=+0 samples (+0.000 frames, +0.0 ms)",
+      "measured": {
+        "corr": 0.999567,
+        "delay_samples": 0,
+        "delay_ms": 0.0,
+        "delay_frames": 0.0
+      }
+    }
+  ],
+  "measured": {
+    "manifest_fps": 24.0,
+    "video": {
+      "codec": "h264",
+      "width": 1344,
+      "height": 768,
+      "avg_frame_rate": "24/1",
+      "width_height": "1344x768"
+    },
+    "expected_frames": 124,
+    "decoded_frame_pts_count": 124,
+    "count_frames_nb_read_frames": 124,
+    "video_duration_sec": 5.166667,
+    "container_duration_sec": 5.166667,
+    "container_delta_sec": 0.0,
+    "audio": {
+      "present": true,
+      "codec": "aac",
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 5.166,
+      "start_time": "0.000000"
+    },
+    "av_delta_sec": -0.000667,
+    "av_delta_frames": -0.016,
+    "tolerance_frames": 1,
+    "tolerance_sec": 0.041667,
+    "pts": {
+      "max_step_deviation_sec": 1e-06,
+      "first_pts": 0.0,
+      "last_pts": 5.125
+    },
+    "luma": {
+      "step": 5,
+      "count": 25,
+      "samples": [
+        [
+          0.0,
+          57.03
+        ],
+        [
+          0.208,
+          58.84
+        ],
+        [
+          0.417,
+          59.21
+        ],
+        [
+          0.625,
+          59.68
+        ],
+        [
+          0.833,
+          59.9
+        ],
+        [
+          1.042,
+          60.7
+        ],
+        [
+          1.25,
+          61.42
+        ],
+        [
+          1.458,
+          61.92
+        ],
+        [
+          1.667,
+          61.44
+        ],
+        [
+          1.875,
+          61.93
+        ],
+        [
+          2.083,
+          62.8
+        ],
+        [
+          2.292,
+          63.55
+        ],
+        [
+          2.5,
+          63.71
+        ],
+        [
+          2.708,
+          64.92
+        ],
+        [
+          2.917,
+          63.75
+        ],
+        [
+          3.125,
+          64.59
+        ],
+        [
+          3.333,
+          64.36
+        ],
+        [
+          3.542,
+          63.59
+        ],
+        [
+          3.75,
+          63.8
+        ],
+        [
+          3.958,
+          64.62
+        ],
+        [
+          4.167,
+          65.53
+        ],
+        [
+          4.375,
+          65.84
+        ],
+        [
+          4.583,
+          65.31
+        ],
+        [
+          4.792,
+          65.48
+        ],
+        [
+          5.0,
+          64.71
+        ]
+      ],
+      "min": 57.03,
+      "median": 63.59,
+      "max": 65.84,
+      "dark_count": 0,
+      "dark_ratio": 0.0,
+      "dark_samples": []
+    }
+  },
+  "segment_frames": [
+    {
+      "idx": 0,
+      "start_frame": 0,
+      "end_frame": 124,
+      "start_sec": 0.0,
+      "end_sec": 5.166667,
+      "expected_frames": 124,
+      "measured_frames": 124,
+      "pass": true
+    }
+  ],
+  "black_segments": [],
+  "freeze_segments": [],
+  "warnings": [],
+  "mode": "windows",
+  "windows": {
+    "src": "D:/AI-Design/mp4/oda/repro-spider-20261119/source.mp4",
+    "src_duration_sec": 212.950204,
+    "t_first": 89.0,
+    "audio_span_sec": 5.166667,
+    "audio_end_sec": 94.166667,
+    "fps": 24.0,
+    "window_frames_default": 124,
+    "total_frames": 124,
+    "t_gaps_sec": [
+      null
+    ],
+    "t_contiguous": true,
+    "max_content_offset_sec": 0.0,
+    "max_content_offset_frames": 0.0,
+    "audio_segments": [
+      {
+        "idx": 0,
+        "out_start_sec": 0.0,
+        "out_end_sec": 5.166667,
+        "src_start_sec": 89.0,
+        "src_end_sec": 94.166667,
+        "duration_sec": 5.166667,
+        "cut": false
+      }
+    ],
+    "audio_splice_points": [],
+    "audio_splice_count": 0,
+    "audio_intentional_splice_count": 0,
+    "audio_unintentional_splice_count": 0,
+    "segments": [
+      {
+        "idx": 0,
+        "t": 89.0,
+        "declared_frames": 124,
+        "cut": false,
+        "measured_frames": 124,
+        "start_frame": 0,
+        "end_frame": 124,
+        "first_pts": 0.0,
+        "last_pts": 5.125,
+        "t_gap_sec": null,
+        "content_offset_sec": 0.0,
+        "pass": true
+      }
+    ],
+    "audio": {
+      "reference": {
+        "mode": "per-window-concat",
+        "segments": [
+          {
+            "start_sec": 89.0,
+            "end_sec": 94.166667
+          }
+        ],
+        "start_sec": 89.0,
+        "duration_sec": 5.166667,
+        "pcm_rate": 8000,
+        "samples": 41333
+      },
+      "output_audio": {
+        "pcm_rate": 8000,
+        "samples": 41472
+      },
+      "corr": 0.999567,
+      "delay_samples": 0,
+      "delay_ms": 0.0,
+      "delay_frames": 0.0,
+      "max_lag_sec": 0.5,
+      "control": {
+        "start_sec": 88.0,
+        "corr": 0.060825,
+        "delay_samples": -948
+      }
+    }
+  }
+}

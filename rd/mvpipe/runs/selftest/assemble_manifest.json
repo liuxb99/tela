@@ -1,0 +1,139 @@
+{
+  "tool": "mv_assemble_windows.py",
+  "mode": "source-window-audio-per-window",
+  "created_utc": "2026-12-05T15:38:15Z",
+  "out": "D:\\AI-Design\\tela-native\\rd\\mvpipe\\runs\\selftest\\mv_single.mp4",
+  "out_size_bytes": 3290774,
+  "fps": 24.0,
+  "width": 1344,
+  "height": 768,
+  "total_frames": 124,
+  "video_duration_sec": 5.166667,
+  "source": {
+    "path": "D:/AI-Design/mp4/oda/repro-spider-20261119/source.mp4",
+    "duration_sec": 212.950204,
+    "video": {
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "avg_frame_rate": "51088000/1702933"
+    },
+    "audio": {
+      "codec": "aac",
+      "sample_rate": 44100,
+      "channels": 2,
+      "duration_sec": 212.950204
+    },
+    "audio_window": {
+      "mode": "per-window",
+      "duration_sec": 5.166667,
+      "segments": [
+        {
+          "idx": 0,
+          "out_start_sec": 0.0,
+          "out_end_sec": 5.166667,
+          "src_start_sec": 89.0,
+          "src_end_sec": 94.166667,
+          "duration_sec": 5.166667,
+          "cut": false
+        }
+      ],
+      "splice_points": [],
+      "splice_count": 0,
+      "seek": "per-window atrim on full source audio (no input -ss)"
+    }
+  },
+  "clips": [
+    {
+      "idx": 0,
+      "t": 89.0,
+      "path": "D:/AI-Design/tela-native/rd/r14/windows/w04/w201/tela_w201_w04.mp4",
+      "declared_frames": 124,
+      "cut": false,
+      "probed_frames": 124,
+      "padded_frames": 0,
+      "trimmed_frames": 0,
+      "src_width": 1344,
+      "src_height": 768,
+      "src_fps": "24/1",
+      "start_frame": 0,
+      "end_frame": 124,
+      "start_sec": 0.0,
+      "end_sec": 5.166667,
+      "t_gap_sec": null,
+      "content_offset_sec": 0.0
+    }
+  ],
+  "music": {
+    "mode": "per-window-source",
+    "path": "D:/AI-Design/mp4/oda/repro-spider-20261119/source.mp4",
+    "segments": [
+      {
+        "idx": 0,
+        "out_start_sec": 0.0,
+        "out_end_sec": 5.166667,
+        "src_start_sec": 89.0,
+        "src_end_sec": 94.166667,
+        "duration_sec": 5.166667,
+        "cut": false
+      }
+    ],
+    "splice_points": [],
+    "splice_count": 0,
+    "mapped_duration_sec": 5.166667,
+    "gain_db": 0.0,
+    "looped": false
+  },
+  "warnings": [],
+  "ffmpeg": "ffmpeg version 8.1.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "ffmpeg_cmd": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-y",
+    "-loglevel",
+    "error",
+    "-i",
+    "D:/AI-Design/tela-native/rd/r14/windows/w04/w201/tela_w201_w04.mp4",
+    "-i",
+    "D:/AI-Design/mp4/oda/repro-spider-20261119/source.mp4",
+    "-filter_complex",
+    "[0:v]fps=24,setsar=1,scale=1344:768:force_original_aspect_ratio=decrease:flags=lanczos,pad=1344:768:(ow-iw)/2:(oh-ih)/2:color=black,trim=end_frame=124,setpts=PTS-STARTPTS,format=yuv420p[v0];[v0]concat=n=1:v=1:a=0[vout];[1:a]asplit=1[sa0];[sa0]atrim=start=89.000000:end=94.166667,asetpts=PTS-STARTPTS[ca0];[ca0]concat=n=1:v=0:a=1[acat];[acat]aformat=sample_fmts=fltp:channel_layouts=stereo,aresample=48000,apad=whole_dur=5.166666667,atrim=start=0:end=5.166666667[aout]",
+    "-map",
+    "[vout]",
+    "-map",
+    "[aout]",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "medium",
+    "-crf",
+    "18",
+    "-pix_fmt",
+    "yuv420p",
+    "-r",
+    "24",
+    "-fps_mode",
+    "cfr",
+    "-g",
+    "48",
+    "-keyint_min",
+    "48",
+    "-sc_threshold",
+    "0",
+    "-video_track_timescale",
+    "24000",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    "-movflags",
+    "+faststart",
+    "D:\\AI-Design\\tela-native\\rd\\mvpipe\\runs\\selftest\\mv_single.mp4"
+  ],
+  "filter_complex": "[0:v]fps=24,setsar=1,scale=1344:768:force_original_aspect_ratio=decrease:flags=lanczos,pad=1344:768:(ow-iw)/2:(oh-ih)/2:color=black,trim=end_frame=124,setpts=PTS-STARTPTS,format=yuv420p[v0];[v0]concat=n=1:v=1:a=0[vout];[1:a]asplit=1[sa0];[sa0]atrim=start=89.000000:end=94.166667,asetpts=PTS-STARTPTS[ca0];[ca0]concat=n=1:v=0:a=1[acat];[acat]aformat=sample_fmts=fltp:channel_layouts=stereo,aresample=48000,apad=whole_dur=5.166666667,atrim=start=0:end=5.166666667[aout]"
+}

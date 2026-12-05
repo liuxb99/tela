@@ -1,0 +1,5 @@
+DRY w201 t= 89.0 dir D:\AI-Design\tela-native\rd\r14\windows\w04\w201 clip True motion True guide True tela True
+DRY w202 t= 94.166667 dir D:\AI-Design\tela-native\rd\r14\windows\w04\w202 clip True motion True guide True tela False
+DRY w203 t= 99.333333 dir D:\AI-Design\tela-native\rd\r14\windows\w04\w203 clip True motion True guide True tela False
+
+[mvpipe] rc=0 elapsed=0.1s cmd=D:\AI-Design\mocap\env\Scripts\python.exe D:\AI-Design\tela-native\rd\mocap\r14_window_batch.py --times 89.000000,94.166667,99.333333 --tag w04 --start-idx 201 --frames 124 --size 1344x768 --out-dir r14/windows --from-stage tela --until-stage tela --dry-run

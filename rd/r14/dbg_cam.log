@@ -1,0 +1,19 @@
+00:00.485  blend            | Read blend: "D:\AI-Design\tela-native\rd\mocap\r09\rigged_fast.blend"
+D:\AI-Design\tela-native\rd\mocap\r14_mannequin_guide.py:176: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+D:\AI-Design\tela-native\rd\mocap\r14_mannequin_guide.py:228: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  gmat.use_nodes = True
+D:\AI-Design\tela-native\rd\mocap\r14_mannequin_guide.py:316: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  sc.world.use_nodes = True
+00:01.953  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w04\w201\frames201_w04\f0001.png'
+00:02.047  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w04\w201\frames201_w04\f0025.png'
+00:02.141  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w04\w201\frames201_w04\f0050.png'
+R14 MOTION shot 201 F 124
+R14 REST head z {'pelvis': 0.0, 'head': 0.353, 'left_ankle': -1.088, 'left_foot': -1.144}
+R14 FLOOR raw_min -1.4737 dzf 1.5037
+R14 CAM world lo [-0.38, -0.02, 0.15] hi [0.86, 1.65, 1.83]
+R14 CAM median bbox [1.29, 1.52, 1.67] dist 5.13 target0 [0.0, 1.1, 0.0] vfov_deg 23.2 mode tracking-smoothed
+R14 SUBSET_DONE [1, 25, 50] s 1.5
+Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)
+
+Blender quit

@@ -1,0 +1,5 @@
+[sched] acquire 27 rc 0 ACQUIRED task 27 vram_free=15.41GB ram_free=19.18GB
+w201 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 399.5 s
+w202 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 329.9 s
+w203 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 379.8 s
+WINDOW_BATCH_DONE w04 ['w201', 'w202', 'w203']

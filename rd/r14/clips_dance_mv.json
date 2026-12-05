@@ -1,0 +1,88 @@
+{
+ "src": "D:\\AI-Design\\mp4\\oda\\repro-spider-20261119\\source.mp4",
+ "fps": 24,
+ "frames": 124,
+ "width": 1344,
+ "height": 768,
+ "clips": [
+  {
+   "name": "w301",
+   "tag": "wA",
+   "t": 47.0,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w301\\tela_w301_wA.mp4",
+   "frames": 124
+  },
+  {
+   "name": "w302",
+   "tag": "wA",
+   "t": 52.166667,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w302\\tela_w302_wA.mp4",
+   "frames": 124,
+   "cut": false,
+   "gap_s": 0.0
+  },
+  {
+   "name": "w303",
+   "tag": "wA",
+   "t": 57.333333,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA.mp4",
+   "frames": 124,
+   "cut": false,
+   "gap_s": -1e-06
+  },
+  {
+   "name": "w401",
+   "tag": "wB",
+   "t": 89.0,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w401\\tela_w401_wB.mp4",
+   "frames": 124,
+   "cut": true,
+   "gap_s": 26.5
+  },
+  {
+   "name": "w402",
+   "tag": "wB",
+   "t": 94.166667,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\tela_w402_wB.mp4",
+   "frames": 124,
+   "cut": false,
+   "gap_s": 0.0
+  },
+  {
+   "name": "w403",
+   "tag": "wB",
+   "t": 99.333333,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w403\\tela_w403_wB.mp4",
+   "frames": 124,
+   "cut": false,
+   "gap_s": -1e-06
+  },
+  {
+   "name": "w501",
+   "tag": "wC",
+   "t": 138.0,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w501\\tela_w501_wC.mp4",
+   "frames": 124,
+   "cut": true,
+   "gap_s": 33.5
+  },
+  {
+   "name": "w502",
+   "tag": "wC",
+   "t": 143.166667,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\tela_w502_wC.mp4",
+   "frames": 124,
+   "cut": false,
+   "gap_s": 0.0
+  },
+  {
+   "name": "w503",
+   "tag": "wC",
+   "t": 148.333333,
+   "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w503\\tela_w503_wC.mp4",
+   "frames": 124,
+   "cut": false,
+   "gap_s": -1e-06
+  }
+ ]
+}

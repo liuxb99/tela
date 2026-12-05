@@ -1,0 +1,20 @@
+[sched] acquire 33 rc 0 ACQUIRED task 33 vram_free=1.05GB ram_free=15.44GB
+w501 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w501 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w501\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 107.4}
+  CLEAN w501 interpolated bad 25 (20.2%) leg 4 pose 0 root 7 runs [[11, 16], [19, 29], [116, 123]] post_rate 6.22
+w501 json {'frames': 124}
+w501 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w501 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 311.2 s
+w502 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w502 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 82.9}
+  CLEAN w502 interpolated bad 72 (58.1%) leg 40 pose 0 root 3 runs [[35, 56], [62, 85], [91, 116]] post_rate 10.11
+w502 json {'frames': 124}
+w502 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w502 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 359.5 s
+w503 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w503 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w503\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 85.1}
+  CLEAN w503 interpolated bad 38 (30.6%) leg 47 pose 6 root 9 runs [[15, 25], [28, 45], [82, 85], [98, 102]] post_rate 34.91
+w503 json {'frames': 124}
+w503 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w503 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 354.3 s
+WINDOW_BATCH_DONE wC ['w501', 'w502', 'w503']

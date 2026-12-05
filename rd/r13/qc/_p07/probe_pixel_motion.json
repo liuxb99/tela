@@ -1,0 +1,32 @@
+{
+ "w201 clip vs guide": {
+  "frames": [
+   124,
+   124
+  ],
+  "r_best": 0.115,
+  "lag_frames": 8,
+  "r_zero": 0.0764,
+  "std_ratio": 0.038
+ },
+ "shot07 source vs guide": {
+  "frames": [
+   124,
+   124
+  ],
+  "r_best": 0.7568,
+  "lag_frames": -4,
+  "r_zero": 0.7149,
+  "std_ratio": 0.126
+ },
+ "shot07 source vs gen": {
+  "frames": [
+   124,
+   124
+  ],
+  "r_best": 0.6879,
+  "lag_frames": -4,
+  "r_zero": 0.6872,
+  "std_ratio": 0.202
+ }
+}

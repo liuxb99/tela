@@ -1,0 +1,29 @@
+[sched] acquire 23 rc 0 ACQUIRED task 23 vram_free=1.27GB ram_free=16.91GB
+w201 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+[sched] acquire 24 rc 2 DENIED: lock held by task 23 (heartbeat age 139s)
+[sched] acquire 26 rc 2 DENIED: lock held by task 25 (heartbeat age 1s)
+[sched] acquire 0 rc 0 lock=0
+w201 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w201 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w04\\w201\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 103.2}
+  CLEAN w201 interpolated bad 29 (23.4%) leg_med 0.6647 runs [[14, 21], [37, 51], [54, 59]]
+w201 json {'frames': 124}
+w201 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w202 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w202 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w04\\w202\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 58.1}
+  CLEAN w202 interpolated bad 53 (42.7%) leg_med 0.2856 runs [[3, 21], [23, 29], [48, 69], [83, 87]]
+w202 json {'frames': 124}
+w202 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w203 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w203 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w04\\w203\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 58.3}
+  CLEAN w203 interpolated bad 50 (40.3%) leg_med 0.3582 runs [[9, 26], [70, 101]]
+w203 json {'frames': 124}
+w203 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+WINDOW_BATCH_DONE w04 ['w201', 'w202', 'w203']
+[sched] acquire 27 rc 0 ACQUIRED task 27 vram_free=15.41GB ram_free=19.18GB
+w201 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 399.5 s
+DRY w201 t= 89.0 dir D:\AI-Design\tela-native\rd\r14\windows\w04\w201 clip True motion True guide True tela True
+DRY w202 t= 94.166667 dir D:\AI-Design\tela-native\rd\r14\windows\w04\w202 clip True motion True guide True tela False
+DRY w203 t= 99.333333 dir D:\AI-Design\tela-native\rd\r14\windows\w04\w203 clip True motion True guide True tela False
+w202 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 329.9 s
+w203 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 379.8 s
+WINDOW_BATCH_DONE w04 ['w201', 'w202', 'w203']

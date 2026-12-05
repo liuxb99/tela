@@ -1,0 +1,2 @@
+[sched] acquire 22 rc 0 ACQUIRED task 22 vram_free=7.97GB ram_free=10.59GB
+w101 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}

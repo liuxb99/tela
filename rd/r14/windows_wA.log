@@ -1,0 +1,27 @@
+[sched] acquire 28 rc 0 ACQUIRED task 28 vram_free=1.05GB ram_free=16.32GB
+[sched] acquire 29 rc 0 ACQUIRED task 29 vram_free=1.05GB ram_free=16.29GB
+w301 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w301\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 98.4}
+  CLEAN w301 interpolated bad 67 (54.0%) leg 38 pose 0 root 10 runs [[0, 33], [57, 62], [77, 86], [89, 105]] post_rate 29.5
+w301 json {'frames': 124}
+w301 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w301 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 289.1 s
+w302 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w302 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w302\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 159.9}
+  CLEAN w302 interpolated bad 90 (72.6%) leg 51 pose 0 root 5 runs [[0, 11], [18, 35], [50, 93], [108, 123]] post_rate 38.2
+w302 json {'frames': 124}
+w302 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w302 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 335.3 s
+w303 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+w303 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 112.7}
+  CLEAN w303 interpolated bad 56 (45.2%) leg 36 pose 0 root 15 runs [[25, 32], [34, 42], [62, 76], [90, 101], [103, 110], [113, 116]] post_rate 127.74
+w303 json {'frames': 124}
+w303 guide {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': False}
+w303 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 336.0 s
+WINDOW_BATCH_DONE wA ['w301', 'w302', 'w303']
+[sched] acquire 30 rc 0 ACQUIRED task 30 vram_free=1.05GB ram_free=16.60GB
+WINDOW_BATCH_DONE wA ['w301', 'w302', 'w303']
+[sched] acquire 31 rc 0 ACQUIRED task 31 vram_free=1.05GB ram_free=16.44GB
+w301 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 384.9 s
+w302 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 277.0 s
+w303 tela {'w': 1344, 'h': 768, 'frames': '124', 'dur': 5.167, 'has_audio': True} wall 277.6 s
+WINDOW_BATCH_DONE wA ['w301', 'w302', 'w303']

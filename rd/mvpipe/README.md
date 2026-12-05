@@ -1,0 +1,139 @@
+# mvpipe — R07 舞蹈窗口 MV 单一入口
+
+`mvpipe.py` 是整条产线的唯一入口：环境自检 → 窗口产线（cut/mocap/json/guide/tela）→ 拼片+原声 → QC。
+它**不 import** 任何既有脚本的内部函数，全部用 `subprocess` 调用，所以各阶段脚本可以独立演进。
+
+- 入口：`D:\AI-Design\tela-native\rd\mvpipe\mvpipe.py`
+- 依赖：Python 3.10+（只用标准库；产线阶段脚本用 `D:\AI-Design\mocap\env\Scripts\python.exe`）、ffmpeg/ffprobe、Blender、gvhmr、h3 serve、gpu_sched
+- 写入范围：只写 `rd\mvpipe\`（runs/、日志）；阶段脚本自己的产物仍写 `rd\r14\`、`rd\r13\qc\`
+- 退出码：`0` 成功（含 qc SKIP）；`2` 失败（参数/环境/阶段失败/缺 clip/verify FAIL）
+
+## 三个典型用法
+
+### 1) 只渲一支（单窗口，最快验证）
+
+```bat
+cd D:\AI-Design\tela-native\rd\mvpipe
+python mvpipe.py run --t0 89.0 --windows 1 --tag t01
+python mvpipe.py doctor
+```
+
+`run` 会调用 `mocap\r14_window_batch.py`，依次跑 cut → mocap(gvhmr) → json → guide(blender) → tela(h3 serve)。
+每窗固定 124 帧 / 24fps / 1344×768 / cfg 1.0 / steps 6；结束时打印每窗耗时与 probe。
+相同 tag 再跑会自动 resume（已完成的阶段跳过）；只想重跑某一阶段用 `--from-stage`。
+
+### 2) 三支连续出一支 MV（run + assemble + qc 一条龙）
+
+```bat
+python mvpipe.py all --t0 89.0 --windows 3 --tag w04
+```
+
+等价于：
+
+```bat
+python mvpipe.py run     --t0 89.0 --windows 3 --tag w04
+python mvpipe.py assemble --tag w04 --out r14\mv_w04.mp4
+python mvpipe.py qc      --tag w04
+```
+
+`assemble` 读取 `rd\r14\windows_w04.json`，按窗口 t 顺序调用
+`r13\mv\mv_assemble_windows.py`（音轨取原片对应区段、逐窗口拼接、有 jump 时输出剪接点），
+再跑 `mv_verify` 的 21 项检查。要求每窗 **124 帧 / 1344×768 / 24fps / 有音轨**；缺 clip 时逐条列出
+「缺 N 个 clip」并 exit 2，不会崩、不会生成半成品。
+
+### 3) 只重跑 tela（前面阶段已完成）
+
+```bat
+python mvpipe.py run --tag w04 --from-stage tela
+```
+
+或只跑到 guide：
+
+```bat
+python mvpipe.py run --tag w04 --until-stage guide
+```
+
+`run` 的 `--t0/--windows` 会与 state 里已有窗口对齐检查；只续跑时可不传 `--t0`（沿用 state）。
+
+## 子命令与参数
+
+### `doctor`
+
+逐项检查：python 环境、Blender、ffmpeg/ffprobe、gvhmr、h3 serve `/health`（ok/ready/renders/vram_free_mb）、
+GPU 锁（gpu_sched status）、角色设定图、原片、`r11\manifest.json`、两个被调脚本、QC 目录、磁盘空间。
+每项 PASS/FAIL 并给修法；`--json` 输出机器可读。
+
+参数：无（`--json` 全局）。
+
+### `run`
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `--source` | `D:\AI-Design\mp4\oda\repro-spider-20261119\source.mp4` | 原片；必须与 `r14_window_batch.py` 内硬编码 SRC 一致（不一致直接报错，不会跑错片） |
+| `--sheet` | `rd\r11\shots\01_job-1795756465806436\ref.jpg` | 三视图角色图；必须与 batch 内硬编码 SHEET 一致 |
+| `--t0` | 必填（续跑可省） | 首窗在原片时间轴的秒数，如 `89.0` |
+| `--windows` | 3 | 窗口数量；窗口 `t_k = t0 + k*124/24`（精确连续 5.166667s） |
+| `--tag` | 必填 | 批次标签，如 `w04`；state 文件 `rd\r14\windows_<tag>.json` |
+| `--start-idx` | state 首个 idx 或 101 | 窗口编号起始 |
+| `--frames` / `--size` | 124 / `1344x768` | 每窗帧数与尺寸（与产线契约一致，不建议改） |
+| `--from-stage` | `cut` | `cut,mocap,json,guide,tela` |
+| `--until-stage` | `tela` | 同上 |
+| `--no-lock` | 关 | 不接管 gpu_sched 锁（外部已持有 GPU 时用） |
+| `--dry-run` | 关 | 只打印各窗文件存在情况，不渲染 |
+| `--timeout` | 14400s | 整批超时 |
+
+### `assemble`
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `--tag` | 必填 | 读 `rd\r14\windows_<tag>.json` |
+| `--out` | `r14\mv_<tag>.mp4` | 输出文件（相对 rd） |
+| `--windows` | — | 可选：直接给 windows json（跳过 state；json 内含 `src`/`clips[{t,clip}]`） |
+| `--source` | state.src | 原片（默认 batch 硬编码 SRC） |
+| `--frames/--fps/--width/--height` | 124/24/1344/768 | 与窗口契约一致 |
+| `--require-contiguous` | 关 | 要求窗口精确连续（5.166667s ± 0.5 帧），否则 exit 2 |
+| `--allow-gaps` | 关 | 允许间距不等（有意跳跃） |
+| `--mark-gaps-cut` | 关 | 给有 gap 的段标 `cut=true`（报告里记为有意剪接点） |
+| `--no-verify` | 关 | 只拼片不跑 21 项 verify |
+| `--timeout` | 1800s | |
+
+成功时打印 `verify: PASS 21/21 checks`、总帧数、视频/音频时长、A/V delta、音源相关性、剪接点数量，
+并输出 `rd\mvpipe\runs\<tag>\assemble_report.json`。**verify FAIL 时 exit 2。**
+
+### `qc`
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `--tag` | 必填 | 按 `qc_<tag>.py` / `*_<tag>_qc.py` 在 `rd\r13\qc\` 找入口 |
+| `--script` | — | 显式指定 QC 脚本（相对 rd 或绝对路径） |
+| `--mode` | `windows` | 传给支持 `--mode` 的脚本（`selftest`/`windows`） |
+| `--timeout` | 1800s | |
+
+无该 tag 的 QC 入口、或该 tag 还没有 tela 渲染时打印 `SKIP` 并 exit 0（避免用空数据覆盖 QC 报告）。
+
+### `all`
+
+= `run` + `assemble` + `qc`；任一步失败立即停并 exit 2，已完成阶段与 state 保留，可 `run --from-stage ...` 续跑。
+参数为 `run` 与 `assemble` 的并集，另加 `--no-qc`、`--out`。
+
+## 输出与 resume
+
+- 批次 state：`rd\r14\windows_<tag>.json`（每个窗口的 `stages`），`run` 据此跳过已完成阶段。
+- 窗口产物：`rd\r14\windows\<tag>\<wNNN>\{clip.mp4, gvhmr\, motion.json, guide_shot<idx>_<tag>.mp4, window.wav, tela_<wNNN>_<tag>.mp4}`
+- mvpipe 自己的：`rd\mvpipe\runs\<tag>\{*.log, windows_<tag>_build.json, assemble_manifest.json, assemble_report.json, <out>.mp4}`
+
+## 已知限制
+
+1. `r14_window_batch.py` 硬编码原片 `source.mp4`、角色图 `ref.jpg`、prompt（红金长裙）、cfg 1.0、steps 6、seed 规则；`mvpipe run --source/--sheet` 只是**校验一致**，不能改片。要换片得改 batch（或后续给它加参数）。
+2. `tela` 阶段依赖本机 `h3 serve`（`http://127.0.0.1:8765`）且需要 GPU；`doctor` 的 health `ok=true` 即 PASS，`vram_free_mb` 很低只是提示，不一定失败。
+3. 产线用 gpu_sched 串行化；同一 tag 不要并行跑两个 `run`。`--no-lock` 仅在外部已持锁时用。
+4. `qc` 目前只有 tag 专用脚本（如 `r13\qc\r04_w04_qc.py`，`--mode windows`）；没有通用 `--tag` QC，新 tag 需先写 `qc_<tag>.py`。
+5. `assemble` 严格要求每窗 124 帧 / 1344×768 / 24fps / 带音轨；几何不符会列出并 exit 2。窗口间距默认按精确连续校验（`5.166667s ± 0.5 帧`），有意跳跃请用 `--allow-gaps --mark-gaps-cut`（或 json 里标 `cut:true`）。
+6. A/V 验收容差 1 帧；AAC 编码会带来 ~0.5–1ms 的时长量化，属正常。
+7. 路径为 Windows 风格；`mvpipe.py` 只写 `rd\mvpipe\`，不会改 `mocap\`、`r13\mv\`、`r14\` 的既有文件（阶段脚本按各自契约写自己的目录）。
+
+## 实测参考（R07 验收时）
+
+- `doctor`：15/15 PASS（python 3.11.15、Blender 5.2.0 LTS、ffmpeg/ffprobe 8.1.2、gvhmr、h3 health ok/ready、GPU 锁、sheet/source/manifest、两脚本、QC 目录、磁盘）。
+- `assemble --tag w04`（w202/w203 尚无 tela）：打印「缺 2 个 clip（共 3 个窗口）」+ 每窗期望路径 + 修法，exit 2，未生成 `r14\mv_w04.mp4`。
+- 单窗全链路自测（`runs\selftest_single.json` → `runs\selftest\mv_single.mp4`）：124 帧、5.166667s、A/V −0.000667s、音源 corr 0.999567、剪接点 0、**PASS 21/21**，exit 0。

@@ -1,0 +1,74 @@
+[
+ {
+  "idx": 1,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\01_job-1795756465806436\\guide.wav",
+  "wav_dur": 5.184,
+  "offset_s": 42.306,
+  "score": 27.1207
+ },
+ {
+  "idx": 2,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\02_job-1795900512377323\\guide.wav",
+  "wav_dur": 5.184,
+  "offset_s": 59.217,
+  "score": 23.9008
+ },
+ {
+  "idx": 3,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\03_job-1795761321166265\\guide.wav",
+  "wav_dur": 4.48,
+  "offset_s": 208.439,
+  "score": 24.1921
+ },
+ {
+  "idx": 4,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\04_job-1795930581397765\\guide.wav",
+  "wav_dur": 5.184,
+  "offset_s": 192.72,
+  "score": 28.3514
+ },
+ {
+  "idx": 5,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\05_job-1795154003846693\\guide.wav",
+  "wav_dur": 5.184,
+  "offset_s": 190.395,
+  "score": 23.166
+ },
+ {
+  "idx": 6,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\06_job-1795101692571716\\guide.wav",
+  "wav_dur": 5.184,
+  "offset_s": 190.393,
+  "score": 23.9151
+ },
+ {
+  "idx": 7,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\07_job-1795135861169233\\guide.wav",
+  "wav_dur": 5.184,
+  "offset_s": 192.412,
+  "score": 29.7442
+ },
+ {
+  "idx": 8,
+  "wav": "D:\\AI-Design\\tela-native\\rd\\r11\\shots\\08_job-1795489962975559\\guide.wav",
+  "wav_dur": 6.592,
+  "offset_s": 34.101,
+  "score": 20.921
+ },
+ {
+  "idx": 9,
+  "wav": "",
+  "offset_s": null,
+  "score": null,
+  "wav_dur": null,
+  "note": "no guide.wav"
+ },
+ {
+  "idx": 10,
+  "wav": "",
+  "offset_s": null,
+  "score": null,
+  "wav_dur": null,
+  "note": "no guide.wav"
+ }
+]

@@ -1,0 +1,7 @@
+[sched] new r14_tela_r02 --engine tela rc 0 task_id= 18
+[sched] acquire 18 --steal rc 0 ACQUIRED task 18 vram_free=9.44GB ram_free=29.61GB
+shot 7 pre {'ready': True, 'renders': 6, 'vram_free_mb': 454}
+[sched] heartbeat 18 rc 0 hb_updated= 1
+[sched] heartbeat 18 rc 0 hb_updated= 1
+shot 7 {"guide": "D:\\AI-Design\\tela-native\\rd\\r14\\guide_shot07_v1.mp4", "out": "D:\\AI-Design\\tela-native\\rd\\r14\\tela_shot07_r02.mp4", "size": "1344x768", "frames": 124, "started": "22:28:38", "status": "ok", "wall_s": 319.4, "resp": "{\"audio_rate\":32000,\"audio_samples\":165333,\"cache_hit\":false,\"decode_ms\":15812.4617,\"dit_ms\":178513.80859375,\"encode_ms\":119197.1286,\"frames\":124,\"height\":768,\"io_ms\":1790.9341,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\tela_shot07_r02.mp4\",\"pack_ms\":583.1279,\"restore_ms\":90.2616,\"sample_ms\":179484.7439,\"wall_ms\":319309.8929,\"width\":1344}", "probe": {"w": 1344, "h": 768, "frames": "124", "dur": 5.167, "ha
+[sched] release 18 --result ok --note r14 r02 rc 0 released task 18 ok

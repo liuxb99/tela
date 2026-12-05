@@ -1,0 +1,18 @@
+{
+  "src": "D:\\AI-Design\\mp4\\oda\\repro-spider-20261119\\source.mp4",
+  "fps": 24.0,
+  "clips": [
+    {
+      "t": 47.0,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w301\\tela_w301_wA.mp4"
+    },
+    {
+      "t": 52.166667,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w302\\tela_w302_wA.mp4"
+    },
+    {
+      "t": 57.333333,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA.mp4"
+    }
+  ]
+}

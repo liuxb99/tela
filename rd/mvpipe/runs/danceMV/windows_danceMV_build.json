@@ -1,0 +1,44 @@
+{
+  "src": "D:\\AI-Design\\mp4\\oda\\repro-spider-20261119\\source.mp4",
+  "fps": 24.0,
+  "clips": [
+    {
+      "t": 47.0,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w301\\tela_w301_wA.mp4"
+    },
+    {
+      "t": 52.166667,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w302\\tela_w302_wA.mp4"
+    },
+    {
+      "t": 57.333333,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA.mp4"
+    },
+    {
+      "t": 89.0,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w401\\tela_w401_wB.mp4",
+      "cut": true
+    },
+    {
+      "t": 94.166667,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\tela_w402_wB.mp4"
+    },
+    {
+      "t": 99.333333,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w403\\tela_w403_wB.mp4"
+    },
+    {
+      "t": 138.0,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w501\\tela_w501_wC.mp4",
+      "cut": true
+    },
+    {
+      "t": 143.166667,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\tela_w502_wC.mp4"
+    },
+    {
+      "t": 148.333333,
+      "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w503\\tela_w503_wC.mp4"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+[sched] acquire 23 rc 0 ACQUIRED task 23 vram_free=1.27GB ram_free=16.91GB
+w201 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}

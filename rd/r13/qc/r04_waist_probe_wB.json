@@ -1,0 +1,65 @@
+{
+ "generated_at": "2026-12-06T00:40:40+0800",
+ "gate": {
+  "waist_red_min": 0.6,
+  "waist_skin_max": 0.25
+ },
+ "pose_backend": "MediaPipe PoseLandmarker tasks/IMAGE (pose_landmarker_full.task, CPU)",
+ "videos": {
+  "w401": {
+   "video": "r14\\windows\\wB\\w401\\tela_w401_wB.mp4",
+   "status": "ok",
+   "frames": 124,
+   "det": 0.855,
+   "waist_red_median": 0.603,
+   "waist_skin_median": 0.289,
+   "waist_red_min_frame": 0.586,
+   "waist_skin_p75": 0.294,
+   "tier": "soft (machine boundary; confirm by eye)",
+   "pass": true,
+   "frames_measured": 6,
+   "per_frame": [
+    {
+     "waist_red": 0.605,
+     "waist_skin": 0.284,
+     "frame": 0
+    },
+    {
+     "waist_red": 0.586,
+     "waist_skin": 0.294,
+     "frame": 24
+    },
+    {
+     "waist_red": 0.6,
+     "waist_skin": 0.294,
+     "frame": 48
+    },
+    {
+     "waist_red": 0.713,
+     "waist_skin": 0.182,
+     "frame": 73
+    },
+    {
+     "waist_red": 0.918,
+     "waist_skin": 0.012,
+     "frame": 98
+    },
+    {
+     "waist_red": 0.602,
+     "waist_skin": 0.311,
+     "frame": 123
+    }
+   ],
+   "gate": {
+    "waist_red_min": 0.6,
+    "waist_skin_max": 0.25,
+    "soft": {
+     "waist_red_soft": 0.45,
+     "waist_red_min_any": 0.4,
+     "waist_skin_q75_max": 0.35
+    }
+   },
+   "method": "torso box middle 40% width / 45-70% height; red sat>=0.70; skin sat 0.20-0.60"
+  }
+ }
+}

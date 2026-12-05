@@ -1,0 +1,59 @@
+[sched] acquire 21 rc 0 ACQUIRED task 21 vram_free=1.05GB ram_free=17.15GB
+w101 cut {'w': 1280, 'h': 720, 'frames': '124', 'dur': 5.167, 'has_audio': True}
+Exception in thread Thread-10 (_readerthread):
+Traceback (most recent call last):
+  File "C:\Users\cyliu99\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\threading.py", line 1045, in _bootstrap_inner
+    self.run()
+  File "C:\Users\cyliu99\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\threading.py", line 982, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\cyliu99\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\subprocess.py", line 1599, in _readerthread
+    buffer.append(fh.read())
+                  ^^^^^^^^^
+UnicodeDecodeError: 'cp950' codec can't decode byte 0xe2 in position 0: illegal multibyte sequence
+w101 mocap {'pt': 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\w101\\gvhmr\\clip\\hmr4d_results.pt', 'wall_s': 106.3}
+Exception in thread Thread-14 (_readerthread):
+Traceback (most recent call last):
+  File "C:\Users\cyliu99\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\threading.py", line 1045, in _bootstrap_inner
+    self.run()
+  File "C:\Users\cyliu99\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\threading.py", line 982, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\cyliu99\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\subprocess.py", line 1599, in _readerthread
+    buffer.append(fh.read())
+                  ^^^^^^^^^
+UnicodeDecodeError: 'cp950' codec can't decode byte 0xe2 in position 28: illegal multibyte sequence
+w101 json {'frames': 124}
+w101 ERROR RuntimeError("guide missing after blender run:\n00:14.516  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0108.png'\n00:14.594  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0109.png'\n00:14.672  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0110.png'\n00:14.750  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\frames101_w03\\f0111.png'\n00:14.844  render           | Saved: 'D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\
+Traceback (most recent call last):
+  File "D:\AI-Design\tela-native\rd\mocap\r14_window_batch.py", line 282, in <module>
+    main()
+  File "D:\AI-Design\tela-native\rd\mocap\r14_window_batch.py", line 259, in main
+    guide = stage_guide(w, motion)
+            ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-Design\tela-native\rd\mocap\r14_window_batch.py", line 164, in stage_guide
+    raise RuntimeError('guide missing after blender run:\n' + tail)
+RuntimeError: guide missing after blender run:
+00:14.516  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0108.png'
+00:14.594  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0109.png'
+00:14.672  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0110.png'
+00:14.750  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0111.png'
+00:14.844  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0112.png'
+00:14.922  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0113.png'
+00:15.000  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0114.png'
+00:15.094  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0115.png'
+00:15.188  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0116.png'
+00:15.266  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0117.png'
+00:15.344  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0118.png'
+00:15.422  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0119.png'
+00:15.516  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0120.png'
+00:15.610  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0121.png'
+00:15.719  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0122.png'
+00:15.797  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0123.png'
+00:15.891  render           | Saved: 'D:\AI-Design\tela-native\rd\r14\windows\w03\frames101_w03\f0124.png'
+R14 MOTION shot 101 F 124
+R14 REST head z {'pelvis': 0.0, 'head': 0.353, 'left_ankle': -1.088, 'left_foot': -1.144}
+R14 FLOOR raw_min -1.1954 dzf 1.2254
+R14 CAM bbox [1.28, 1.42, 0.97] dist 4.45 target [-0.39, -0.45, 0.84] vfov_deg 23.2
+R14 GUIDE_DONE 101 s 11.8 D:\AI-Design\tela-native\rd\r14\windows\w03\guide_shot101_w03.mp4
+Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)
+
+Blender quit

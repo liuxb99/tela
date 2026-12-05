@@ -1,0 +1,13 @@
+[windows] 9 窗口, 1116 帧, 46.500000s @ 24fps
+[windows] 音轨: 9 段原片窗口拼接（47.000000..153.500000），剪接点 2 个 (source 212.950s)
+[windows]   剪接点 @ 输出 15.500000s (frame 372): 原片 62.500000 -> 89.000000（gap +26.500000s）
+[windows]   剪接点 @ 输出 31.000000s (frame 744): 原片 104.500000 -> 138.000000（gap +33.500000s）
+[windows] ffmpeg 运行中 ...
+[windows] manifest -> D:\AI-Design\tela-native\rd\mvpipe\runs\danceMV\assemble_manifest.json
+[verify] PASS -> D:\AI-Design\tela-native\rd\mvpipe\runs\danceMV\assemble_report.json
+[verify] 音源相关性: corr=0.999526, delay=+0.000 帧 (+0.0 ms)
+[verify] 对照区段 corr=0.057167（越低越能证明取自该区段）
+[verify] 连续整段对照 corr=0.310472（有剪接时应明显更低）
+[verify] 音轨剪接点 2 个: out=15.500000s (frame 372) src 62.500000->89.000000; out=31.000000s (frame 744) src 104.500000->138.000000
+
+[mvpipe] rc=0 elapsed=28.6s cmd=D:\AI-Design\mocap\env\Scripts\python.exe D:\AI-Design\tela-native\rd\r13\mv\mv_assemble_windows.py --windows D:\AI-Design\tela-native\rd\mvpipe\runs\danceMV\windows_danceMV_build.json --out D:\AI-Design\tela-native\rd\r14\mv_dance_full.mp4 --fps 24 --frames 124 --width 1344 --height 768 --manifest D:\AI-Design\tela-native\rd\mvpipe\runs\danceMV\assemble_manifest.json --report D:\AI-Design\tela-native\rd\mvpipe\runs\danceMV\assemble_report.json --verify --strict

@@ -1,0 +1,48 @@
+{
+ "tag": "w03",
+ "src": "D:\\AI-Design\\mp4\\oda\\repro-spider-20261119\\source.mp4",
+ "frames": 124,
+ "size": "1344x768",
+ "windows": [
+  {
+   "name": "w101",
+   "idx": 101,
+   "t": 192.4,
+   "stages": {
+    "cut": {
+     "w": 1280,
+     "h": 720,
+     "frames": "124",
+     "dur": 5.167,
+     "has_audio": true
+    },
+    "mocap": {
+     "pt": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\w03\\w101\\gvhmr\\clip\\hmr4d_results.pt",
+     "wall_s": 106.3
+    },
+    "json": {
+     "frames": 124
+    }
+   },
+   "errors": [
+    "RuntimeError(\"guide missing after blender run:\\n00:14.516  render           | Saved: 'D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\w03\\\\frames101_w03\\\\f0108.png'\\n00:14.594  render           | Saved: 'D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\w03\\\\frames101_w03\\\\f0109.png'\\n00:14.672  render           | Saved: 'D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\w03\\\\frames101_w03\\\\f0110.png'\\n00:14.750  render           | Saved: 'D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\w03\\\\frames101_w03\\\\f0111.png'\\n00:14.844  render           | Saved: 'D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\w03\\"
+   ],
+   "mocap_s": 106.3,
+   "motion_frames": 124
+  },
+  {
+   "name": "w102",
+   "idx": 102,
+   "t": 197.6,
+   "stages": {},
+   "errors": []
+  },
+  {
+   "name": "w103",
+   "idx": 103,
+   "t": 202.8,
+   "stages": {},
+   "errors": []
+  }
+ ]
+}

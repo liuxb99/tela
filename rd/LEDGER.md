@@ -145,3 +145,53 @@
 - 階梯回歸 17→33→65→124 幀執行中（rd/logs/ladder.py → ladder.jsonl）。
 - run_shots.py 加固：HTTPError 應答體捕獲（note 帶 |body:）＋每鏡增量寫 results.json。
 - serve 正常關閉程序實測：taskkill /PID（netstat 找 8765 listener）→ VRAM 完整釋放至 249MiB。
+
+
+## 2026-12-04 R11 驗收 + 2×2 消融 + 編碼成本模型（commit 54c3dd9）
+- R11 十鏡正式批次 **PASS 10/10**：median 212.8s / P95 259.6s / fail 0；forced 鏡全數 h264+aac mux，幀數尺寸 ffprobe 全驗證。500 根因 = forced 需 clip 音軌進 refs[]（guide.wav wrapper），引擎未改。
+- 2×2 消融（shot01 同 seed，A-D）+ E-I 擴充：encode_ms 與 audio 軸、prompt 長度軸、cache 命中皆弱相關：
+  - G 無 ref、68字 prompt：cold encode 105.2s；I 全命中：encode 仍 99.8s → **encode 階段存在 ~100s 固定開銷**（與輸入內容無關）。
+  - prompt digest = f(text+has_soundtrack+w×h×frames+sheet+guide digest)（cache.cpp:151）→ 鏡鏡幾何/ref 不同 ⇒ 必冷。
+  - text_encoder prefix cache 條件 = 同 fitted sheets+picture_label（codecs.cpp:443）→ 跨鏡優化路徑：全鏡統一 geometry + 共用角色三視圖 ref。
+- DiT 基準：8-step 832×480×124f = 35.1s；decode 5.8s。指令4 測試（1344×768 8s vs 6s × shot01/02/09）執行中。
+- GPU 鎖 task 10 由研發線持有；測完 release 接 GVHMR（runner run_gvhmr.py 已按 demo CLI 實測介面寫好）。
+
+## R11 encode-cost 根因（2026-12-04，指令2/3，实测定案，已用 cost2.json 终值修正中途误读）
+- 探针：2×2 消融(A/B/C/D)+prompt 长度(E/F)+无ref/命中判别(G/H/I, cost2.json)：
+  - encode_ms ≈100–160s 在**全部**情境出现：G 无ref 105.2s / H 有ref 124.6s / I 命中 99.8s；
+    E(573字)160.1s / F(1192字)127.1s —— 与 prompt 长度无单调关系。
+  - ref+guide 的真实代价：encode +≈20s、DiT 支线 ≈2x（G dit 35.1s vs H/I 77.4s, 同几何）。
+- **定案：冷/命中恒 ~100s 的主因＝27GB pageable 文字编码器每 render 重建（TE 非常驻），
+  非 ref 图、非文字长度。** cache 命中只省 vision/VAE 增量(~20s)。
+- 优化杠杆（指令3）：TE 常驻化（需 source patch；H3_HOST_PIN_LIMIT_MB 在 serve 无效）＋
+  全镜统一几何＋共用角色 sheet 使 digest 跨镜命中。
+  探针脚本 rd/r11/{ablation2x2,encode_cost,cost_probe2,big6step}.py；证据 rd/r11/ablation/*.json。
+
+## R05 發現（2026-12-04）
+- vision 比對：MV 角色 = 褒姒（黑髮金鳳冠，妖姬王），AI-Skills 小白 reconstruction 身份僅 6/10 → 取工具鏈不取成品 GLB；需在 ODA 以 hull3/image3d/prep_hi2/gen_hires 工具鏈對褒姒三視圖重跑。
+- 褒姒設定圖源：rd/r11/shots/*/ref.jpg（含真人三視圖 + 線稿三視圖 + 配色/材質區塊）。
+- Hunyuan3D env 於 ODA 重建中：D:/AI-Design/h3d（Debian 釘選 transformers 4.57.6/diffusers 0.35.2/xatlas 0.0.5 沿用）。
+
+## R08 三次修正失敗 → v9 換軌（2026-12-05）
+- 根因：舊候選 GLB 全部餵錯輸入三視圖——hull_v7 用 xiaobai(AI-Skills 重建, 6/10) 視圖；mv/fast/turbo 用含肉架背景的 MV 場景裁切(176×636)；krita 變體用 220px 小圖板。
+- 正宗輸入 = 使用者提供的褒姒設定圖 rd/r11/shots/01_*/ref.jpg（1280×853，紅衣金鳳冠，正/側/背三立繪，vision 定位框 [345,70,442,722]/[462,70,562,722]/[582,70,682,722] 歸一化）。
+- v9 產線：prep_v9_ref.py（SAM2 hiera-small 點提示分割三立繪→views_v9_ref/）→ upscale_v9_hi.py（Lanczos×4→views_v9_ref_hi/）→ hull3_v9.py（移植自 AI-Skills/hunyuan3d-multiview-recon Debian 修正版）+ image3d_mv fast/turbo/mv shape（output/matrix_v9/）→ r08_qc_metrics 數值 QC + vision 雙重 QC → 贏家再 --texture(paint turbo 2048)。
+- tela_batch3.py SHEET 改指 01 ref.jpg（rigpanel 為骨架板，身份錨點太弱）。
+- 證據：logs/prep_v9ref.log, h3d/views_v9_ref/prep_v9ref_evidence.json, logs/r08v9_chain.log。
+- R06 三路線比較補完: seg_upgrade track 因缺 decord 失敗→pip 安裝 decord 0.6.0; compare 重跑成功 (RC=0, COMPARE_DONE), 3 幀 raw/guided/track joint_cov 10-13/13, out_env_frac≤0.013, iou_gd_tk 0.857-0.909, track 面積最大(保裙擺頭髮) → mocap/seg_upgrade/compare_report_v2.json + logs/seg_compare2.log ✓
+- R08 選定: Winner=model_mv.glb (視覺 mv>turbo>>fast 與數值互證; 證據 r08_selection_evidence.json); hull3 voxel silhouette IoU .703 入比較報告; 贏家貼圖繪製背景任務 (image3d_mv --texture 2048 --lowvram, sched 鎖)
+- R09 進行: rig2 參數化(--mesh/--blend); mv 首跑 elbow=0 (Route E 手臂崩) → 新增 Route F = proven hull bone-heat 權重 kNN 遷移(高度尺度對齊+四肢 coverage+對稱 QC 閘門, 無 scipy 時 numpy 分塊 NN 回退); 重跑背景 proc_0294d1efc03d 待驗證
+- R09 骨架可達性診斷 (limb_reachability_qc.json): fast/turbo/mv 三 DiT 變體肘距 33-42cm、腕距 63-71cm => 參考圖设计即寬袖封袖(無裸露手臂幾何), 非生成失敗; hull3_v9 全關節≤4cm → R09-R11 產線改用 rigged_hull.blend (Route E 權重, coverage 全肢體>200, 袖即臂 skinning)
+- rig2 修復: per-axis 中心對齊(原標量污染XY) + 小尺度匯入自動放大到 1.70m (hull3_v9 原 0.38 單位, scale 4.4424) + E fallback 複查 auto_ok; 變形測試蒙太齊全 (deform_0..6, QC 過)
+- 發現 baosi_skinned.glb (舊角色蒙皮靜止網格, trimesh 可抽 V+skin weights) 為 kNN 權重源正確候選(取代 HV frame0 pose 幀)
+
+## R14 舞蹈 MV 產線交付（2026-12-06，1×5060Ti，單進程 serve）
+- 交付：rd/r14/mv_dance_full.mp4（1116 幀 46.500000s、1344x768、原聲、A/V +0.000000s、verify 21/21）+ rd/r14/mv_wA.mp4（372f 15.5s）+ R02 tela_shot07_r02.mp4。完整說明見 rd/r14/DELIVERY.md。
+- **/render 契約（必記）**：refs 依副檔名分類，video 全域只准 1 個（第 2 個 → 400 `POST /render accepts one guide video per request`，serve.cpp:177），image 不限、audio 用 wav + `audio="forced"`；寬高須為 32 倍數。舊「guide.wav 包 aac mp4 塞 refs」在 abi v2 必失敗。
+- **guide 破面根因定案**：GLB 蒙皮不可用（r09 bone heat failed → bone_segment_distance_softmax，auto_ok:false），綁到 rig 會出破碎尖刺網格。R14 改用程序化剛體人偶（23 條關節對關節膠囊＋頭球，無蒙皮），Workbench 0.09s/幀、整片 11–19s。r13_guide_render.py 另有兩個真 bug：FK 位移用 rest_head−rest_tail[parent]（本 rig 子骨 head==父骨 tail → 位移恆 0、骨架塌成點）與 'pelvis' 是 1.0m 假 root（用它 tail 會整體下沉 1m）。
+- **動作清理 conservative 為預設**：壞幀只認 root 角速度 >45°/frame 或 tilt >55°，HOLD 上一良好姿態 + run 尾 3 幀 slerp 漸變，guard=1/back=1，root 一律 slerp。舊 aggressive（腿部關鍵點信心 0.22）會把 54–73% 幀標壞並把四肢平均成歪斜 —— wA v1 guide 歪斜就是它造成的。
+- **服裝鎖**：原三視圖 ref 是比基尼式舞衣，引擎跟圖 → w302 兩件式露腰、w303 肚兜。修法＝prompt 明寫連身及地長裙＋negative 補兩件式/短上衣/肚兜/露臍/分體式＋**第二張 image ref 用自家成功幀當錨**（r14/refs/costume_anchor_01.png）。w302 0.500/0.352 FAIL → 0.708/0.129 PASS。
+- **窗口產線**：source.mp4（212.95s 劇情 MV，舞蹈只有 45–62/89–107/138–155 三段）按 124f=5.166667s 連續切窗 → GVHMR（85–160s/窗）→ smplx_to_json → cleaner → guide（11–19s）→ tela（277–385s，中位 352s）→ mvpipe assemble。九窗合計 tela 50.4min、mocap 15min。
+- **R04 驗收**：gen→guide 位置保真全 PASS（med 0.13–0.23、z 3.65–7.14）；gen→clip 對天花板 ratio 0.726/0.838/0.879（誤差來自上游非渲染端）；音軌 corr 0.9991–0.9999；服裝除 w303 走 soft tier 外全 strict PASS。**節奏逐拍對齊無法證明**（cut-free 後相關更低，guide↔clip 僅 0.10–0.36），可證部分為切點響應 r 0.41–0.62、同號 0.75–0.80；假說為原片運動攝影機 vs guide 固定機位。
+- 工具：rd/mvpipe/mvpipe.py（doctor/run/assemble/qc/all，doctor 15/15）、rd/mvpipe/build_dance_mv.py（跨 tag 多段 MV）、rd/mocap/{r14_mannequin_guide,r14_mocap_clean,r14_window_batch,tela_r14,r14_timeline_map}.py。
+- GPU 排程：Hermes h3d texture 任務持鎖佔 6.6GB 時 sched acquire --steal 仍 DENIED（只有 heartbeat>STALE_S=1800 才可 steal）；處理法＝POST /free 讓出引擎 VRAM + 批次 --no-lock 人工協調。

@@ -1,0 +1,5 @@
+file 'D:/AI-Design/tela-native/rd/r14/frames04_test/f0001.png'
+file 'D:/AI-Design/tela-native/rd/r14/frames04_test/f0030.png'
+file 'D:/AI-Design/tela-native/rd/r14/frames04_test/f0060.png'
+file 'D:/AI-Design/tela-native/rd/r14/frames04_test/f0090.png'
+file 'D:/AI-Design/tela-native/rd/r14/frames04_test/f0124.png'

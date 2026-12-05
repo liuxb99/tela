@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "D:\AI-Design\tela-native\rd\mocap\tela_r14.py", line 38, in <module>
+    LOG = open(OUT / f'tela_{TAG}.log', 'a', encoding='utf-8')
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'D:\\AI-Design\\tela-native\\rd\\r14\\tela_r03.log'
+[sched] new r14_tela_r03 --engine tela rc 0 task_id= 19
+[sched] acquire 19 --steal rc 0 ACQUIRED task 19 vram_free=1.05GB ram_free=16.55GB
+[sched] release 19 --result ok --note r14 r03 rc 0 released task 19 ok
+[sched] new r14_tela_r03 --engine tela rc 0 task_id= 20
+[sched] acquire 20 --steal rc 0 ACQUIRED task 20 vram_free=1.05GB ram_free=16.82GB
+shot 10 pre {'ready': True, 'renders': 7, 'vram_free_mb': 452}
+[sched] heartbeat 20 rc 0 hb_updated= 1
+[sched] heartbeat 20 rc 0 hb_updated= 1
+[sched] heartbeat 20 rc 0 hb_updated= 1
+shot 10 {"guide": "D:\\AI-Design\\tela-native\\rd\\r14\\guide_shot10_v1.mp4", "out": "D:\\AI-Design\\tela-native\\rd\\r14\\tela_shot10_r03.mp4", "size": "1344x768", "frames": 124, "started": "22:36:33", "status": "ok", "wall_s": 440.9, "resp": "{\"audio_rate\":32000,\"audio_samples\":165333,\"cache_hit\":false,\"decode_ms\":15838.6861,\"dit_ms\":178793.994140625,\"encode_ms\":240809.5426,\"frames\":124,\"height\":768,\"io_ms\":1804.4499,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\tela_shot10_r03.mp4\",\"pack_ms\":357.5245,\"restore_ms\":115.9346,\"sample_ms\":179619.5377,\"wall_ms\":440815.6641,\"width\":1344}", "probe": {"w": 1344, "h": 768, "frames": "124", "dur": 5.167, "
+shot 3 pre {'ready': True, 'renders': 8, 'vram_free_mb': 452}
+[sched] heartbeat 20 rc 0 hb_updated= 1
+[sched] heartbeat 20 rc 0 hb_updated= 1
+[sched] heartbeat 20 rc 0 hb_updated= 1
+shot 3 {"guide": "D:\\AI-Design\\tela-native\\rd\\r14\\guide_shot03_v1.mp4", "out": "D:\\AI-Design\\tela-native\\rd\\r14\\tela_shot03_r03.mp4", "size": "1344x768", "frames": 107, "started": "22:43:54", "status": "ok", "wall_s": 293.0, "resp": "{\"audio_rate\":32000,\"audio_samples\":142667,\"cache_hit\":false,\"decode_ms\":13671.2204,\"dit_ms\":144706.4453125,\"encode_ms\":128980.6749,\"frames\":107,\"height\":768,\"io_ms\":1819.2345,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\tela_shot03_r03.mp4\",\"pack_ms\":298.1833,\"restore_ms\":176.5622,\"sample_ms\":145493.345,\"wall_ms\":292987.9201,\"width\":1344}", "probe": {"w": 1344, "h": 768, "frames": "107", "dur": 4.459, "has
+[sched] release 20 --result ok --note r14 r03 rc 0 released task 20 ok

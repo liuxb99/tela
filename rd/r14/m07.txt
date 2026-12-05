@@ -1,0 +1,6 @@
+file 'D:/AI-Design/tela-native/rd/r14/frames07_v1/f0001.png' -f 1
+file 'D:/AI-Design/tela-native/rd/r14/frames07_v1/f0025.png' -f 25
+file 'D:/AI-Design/tela-native/rd/r14/frames07_v1/f0050.png' -f 50
+file 'D:/AI-Design/tela-native/rd/r14/frames07_v1/f0075.png' -f 75
+file 'D:/AI-Design/tela-native/rd/r14/frames07_v1/f0100.png' -f 100
+file 'D:/AI-Design/tela-native/rd/r14/frames07_v1/f0124.png' -f 124

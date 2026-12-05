@@ -1,0 +1,26 @@
+{
+ "shot": 3,
+ "frames": 107,
+ "fps": 24,
+ "res": [
+  1344,
+  768
+ ],
+ "guide": "D:\\AI-Design\\tela-native\\rd\\..\\r14\\guide_shot03_v1.mp4",
+ "render_s": 9.9,
+ "engine": "workbench",
+ "dzf": 1.2899,
+ "h_ratio": 0.9421,
+ "cam_dist": 4.75,
+ "bbox_w_h_d": [
+  1.069,
+  1.538,
+  0.66
+ ],
+ "fixes": [
+  "fk_translation=head-to-head x parent delta",
+  "pelvis dummy-root tail avoided",
+  "rigid capsules between joints (no skinning)",
+  "camera fitted to clip-wide motion bbox"
+ ]
+}

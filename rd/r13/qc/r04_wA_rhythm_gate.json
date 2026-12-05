@@ -1,0 +1,557 @@
+{
+ "generated_at": "2026-12-06T01:00:05+0800",
+ "root": "r14\\windows\\wA",
+ "fps": 24,
+ "cut_detector": {
+  "source": "ffmpeg scene score (select filter metadata)",
+  "threshold": 0.25,
+  "sensitivity_thresholds": [
+   0.2,
+   0.25,
+   0.3
+  ],
+  "merge_gap": 6,
+  "min_segment_frames": 15,
+  "cut_response_frames": 6
+ },
+ "gate": {
+  "R1_gen_vs_clip_over_guide_vs_clip": 0.8,
+  "R2_gen_vs_guide": 0.5,
+  "abs_r_aux": 0.5
+ },
+ "windows": {
+  "w301": {
+   "gen": "r14\\windows\\wA\\w301\\tela_w301_wA.mp4",
+   "guide": "r14\\windows\\wA\\w301\\guide_shot301_wA.mp4",
+   "clip": "r14\\windows\\wA\\w301\\clip.mp4",
+   "frames": 124,
+   "n_segments": 4,
+   "longest_segment_frames": 33,
+   "cuts": [
+    12,
+    30,
+    50,
+    60,
+    91
+   ],
+   "cut_scores": [
+    0.352,
+    0.375,
+    0.393,
+    0.262,
+    0.293
+   ],
+   "cut_sensitivity_n": {
+    "0.20": 7,
+    "0.25": 5,
+    "0.30": 3
+   },
+   "cut_frames": 5,
+   "cut_per_s": 0.97,
+   "full_window": {
+    "gen_vs_clip": 0.4625,
+    "gen_vs_guide": 0.4762,
+    "guide_vs_clip": 0.2878
+   },
+   "cut_free": {
+    "gen_vs_clip": 0.1207,
+    "gen_vs_guide": 0.316,
+    "guide_vs_clip": 0.3172,
+    "gen_vs_clip_no_detrend": 0.0749,
+    "gen_vs_guide_no_detrend": 0.2845,
+    "guide_vs_clip_no_detrend": 0.3267,
+    "segments": [
+     {
+      "frames": [
+       12,
+       29
+      ],
+      "t0": 0.5,
+      "t1": 1.25,
+      "n": 18,
+      "r": 0.2155
+     },
+     {
+      "frames": [
+       30,
+       49
+      ],
+      "t0": 1.25,
+      "t1": 2.083,
+      "n": 20,
+      "r": 0.5465
+     },
+     {
+      "frames": [
+       60,
+       90
+      ],
+      "t0": 2.5,
+      "t1": 3.792,
+      "n": 31,
+      "r": -0.2753
+     },
+     {
+      "frames": [
+       91,
+       123
+      ],
+      "t0": 3.792,
+      "t1": 5.167,
+      "n": 33,
+      "r": 0.1828
+     }
+    ],
+    "segments_gen_guide": [
+     {
+      "frames": [
+       12,
+       29
+      ],
+      "t0": 0.5,
+      "t1": 1.25,
+      "n": 18,
+      "r": 0.2693
+     },
+     {
+      "frames": [
+       30,
+       49
+      ],
+      "t0": 1.25,
+      "t1": 2.083,
+      "n": 20,
+      "r": 0.8132
+     },
+     {
+      "frames": [
+       60,
+       90
+      ],
+      "t0": 2.5,
+      "t1": 3.792,
+      "n": 31,
+      "r": 0.1022
+     },
+     {
+      "frames": [
+       91,
+       123
+      ],
+      "t0": 3.792,
+      "t1": 5.167,
+      "n": 33,
+      "r": 0.241
+     }
+    ],
+    "weighted_by_frames": true
+   },
+   "cut_response": {
+    "n": 5,
+    "r": 0.6185,
+    "sign_match": 0.8,
+    "mean_abs_err": 0.604,
+    "rows": [
+     {
+      "frame": 12,
+      "t": 0.5,
+      "gen_delta": 0.069,
+      "clip_delta": -0.298,
+      "same_sign": false
+     },
+     {
+      "frame": 30,
+      "t": 1.25,
+      "gen_delta": 0.089,
+      "clip_delta": 1.533,
+      "same_sign": true
+     },
+     {
+      "frame": 50,
+      "t": 2.083,
+      "gen_delta": 0.29,
+      "clip_delta": 0.708,
+      "same_sign": true
+     },
+     {
+      "frame": 60,
+      "t": 2.5,
+      "gen_delta": -0.177,
+      "clip_delta": -0.955,
+      "same_sign": true
+     },
+     {
+      "frame": 91,
+      "t": 3.792,
+      "gen_delta": 0.223,
+      "clip_delta": 0.237,
+      "same_sign": true
+     }
+    ]
+   },
+   "null": {
+    "gen_vs_clip": {
+     "real": 0.1207,
+     "n": 30,
+     "mean": 0.0648,
+     "std": 0.1344,
+     "p95": 0.3004,
+     "z": 0.42,
+     "p_perm": 0.3333
+    },
+    "gen_vs_guide": {
+     "real": 0.316,
+     "n": 30,
+     "mean": 0.0283,
+     "std": 0.1583,
+     "p95": 0.2222,
+     "z": 1.82,
+     "p_perm": 0.0333
+    }
+   },
+   "angle_energy": {
+    "gen_vs_clip": -0.1265,
+    "gen_vs_guide": 0.3457,
+    "guide_vs_clip": 0.0207,
+    "full_window_gen_vs_clip": 0.21980434035465593,
+    "null_gen_vs_clip": {
+     "real": -0.1265,
+     "n": 1,
+     "mean": -0.3625,
+     "std": 0.0,
+     "p95": -0.3625,
+     "z": null,
+     "p_perm": 0.0
+    }
+   },
+   "gate": {
+    "ratio_gen_clip_over_guide_clip": 0.381,
+    "R1_ratio_ge_0.80": "FAIL",
+    "R2_gen_guide_ge_0.50": "FAIL",
+    "aux_abs_gen_clip_ge_0.50": "FAIL",
+    "verdict": "FAIL"
+   }
+  },
+  "w302": {
+   "gen": "r14\\windows\\wA\\w302\\tela_w302_wA.mp4",
+   "guide": "r14\\windows\\wA\\w302\\guide_shot302_wA.mp4",
+   "clip": "r14\\windows\\wA\\w302\\clip.mp4",
+   "frames": 124,
+   "n_segments": 3,
+   "longest_segment_frames": 34,
+   "cuts": [
+    12,
+    24,
+    34,
+    58,
+    90
+   ],
+   "cut_scores": [
+    0.261,
+    0.269,
+    0.274,
+    0.339,
+    0.4
+   ],
+   "cut_sensitivity_n": {
+    "0.20": 8,
+    "0.25": 5,
+    "0.30": 2
+   },
+   "cut_frames": 5,
+   "cut_per_s": 0.97,
+   "full_window": {
+    "gen_vs_clip": 0.1038,
+    "gen_vs_guide": 0.3084,
+    "guide_vs_clip": 0.0463
+   },
+   "cut_free": {
+    "gen_vs_clip": -0.0691,
+    "gen_vs_guide": -0.1297,
+    "guide_vs_clip": 0.22,
+    "gen_vs_clip_no_detrend": 0.0538,
+    "gen_vs_guide_no_detrend": 0.0059,
+    "guide_vs_clip_no_detrend": 0.1888,
+    "segments": [
+     {
+      "frames": [
+       34,
+       57
+      ],
+      "t0": 1.417,
+      "t1": 2.417,
+      "n": 24,
+      "r": 0.2083
+     },
+     {
+      "frames": [
+       58,
+       89
+      ],
+      "t0": 2.417,
+      "t1": 3.75,
+      "n": 32,
+      "r": -0.5714
+     },
+     {
+      "frames": [
+       90,
+       123
+      ],
+      "t0": 3.75,
+      "t1": 5.167,
+      "n": 34,
+      "r": 0.208
+     }
+    ],
+    "segments_gen_guide": [
+     {
+      "frames": [
+       34,
+       57
+      ],
+      "t0": 1.417,
+      "t1": 2.417,
+      "n": 24,
+      "r": 0.2515
+     },
+     {
+      "frames": [
+       58,
+       89
+      ],
+      "t0": 2.417,
+      "t1": 3.75,
+      "n": 32,
+      "r": -0.6015
+     },
+     {
+      "frames": [
+       90,
+       123
+      ],
+      "t0": 3.75,
+      "t1": 5.167,
+      "n": 34,
+      "r": 0.0452
+     }
+    ],
+    "weighted_by_frames": true
+   },
+   "cut_response": {
+    "n": 5,
+    "r": -0.1487,
+    "sign_match": 0.4,
+    "mean_abs_err": 1.039,
+    "rows": [
+     {
+      "frame": 12,
+      "t": 0.5,
+      "gen_delta": -0.058,
+      "clip_delta": 0.421,
+      "same_sign": false
+     },
+     {
+      "frame": 24,
+      "t": 1.0,
+      "gen_delta": -0.469,
+      "clip_delta": -1.653,
+      "same_sign": true
+     },
+     {
+      "frame": 34,
+      "t": 1.417,
+      "gen_delta": -0.9,
+      "clip_delta": -0.167,
+      "same_sign": true
+     },
+     {
+      "frame": 58,
+      "t": 2.417,
+      "gen_delta": -1.346,
+      "clip_delta": 0.126,
+      "same_sign": false
+     },
+     {
+      "frame": 90,
+      "t": 3.75,
+      "gen_delta": 0.804,
+      "clip_delta": -0.521,
+      "same_sign": false
+     }
+    ]
+   },
+   "null": {
+    "gen_vs_clip": {
+     "real": -0.0691,
+     "n": 30,
+     "mean": 0.0172,
+     "std": 0.1596,
+     "p95": 0.2372,
+     "z": -0.54,
+     "p_perm": 0.6333
+    },
+    "gen_vs_guide": {
+     "real": -0.1297,
+     "n": 30,
+     "mean": -0.0416,
+     "std": 0.1679,
+     "p95": 0.2743,
+     "z": -0.52,
+     "p_perm": 0.6667
+    }
+   },
+   "angle_energy": {
+    "gen_vs_clip": null,
+    "gen_vs_guide": null,
+    "guide_vs_clip": null,
+    "full_window_gen_vs_clip": 0.09746411889642968,
+    "null_gen_vs_clip": {
+     "real": null
+    }
+   },
+   "gate": {
+    "ratio_gen_clip_over_guide_clip": -0.314,
+    "R1_ratio_ge_0.80": "FAIL",
+    "R2_gen_guide_ge_0.50": "FAIL",
+    "aux_abs_gen_clip_ge_0.50": "FAIL",
+    "verdict": "FAIL"
+   }
+  },
+  "w303": {
+   "gen": "r14\\windows\\wA\\w303\\tela_w303_wA.mp4",
+   "guide": "r14\\windows\\wA\\w303\\guide_shot303_wA.mp4",
+   "clip": "r14\\windows\\wA\\w303\\clip.mp4",
+   "frames": 124,
+   "n_segments": 2,
+   "longest_segment_frames": 90,
+   "cuts": [
+    34
+   ],
+   "cut_scores": [
+    0.26
+   ],
+   "cut_sensitivity_n": {
+    "0.20": 5,
+    "0.25": 1,
+    "0.30": 0
+   },
+   "cut_frames": 1,
+   "cut_per_s": 0.19,
+   "full_window": {
+    "gen_vs_clip": -0.1496,
+    "gen_vs_guide": 0.2707,
+    "guide_vs_clip": 0.0871
+   },
+   "cut_free": {
+    "gen_vs_clip": -0.0691,
+    "gen_vs_guide": 0.0482,
+    "guide_vs_clip": 0.0995,
+    "gen_vs_clip_no_detrend": -0.153,
+    "gen_vs_guide_no_detrend": 0.2696,
+    "guide_vs_clip_no_detrend": 0.0607,
+    "segments": [
+     {
+      "frames": [
+       0,
+       33
+      ],
+      "t0": 0.0,
+      "t1": 1.417,
+      "n": 34,
+      "r": 0.0802
+     },
+     {
+      "frames": [
+       34,
+       123
+      ],
+      "t0": 1.417,
+      "t1": 5.167,
+      "n": 90,
+      "r": -0.1255
+     }
+    ],
+    "segments_gen_guide": [
+     {
+      "frames": [
+       0,
+       33
+      ],
+      "t0": 0.0,
+      "t1": 1.417,
+      "n": 34,
+      "r": -0.2818
+     },
+     {
+      "frames": [
+       34,
+       123
+      ],
+      "t0": 1.417,
+      "t1": 5.167,
+      "n": 90,
+      "r": 0.1729
+     }
+    ],
+    "weighted_by_frames": true
+   },
+   "cut_response": {
+    "n": 1,
+    "r": null,
+    "sign_match": 0.0,
+    "mean_abs_err": 2.85,
+    "rows": [
+     {
+      "frame": 34,
+      "t": 1.417,
+      "gen_delta": -1.974,
+      "clip_delta": 0.876,
+      "same_sign": false
+     }
+    ]
+   },
+   "null": {
+    "gen_vs_clip": {
+     "real": -0.0691,
+     "n": 30,
+     "mean": -0.0386,
+     "std": 0.2093,
+     "p95": 0.3033,
+     "z": -0.15,
+     "p_perm": 0.5333
+    },
+    "gen_vs_guide": {
+     "real": 0.0482,
+     "n": 30,
+     "mean": -0.0297,
+     "std": 0.1309,
+     "p95": 0.1403,
+     "z": 0.59,
+     "p_perm": 0.2667
+    }
+   },
+   "angle_energy": {
+    "gen_vs_clip": null,
+    "gen_vs_guide": null,
+    "guide_vs_clip": null,
+    "full_window_gen_vs_clip": -0.07540712751619832,
+    "null_gen_vs_clip": {
+     "real": null
+    }
+   },
+   "gate": {
+    "ratio_gen_clip_over_guide_clip": -0.694,
+    "R1_ratio_ge_0.80": "FAIL",
+    "R2_gen_guide_ge_0.50": "FAIL",
+    "aux_abs_gen_clip_ge_0.50": "FAIL",
+    "verdict": "FAIL"
+   }
+  }
+ },
+ "batch_gate": {
+  "windows_pass": 0,
+  "windows_fail": 3,
+  "windows_inconclusive": 0
+ }
+}
