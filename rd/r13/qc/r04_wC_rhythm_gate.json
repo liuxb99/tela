@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T01:03:45+0800",
+ "generated_at": "2026-12-06T01:22:23+0800",
  "root": "r14\\windows\\wC",
  "fps": 24,
  "cut_detector": {
@@ -149,11 +149,318 @@
     "aux_abs_gen_clip_ge_0.50": "FAIL",
     "verdict": "FAIL"
    }
+  },
+  "w502": {
+   "gen": "r14\\windows\\wC\\w502\\tela_w502_wC.mp4",
+   "guide": "r14\\windows\\wC\\w502\\guide_shot502_wC.mp4",
+   "clip": "r14\\windows\\wC\\w502\\clip.mp4",
+   "frames": 124,
+   "n_segments": 2,
+   "longest_segment_frames": 86,
+   "cuts": [
+    26,
+    38
+   ],
+   "cut_scores": [
+    0.332,
+    0.389
+   ],
+   "cut_sensitivity_n": {
+    "0.20": 3,
+    "0.25": 2,
+    "0.30": 2
+   },
+   "cut_frames": 2,
+   "cut_per_s": 0.39,
+   "full_window": {
+    "gen_vs_clip": -0.2279,
+    "gen_vs_guide": 0.1735,
+    "guide_vs_clip": 0.3633
+   },
+   "cut_free": {
+    "gen_vs_clip": -0.1729,
+    "gen_vs_guide": -0.1526,
+    "guide_vs_clip": 0.5461,
+    "gen_vs_clip_no_detrend": -0.167,
+    "gen_vs_guide_no_detrend": 0.0311,
+    "guide_vs_clip_no_detrend": 0.4856,
+    "segments": [
+     {
+      "frames": [
+       0,
+       25
+      ],
+      "t0": 0.0,
+      "t1": 1.083,
+      "n": 26,
+      "r": 0.4003
+     },
+     {
+      "frames": [
+       38,
+       123
+      ],
+      "t0": 1.583,
+      "t1": 5.167,
+      "n": 86,
+      "r": -0.3462
+     }
+    ],
+    "segments_gen_guide": [
+     {
+      "frames": [
+       0,
+       25
+      ],
+      "t0": 0.0,
+      "t1": 1.083,
+      "n": 26,
+      "r": 0.2485
+     },
+     {
+      "frames": [
+       38,
+       123
+      ],
+      "t0": 1.583,
+      "t1": 5.167,
+      "n": 86,
+      "r": -0.2739
+     }
+    ],
+    "weighted_by_frames": true
+   },
+   "cut_response": {
+    "n": 2,
+    "r": null,
+    "sign_match": 0.0,
+    "mean_abs_err": 0.823,
+    "rows": [
+     {
+      "frame": 26,
+      "t": 1.083,
+      "gen_delta": 0.11,
+      "clip_delta": -0.831,
+      "same_sign": false
+     },
+     {
+      "frame": 38,
+      "t": 1.583,
+      "gen_delta": -0.068,
+      "clip_delta": 0.636,
+      "same_sign": false
+     }
+    ]
+   },
+   "null": {
+    "gen_vs_clip": {
+     "real": -0.1729,
+     "n": 30,
+     "mean": -0.0648,
+     "std": 0.1206,
+     "p95": 0.141,
+     "z": -0.9,
+     "p_perm": 0.7667
+    },
+    "gen_vs_guide": {
+     "real": -0.1526,
+     "n": 30,
+     "mean": -0.1457,
+     "std": 0.1261,
+     "p95": 0.0901,
+     "z": -0.06,
+     "p_perm": 0.5333
+    }
+   },
+   "angle_energy": {
+    "gen_vs_clip": null,
+    "gen_vs_guide": 0.1035,
+    "guide_vs_clip": null,
+    "full_window_gen_vs_clip": -0.010470463086250359,
+    "null_gen_vs_clip": {
+     "real": null
+    }
+   },
+   "gate": {
+    "ratio_gen_clip_over_guide_clip": -0.317,
+    "R1_ratio_ge_0.80": "FAIL",
+    "R2_gen_guide_ge_0.50": "FAIL",
+    "aux_abs_gen_clip_ge_0.50": "FAIL",
+    "verdict": "FAIL"
+   }
+  },
+  "w503": {
+   "gen": "r14\\windows\\wC\\w503\\tela_w503_wC.mp4",
+   "guide": "r14\\windows\\wC\\w503\\guide_shot503_wC.mp4",
+   "clip": "r14\\windows\\wC\\w503\\clip.mp4",
+   "frames": 124,
+   "n_segments": 3,
+   "longest_segment_frames": 80,
+   "cuts": [
+    3,
+    24,
+    44
+   ],
+   "cut_scores": [
+    0.316,
+    0.29,
+    0.284
+   ],
+   "cut_sensitivity_n": {
+    "0.20": 5,
+    "0.25": 3,
+    "0.30": 1
+   },
+   "cut_frames": 3,
+   "cut_per_s": 0.58,
+   "full_window": {
+    "gen_vs_clip": 0.0306,
+    "gen_vs_guide": 0.4222,
+    "guide_vs_clip": 0.0148
+   },
+   "cut_free": {
+    "gen_vs_clip": 0.2833,
+    "gen_vs_guide": 0.3969,
+    "guide_vs_clip": 0.3033,
+    "gen_vs_clip_no_detrend": 0.2825,
+    "gen_vs_guide_no_detrend": 0.2619,
+    "guide_vs_clip_no_detrend": 0.104,
+    "segments": [
+     {
+      "frames": [
+       3,
+       23
+      ],
+      "t0": 0.125,
+      "t1": 1.0,
+      "n": 21,
+      "r": 0.7115
+     },
+     {
+      "frames": [
+       24,
+       43
+      ],
+      "t0": 1.0,
+      "t1": 1.833,
+      "n": 20,
+      "r": 0.7972
+     },
+     {
+      "frames": [
+       44,
+       123
+      ],
+      "t0": 1.833,
+      "t1": 5.167,
+      "n": 80,
+      "r": 0.0424
+     }
+    ],
+    "segments_gen_guide": [
+     {
+      "frames": [
+       3,
+       23
+      ],
+      "t0": 0.125,
+      "t1": 1.0,
+      "n": 21,
+      "r": 0.2906
+     },
+     {
+      "frames": [
+       24,
+       43
+      ],
+      "t0": 1.0,
+      "t1": 1.833,
+      "n": 20,
+      "r": 0.63
+     },
+     {
+      "frames": [
+       44,
+       123
+      ],
+      "t0": 1.833,
+      "t1": 5.167,
+      "n": 80,
+      "r": 0.3665
+     }
+    ],
+    "weighted_by_frames": true
+   },
+   "cut_response": {
+    "n": 3,
+    "r": null,
+    "sign_match": 1.0,
+    "mean_abs_err": 1.264,
+    "rows": [
+     {
+      "frame": 3,
+      "t": 0.125,
+      "gen_delta": 0.096,
+      "clip_delta": 1.505,
+      "same_sign": true
+     },
+     {
+      "frame": 24,
+      "t": 1.0,
+      "gen_delta": -0.027,
+      "clip_delta": -0.166,
+      "same_sign": true
+     },
+     {
+      "frame": 44,
+      "t": 1.833,
+      "gen_delta": -0.306,
+      "clip_delta": -2.549,
+      "same_sign": true
+     }
+    ]
+   },
+   "null": {
+    "gen_vs_clip": {
+     "real": 0.2833,
+     "n": 30,
+     "mean": 0.037,
+     "std": 0.1779,
+     "p95": 0.331,
+     "z": 1.38,
+     "p_perm": 0.0667
+    },
+    "gen_vs_guide": {
+     "real": 0.3969,
+     "n": 30,
+     "mean": 0.0089,
+     "std": 0.1942,
+     "p95": 0.3715,
+     "z": 2.0,
+     "p_perm": 0.0667
+    }
+   },
+   "angle_energy": {
+    "gen_vs_clip": null,
+    "gen_vs_guide": 0.0668,
+    "guide_vs_clip": null,
+    "full_window_gen_vs_clip": -0.06558298730629106,
+    "null_gen_vs_clip": {
+     "real": null
+    }
+   },
+   "gate": {
+    "ratio_gen_clip_over_guide_clip": 0.934,
+    "R1_ratio_ge_0.80": "PASS",
+    "R2_gen_guide_ge_0.50": "FAIL",
+    "aux_abs_gen_clip_ge_0.50": "FAIL",
+    "verdict": "FAIL"
+   }
   }
  },
  "batch_gate": {
   "windows_pass": 0,
-  "windows_fail": 1,
+  "windows_fail": 3,
   "windows_inconclusive": 0
  }
 }

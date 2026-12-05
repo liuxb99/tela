@@ -1,0 +1,60 @@
+WARNING: Logging before InitGoogle() is written to STDERR
+E0000 00:00:1796488948.813972   68152 engine_factory.h:258] Failed to register engine: ALREADY_EXISTS: Engine type already exists: 3
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/engine/engine_factory.h:170
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0000026D6C5AA220, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0000026D6C45FE00, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1796488948.994091   45460 landmark_projection_calculator.cc:81] Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI. Provide IMAGE_DIMENSIONS or use PROJECTION_MATRIX.
+[w301] n=124 r_all=0.4625 r_non_interp=0.4991 low_blocks=4 cleaner=0.2823
+[w302] n=124 r_all=0.1038 r_non_interp=0.1381 low_blocks=2 cleaner=0.3065
+[w303] n=124 r_all=-0.1496 r_non_interp=-0.2287 low_blocks=5 cleaner=0.4516
+[png] D:\AI-Design\tela-native\rd\r13\qc\r04_wA_rhythm_diag.png
+[json] D:\AI-Design\tela-native\rd\r13\qc\r04_wA_rhythm_diag.json
+[md] D:\AI-Design\tela-native\rd\r13\qc\r04_wA_rhythm_diag.md
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0000026D6C5AA220, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0000026D6C45FE00, name=CpuAccelerator

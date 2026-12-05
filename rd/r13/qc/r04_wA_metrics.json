@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T01:15:09+0800",
+ "generated_at": "2026-12-06T01:30:34+0800",
  "mode": "windows",
  "pose_backend": "MediaPipe PoseLandmarker tasks/IMAGE (pose_landmarker_full.task, CPU)",
  "fps": 24.0,
@@ -3679,41 +3679,56 @@
    },
    "costume": {
     "method": "midriff band: torso box middle 40 % width, 45-70 % height; red = hue within +-25 deg of red & sat >= 0.70; skin = hue 5-45 deg & sat 0.20-0.60",
-    "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35)",
+    "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35) over VALID frames only; a frame is invalid when red+skin<0.50 or the pose band collapses (<3 % of the image)",
     "waist_red_median": 0.679,
     "waist_skin_median": 0.14,
     "waist_red_min_frame": 0.647,
     "waist_skin_p75": 0.182,
+    "waist_red_min_all_frames": 0.647,
     "n": 6,
+    "n_valid_frames": 6,
+    "invalid_frames": [],
     "per_frame": [
      {
       "waist_red": 0.685,
       "waist_skin": 0.172,
+      "band_h_frac": 0.2435,
+      "band_w_frac": 0.1682,
       "frame": 0
      },
      {
       "waist_red": 0.664,
       "waist_skin": 0.212,
+      "band_h_frac": 0.2487,
+      "band_w_frac": 0.1622,
       "frame": 24
      },
      {
       "waist_red": 0.799,
       "waist_skin": 0.109,
+      "band_h_frac": 0.2461,
+      "band_w_frac": 0.0938,
       "frame": 48
      },
      {
       "waist_red": 0.647,
       "waist_skin": 0.185,
+      "band_h_frac": 0.25,
+      "band_w_frac": 0.1533,
       "frame": 73
      },
      {
       "waist_red": 0.673,
       "waist_skin": 0.069,
+      "band_h_frac": 0.2253,
+      "band_w_frac": 0.1414,
       "frame": 98
      },
      {
       "waist_red": 0.711,
       "waist_skin": 0.065,
+      "band_h_frac": 0.2096,
+      "band_w_frac": 0.1503,
       "frame": 123
      }
     ],
@@ -3741,6 +3756,8 @@
     "waist_skin_median": 0.14,
     "waist_red_min_frame": 0.647,
     "waist_skin_p75": 0.182,
+    "costume_n_valid_frames": 6,
+    "costume_invalid_frames": [],
     "identity_frame_to_frame_hist_cosine": 0.8771
    }
   },
@@ -7419,41 +7436,56 @@
    },
    "costume": {
     "method": "midriff band: torso box middle 40 % width, 45-70 % height; red = hue within +-25 deg of red & sat >= 0.70; skin = hue 5-45 deg & sat 0.20-0.60",
-    "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35)",
+    "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35) over VALID frames only; a frame is invalid when red+skin<0.50 or the pose band collapses (<3 % of the image)",
     "waist_red_median": 0.708,
     "waist_skin_median": 0.129,
     "waist_red_min_frame": 0.589,
     "waist_skin_p75": 0.184,
+    "waist_red_min_all_frames": 0.589,
     "n": 6,
+    "n_valid_frames": 6,
+    "invalid_frames": [],
     "per_frame": [
      {
       "waist_red": 0.615,
       "waist_skin": 0.205,
+      "band_h_frac": 0.2786,
+      "band_w_frac": 0.1763,
       "frame": 0
      },
      {
       "waist_red": 0.652,
       "waist_skin": 0.2,
+      "band_h_frac": 0.2539,
+      "band_w_frac": 0.1369,
       "frame": 24
      },
      {
       "waist_red": 0.589,
       "waist_skin": 0.137,
+      "band_h_frac": 0.2513,
+      "band_w_frac": 0.0871,
       "frame": 48
      },
      {
       "waist_red": 0.96,
       "waist_skin": 0.014,
+      "band_h_frac": 0.2552,
+      "band_w_frac": 0.1347,
       "frame": 73
      },
      {
       "waist_red": 0.764,
       "waist_skin": 0.121,
+      "band_h_frac": 0.2526,
+      "band_w_frac": 0.1302,
       "frame": 98
      },
      {
       "waist_red": 0.824,
       "waist_skin": 0.038,
+      "band_h_frac": 0.2396,
+      "band_w_frac": 0.1302,
       "frame": 123
      }
     ],
@@ -7481,6 +7513,8 @@
     "waist_skin_median": 0.129,
     "waist_red_min_frame": 0.589,
     "waist_skin_p75": 0.184,
+    "costume_n_valid_frames": 6,
+    "costume_invalid_frames": [],
     "identity_frame_to_frame_hist_cosine": 0.6252
    }
   },
@@ -11167,41 +11201,56 @@
    },
    "costume": {
     "method": "midriff band: torso box middle 40 % width, 45-70 % height; red = hue within +-25 deg of red & sat >= 0.70; skin = hue 5-45 deg & sat 0.20-0.60",
-    "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35)",
+    "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35) over VALID frames only; a frame is invalid when red+skin<0.50 or the pose band collapses (<3 % of the image)",
     "waist_red_median": 0.508,
     "waist_skin_median": 0.304,
     "waist_red_min_frame": 0.489,
     "waist_skin_p75": 0.323,
+    "waist_red_min_all_frames": 0.489,
     "n": 6,
+    "n_valid_frames": 6,
+    "invalid_frames": [],
     "per_frame": [
      {
       "waist_red": 0.489,
       "waist_skin": 0.32,
+      "band_h_frac": 0.2604,
+      "band_w_frac": 0.1667,
       "frame": 0
      },
      {
       "waist_red": 0.566,
       "waist_skin": 0.247,
+      "band_h_frac": 0.2409,
+      "band_w_frac": 0.1451,
       "frame": 24
      },
      {
       "waist_red": 0.505,
       "waist_skin": 0.324,
+      "band_h_frac": 0.2188,
+      "band_w_frac": 0.1235,
       "frame": 48
      },
      {
       "waist_red": 0.524,
       "waist_skin": 0.289,
+      "band_h_frac": 0.2214,
+      "band_w_frac": 0.154,
       "frame": 73
      },
      {
       "waist_red": 0.503,
       "waist_skin": 0.328,
+      "band_h_frac": 0.2344,
+      "band_w_frac": 0.1436,
       "frame": 98
      },
      {
       "waist_red": 0.511,
       "waist_skin": 0.27,
+      "band_h_frac": 0.1745,
+      "band_w_frac": 0.1004,
       "frame": 123
      }
     ],
@@ -11229,6 +11278,8 @@
     "waist_skin_median": 0.304,
     "waist_red_min_frame": 0.489,
     "waist_skin_p75": 0.323,
+    "costume_n_valid_frames": 6,
+    "costume_invalid_frames": [],
     "identity_frame_to_frame_hist_cosine": 0.799
    }
   }
@@ -11315,5 +11366,5 @@
   "same_window_gen_vs_clip_hist": 0.2619,
   "pass": false
  },
- "elapsed_s": 54.8
+ "elapsed_s": 56.5
 }

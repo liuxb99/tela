@@ -1,6 +1,6 @@
 # R04 — window QC (w04: t=89.00 / 94.17 / 99.33 s)
 
-Generated: 2026-12-06T01:15:08+0800 | harness `r04_w04_qc.py` | mode `windows` | runtime 56.7 s
+Generated: 2026-12-06T01:30:33+0800 | harness `r04_w04_qc.py` | mode `windows` | runtime 57.2 s
 
 **Pose backend**: MediaPipe PoseLandmarker (tasks/IMAGE), `pose_landmarker_full.task` float16, CPU/XNNPACK, 33 landmarks/frame.
 
@@ -74,13 +74,13 @@ A ratio at or below 1.0 means the rendered clip is as close to the original danc
 
 Why not reuse the colour histogram: the locked gown and the two-piece outfit share the same red+gold palette, so `hist cosine` stays high even when the garment structure changes. The structural difference shows up at the waist, so measure that band directly (torso box middle 40 % width, 45-70 % height; red fabric = hue within +-25 deg of red with sat >= 0.70, bare skin = hue 5-45 deg with sat 0.20-0.60).
 
-| window | waist red median | min red | skin median | skin p75 | tier | verdict |
-|---|---|---|---|---|---|---|
-| w201 | 0.61 | 0.603 | 0.226 | 0.246 | strict | PASS |
-| w202 | 0.794 | 0.707 | 0.112 | 0.12 | strict | PASS |
-| w203 | 0.746 | 0.675 | 0.123 | 0.135 | strict | PASS |
+| window | waist red median | min red | skin median | skin p75 | valid frames | invalid frames | tier | verdict |
+|---|---|---|---|---|---|---|---|---|
+| w201 | 0.61 | 0.603 | 0.226 | 0.246 | 5/6 | f73 (no-band) | strict | PASS |
+| w202 | 0.794 | 0.707 | 0.112 | 0.12 | 6/6 | none | strict | PASS |
+| w203 | 0.746 | 0.675 | 0.123 | 0.135 | 6/6 | none | strict | PASS |
 
-Criterion (two tier). Strict: waist red >= 0.6 and skin <= 0.25. Soft: red >= 0.45 and the *minimum* per-frame red >= 0.4 and skin p75 <= 0.35. The soft tier exists because a strapless / bandeau gown legitimately exposes the chest and the strip above the gold belt, so the red share cannot reach the strict level even when the dress is locked. A soft-tier PASS is a machine boundary case and must be confirmed by eye on the identity sheet; a bare-midriff two-piece outfit still fails both tiers (w302 v1: red 0.500 / skin 0.352, min red 0.111). Frames where a shawl crosses the waist can dip the red fraction, so read the per-frame list, not just the median, and confirm visually on `r04_w04_identity_sheet.png`. Detailed write-up: `r04_costume_report.md`.
+Criterion (two tier, valid frames only). Strict: waist red >= 0.6 and skin <= 0.25. Soft: red >= 0.45 and the *minimum* per-frame red >= 0.4 and skin p75 <= 0.35. The soft tier exists because a strapless / bandeau gown legitimately exposes the chest and the strip above the gold belt, so the red share cannot reach the strict level even when the dress is locked. A soft-tier PASS is a machine boundary case and must be confirmed by eye on the identity sheet; a bare-midriff two-piece outfit still fails both tiers (w302 v1: red 0.500 / skin 0.352, min red 0.111). **Measurement validity guard**: a sampled frame is excluded (and listed above) when red+skin < 0.50 (the band landed on background/shadow, typically with both arms raised — w503 f98 measured red = skin = 0.000) or when the pose band collapses below 3 % of the image. Without this guard those frames were reported as `breach` even though the gown was intact, so the verdict counts only valid frames and reports how many survived. Confirm visually on `r04_w04_identity_sheet.png`. Detailed write-up: `r04_costume_report.md`.
 
 
 ## 2) Rhythm — motion-energy envelope, gen vs clip

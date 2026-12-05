@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "<string>", line 7, in <module>
+  File "D:\AI-Design\tela-native\rd\r13\qc\motion_qc.py", line 591, in load_clip
+    lms, gray, W, H, F, fps = extract_video(lm, mp, path)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-Design\tela-native\rd\r13\qc\motion_qc.py", line 123, in extract_video
+    img = mp.Image(image_format=mp.ImageFormat.SRGB,
+          ^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'Image'

@@ -1,0 +1,74 @@
+WARNING: Logging before InitGoogle() is written to STDERR
+E0000 00:00:1796491834.742124   67448 engine_factory.h:258] Failed to register engine: ALREADY_EXISTS: Engine type already exists: 3
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/engine/engine_factory.h:170
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0000018C78733710, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0000018C78735210, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+
+[w301] loading ...
+W0000 00:00:1796491834.898761   50744 landmark_projection_calculator.cc:81] Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI. Provide IMAGE_DIMENSIONS or use PROJECTION_MATRIX.
+[w301] gen: 124f 1344x768 det=0.79 (orig 0.79, +0 recovered)
+[w301] guide: 124f 1344x768 det=0.57 (orig 0.56, +3 recovered)
+[w301] clip: 124f 1280x720 det=0.38 (orig 0.38, +0 recovered)
+
+[w302] loading ...
+[w302] gen: 124f 1344x768 det=0.73 (orig 0.73, +0 recovered)
+[w302] guide: 124f 1344x768 det=0.37 (orig 0.36, +5 recovered)
+[w302] clip: 124f 1280x720 det=0.28 (orig 0.28, +0 recovered)
+
+[w303] loading ...
+[w303] gen: 124f 1344x768 det=0.89 (orig 0.89, +0 recovered)
+[w303] guide: 124f 1344x768 det=0.42 (orig 0.41, +1 recovered)
+[w303] clip: 124f 1280x720 det=0.35 (orig 0.35, +0 recovered)
+
+[done] 56.5s -> D:\AI-Design\tela-native\rd\r13\qc
+[verdict] w301: {'pose_gen_vs_guide': 'PASS', 'pose_gen_vs_clip': 'FAIL', 'pose_gen_vs_clip_rigid_median': 0.4602, 'pose_gen_vs_clip_usable': 'FAIL', 'pose_gen_vs_clip_usable_rigid_median': 0.323, 'clip_usable_frac': 0.395, 'clip_vs_guide_floor_median': 0.2914, 'gen_vs_clip_over_ceiling_ratio': 0.726, 'clip_floor_all_frames_rigid': 0.4446, 'clip_floor_all_frames_n': 21, 'pose_gen_vs_clip_vs_ceiling': 'PASS', 'rhythm_gen_vs_clip': 'FAIL', 'rhythm_null_z': 2.47, 'audio_same_track': 'PASS', 'costume_lock': 'PASS', 'costume_tier': 'strict', 'waist_red_median': 0.679, 'waist_skin_median': 0.14, 'waist_red_min_frame': 0.647, 'waist_skin_p75': 0.182, 'costume_n_valid_frames': 6, 'costume_invalid_frames': [], 'identity_frame_to_frame_hist_cosine': 0.8771}
+[verdict] w302: {'pose_gen_vs_guide': 'PASS', 'pose_gen_vs_clip': 'PASS', 'pose_gen_vs_clip_rigid_median': 0.3726, 'pose_gen_vs_clip_usable': 'FAIL', 'pose_gen_vs_clip_usable_rigid_median': 0.4172, 'clip_usable_frac': 0.306, 'clip_vs_guide_floor_median': 0.7292, 'gen_vs_clip_over_ceiling_ratio': 0.838, 'clip_floor_all_frames_rigid': 0.4979, 'clip_floor_all_frames_n': 17, 'pose_gen_vs_clip_vs_ceiling': 'PASS', 'rhythm_gen_vs_clip': 'FAIL', 'rhythm_null_z': 1.28, 'audio_same_track': 'PASS', 'costume_lock': 'PASS', 'costume_tier': 'strict', 'waist_red_median': 0.708, 'waist_skin_median': 0.129, 'waist_red_min_frame': 0.589, 'waist_skin_p75': 0.184, 'costume_n_valid_frames': 6, 'costume_invalid_frames': [], 'identity_frame_to_frame_hist_cosine': 0.6252}
+[verdict] w303: {'pose_gen_vs_guide': 'PASS', 'pose_gen_vs_clip': 'FAIL', 'pose_gen_vs_clip_rigid_median': 0.4737, 'pose_gen_vs_clip_usable': 'FAIL', 'pose_gen_vs_clip_usable_rigid_median': 0.4682, 'clip_usable_frac': 0.306, 'clip_vs_guide_floor_median': 0.4432, 'gen_vs_clip_over_ceiling_ratio': 0.879, 'clip_floor_all_frames_rigid': 0.5328, 'clip_floor_all_frames_n': 16, 'pose_gen_vs_clip_vs_ceiling': 'PASS', 'rhythm_gen_vs_clip': 'FAIL', 'rhythm_null_z': -0.57, 'audio_same_track': 'PASS', 'costume_lock': 'PASS', 'costume_tier': 'soft (machine boundary; human visual PASS required)', 'waist_red_median': 0.508, 'waist_skin_median': 0.304, 'waist_red_min_frame': 0.489, 'waist_skin_p75': 0.323, 'costume_n_valid_frames': 6, 'costume_invalid_frames': [], 'identity_frame_to_frame_hist_cosine': 0.799}
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0000018C78733710, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0000018C78735210, name=CpuAccelerator

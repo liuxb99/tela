@@ -1,0 +1,92 @@
+WARNING: Logging before InitGoogle() is written to STDERR
+E0000 00:00:1796481864.981997    1080 engine_factory.h:258] Failed to register engine: ALREADY_EXISTS: Engine type already exists: 3
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/engine/engine_factory.h:170
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=000002BEB93DDF60, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=000002BEB93DF4C0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1796481865.216241   51588 landmark_projection_calculator.cc:81] Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI. Provide IMAGE_DIMENSIONS or use PROJECTION_MATRIX.
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=000002BEB93DDF60, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=000002BEB93DF4C0, name=CpuAccelerator
+NAMES: ['nose', 'l_sh', 'r_sh', 'l_el', 'r_el', 'l_wr', 'r_wr', 'l_hip', 'r_hip']
+SWAP_IDX: ['nose', 'r_sh', 'l_sh', 'r_el', 'l_el', 'r_wr', 'l_wr', 'r_hip', 'l_hip']
+
+gen vs guide  (F=117)
+  raw       med/p95 = (0.9022, 1.0978)
+  rigid     med/p95 = (0.6924, 0.7996)
+  reflect   med/p95 = (0.7048, 0.801)
+  lr-swap   med/p95 = (0.1067, 0.8346)
+  angle     med=7.4°  p10/p90=-177.0/178.8
+  f0 A: [[0.01, -1.32], [0.27, -0.98], [-0.33, -1.01], [0.69, -1.04], [-0.77, -1.06], [1.11, -1.17], [-1.19, -1.17], [0.17, -0.0], [-0.17, 0.0]]
+  f0 B: [[0.04, -1.19], [-0.29, -1.01], [0.29, -0.99], [-0.69, -1.01], [0.82, -1.03], [-1.12, -0.99], [1.28, -1.0], [-0.16, -0.0], [0.16, 0.0]]
+
+gen_r11 vs guide  (F=86)
+  raw       med/p95 = (1.1352, 1.5244)
+  rigid     med/p95 = (0.5935, 0.943)
+  reflect   med/p95 = (0.6143, 0.9683)
+  lr-swap   med/p95 = (0.4227, 1.7854)
+  angle     med=-2.6°  p10/p90=-152.7/176.1
+  f0 A: [[0.03, -1.39], [0.37, -1.0], [-0.33, -1.0], [0.56, -0.47], [-0.59, -0.47], [1.04, -0.42], [-1.03, -0.4], [nan, nan], [nan, nan]]
+  f0 B: [[0.04, -1.19], [-0.29, -1.01], [0.29, -0.99], [-0.69, -1.01], [0.82, -1.03], [-1.12, -0.99], [1.28, -1.0], [-0.16, -0.0], [0.16, 0.0]]
+
+guide vs source  (F=107)
+  raw       med/p95 = (1.0686, 1.3178)
+  rigid     med/p95 = (0.5762, 0.7385)
+  reflect   med/p95 = (0.5893, 0.7497)
+  lr-swap   med/p95 = (0.3907, 1.0186)
+  angle     med=-144.2°  p10/p90=-174.0/158.6
+  f0 A: [[0.04, -1.19], [-0.29, -1.01], [0.29, -0.99], [-0.69, -1.01], [0.82, -1.03], [-1.12, -0.99], [1.28, -1.0], [-0.16, -0.0], [0.16, 0.0]]
+  f0 B: [[0.08, -1.44], [0.4, -1.0], [-0.3, -1.0], [0.63, -0.47], [-0.62, -0.44], [1.14, -0.38], [-1.1, -0.39], [nan, nan], [nan, nan]]
+
+gen vs source  (F=111)
+  raw       med/p95 = (0.3551, 0.6308)
+  rigid     med/p95 = (0.2928, 0.4675)
+  reflect   med/p95 = (0.6142, 0.6788)
+  lr-swap   med/p95 = (1.0928, 1.304)
+  angle     med=3.5°  p10/p90=-14.6/10.0
+  f0 A: [[0.01, -1.32], [0.27, -0.98], [-0.33, -1.01], [0.69, -1.04], [-0.77, -1.06], [1.11, -1.17], [-1.19, -1.17], [0.17, -0.0], [-0.17, 0.0]]
+  f0 B: [[0.08, -1.44], [0.4, -1.0], [-0.3, -1.0], [0.63, -0.47], [-0.62, -0.44], [1.14, -0.38], [-1.1, -0.39], [nan, nan], [nan, nan]]

@@ -88,7 +88,33 @@ def waist_band_stats(img, lm):
     red = ((h <= 25) | (h >= 335)) & (s >= 0.70) & (v >= 0.15)
     skin = (h >= 5) & (h <= 45) & (s >= 0.20) & (s <= 0.60) & (v >= 0.35)
     return {"waist_red": round(float(red.mean()), 3),
-            "waist_skin": round(float(skin.mean()), 3)}
+            "waist_skin": round(float(skin.mean()), 3),
+            "band_h_frac": round(float((y1 - y0) / H), 4),
+            "band_w_frac": round(float((x1 - x0) / W), 4)}
+
+
+def frame_valid(st, lm=None):
+    """A band frame only means something when it actually sits on the body.
+
+    Measured false negatives (lead checked the frames): w503 f98 gave waist_red = waist_skin
+    = 0.000 at once (both arms raised -> band on background/shadow) and w501 f98 gave red
+    0.394 / skin 0.380 (raised arm + red veil crossing the band). Both frames show an intact
+    floor-length gown, so they are invalid measurements, not costume breaches.
+    """
+    if st is None:
+        return False, "no-band"
+    if lm is not None and np.isfinite(lm[0, 0]):
+        need = [M.IDX["l_sh"], M.IDX["r_sh"], M.IDX["l_hip"], M.IDX["r_hip"]]
+        pts = lm[need]
+        inside = np.all((pts[:, :2] >= 0.0) & (pts[:, :2] <= 1.0))
+        confident = np.all(pts[:, 3] > 0.3)
+        if not (inside and confident):
+            return False, "torso-out-of-frame / low-confidence (close-up)"
+    if st["waist_red"] + st["waist_skin"] < 0.50:
+        return False, "band-on-background (red+skin<0.50)"
+    if st["band_h_frac"] < 0.03 or st["band_w_frac"] < 0.03:
+        return False, "band-too-small (pose box collapsed)"
+    return True, "ok"
 
 
 def probe_video(path, frames=FRAMES, all_frames=False):
@@ -98,7 +124,7 @@ def probe_video(path, frames=FRAMES, all_frames=False):
     c = load_clip_robust(lm_mp, path, retry=True)
     wanted = set(range(c["F"])) if all_frames else set(frames)
     cap = cv2.VideoCapture(str(path))
-    rows = []
+    rows, invalid = [], []
     f = 0
     while cap.isOpened():
         ok, fr = cap.read()
@@ -107,13 +133,19 @@ def probe_video(path, frames=FRAMES, all_frames=False):
         if f in wanted and f < c["F"]:
             st = waist_band_stats(fr, c["lms"][f])
             if st:
+                ok, why = frame_valid(st, c["lms"][f])
                 st["frame"] = f
-                rows.append(st)
+                if ok:
+                    rows.append(st)
+                else:
+                    st["invalid_reason"] = why
+                    invalid.append(st)
         f += 1
     cap.release()
     if not rows:
         return {"video": str(path), "status": "no measurable frame",
-                "frames": c["F"], "det": round(float(c["det"]), 3)}
+                "frames": c["F"], "det": round(float(c["det"]), 3),
+                "invalid_frames": invalid, "n_valid_frames": 0}
     red = round(float(np.median([r["waist_red"] for r in rows])), 3)
     skin = round(float(np.median([r["waist_skin"] for r in rows])), 3)
     red_min = round(float(np.min([r["waist_red"] for r in rows])), 3)
@@ -121,14 +153,22 @@ def probe_video(path, frames=FRAMES, all_frames=False):
     strict = bool(red >= WAIST_RED_MIN and skin <= WAIST_SKIN_MAX)
     soft = bool(not strict and red >= WAIST_RED_SOFT and red_min >= WAIST_RED_MIN_ANY
                 and skin_q75 <= WAIST_SKIN_Q75_MAX)
-    tier = "strict" if strict else ("soft (machine boundary; confirm by eye)" if soft else "breach")
+    if strict:
+        tier = "strict"
+    elif soft:
+        tier = "soft (machine boundary; confirm by eye)"
+    elif len(rows) < 3:
+        tier = f"inconclusive (only {len(rows)} valid frames)"
+    else:
+        tier = "breach"
     return {"video": str(path), "status": "ok", "frames": c["F"],
             "det": round(float(c["det"]), 3),
             "waist_red_median": red, "waist_skin_median": skin,
             "waist_red_min_frame": red_min, "waist_skin_p75": skin_q75,
             "tier": tier,
             "pass": bool(strict or soft),
-            "frames_measured": len(rows), "per_frame": rows,
+            "frames_measured": len(rows), "n_valid_frames": len(rows),
+            "invalid_frames": invalid, "per_frame": rows,
             "gate": {"waist_red_min": WAIST_RED_MIN, "waist_skin_max": WAIST_SKIN_MAX,
                      "soft": {"waist_red_soft": WAIST_RED_SOFT,
                               "waist_red_min_any": WAIST_RED_MIN_ANY,

@@ -1,0 +1,75 @@
+WARNING: Logging before InitGoogle() is written to STDERR
+E0000 00:00:1796485818.071028   58808 engine_factory.h:258] Failed to register engine: ALREADY_EXISTS: Engine type already exists: 3
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/engine/engine_factory.h:170
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=00000240AF419200, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+WARNING: [model_load.cc:438] Sparsity tensors may not yet be fully supported.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=00000240AF417040, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+
+[w201] loading ...
+W0000 00:00:1796485818.234176   45424 landmark_projection_calculator.cc:81] Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI. Provide IMAGE_DIMENSIONS or use PROJECTION_MATRIX.
+W0000 00:00:1796485818.234176   47460 landmark_projection_calculator.cc:81] Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI. Provide IMAGE_DIMENSIONS or use PROJECTION_MATRIX.
+[w201] gen: 124f 1344x768 det=0.79 (orig 0.79, +0 recovered)
+[w201] guide: 124f 1344x768 det=0.84 (orig 0.79, +6 recovered)
+[w201] clip: 124f 1280x720 det=0.57 (orig 0.57, +0 recovered)
+
+[w202] loading ...
+[w202] gen: 124f 1344x768 det=0.79 (orig 0.79, +0 recovered)
+[w202] guide: 124f 1344x768 det=0.42 (orig 0.39, +12 recovered)
+[w202] clip: 124f 1280x720 det=0.35 (orig 0.35, +0 recovered)
+
+[w203] loading ...
+[w203] gen: 124f 1344x768 det=0.81 (orig 0.81, +0 recovered)
+[w203] guide: 124f 1344x768 det=0.67 (orig 0.67, +0 recovered)
+[w203] clip: 124f 1280x720 det=0.41 (orig 0.41, +0 recovered)
+
+[done] 54.7s -> D:\AI-Design\tela-native\rd\r13\qc
+[verdict] w201: {'pose_gen_vs_guide': 'PASS', 'pose_gen_vs_clip': 'FAIL', 'pose_gen_vs_clip_rigid_median': 0.3448, 'pose_gen_vs_clip_usable': 'FAIL', 'pose_gen_vs_clip_usable_rigid_median': 0.2278, 'clip_usable_frac': 0.202, 'clip_vs_guide_floor_median': 0.2002, 'rhythm_gen_vs_clip': 'FAIL', 'rhythm_null_z': 1.36, 'audio_same_track': 'PASS', 'identity_frame_to_frame_hist_cosine': 0.784}
+[verdict] w202: {'pose_gen_vs_guide': 'PASS', 'pose_gen_vs_clip': 'FAIL', 'pose_gen_vs_clip_rigid_median': 0.4134, 'pose_gen_vs_clip_usable': 'INCONCLUSIVE', 'clip_usable_frac': 0.048, 'clip_vs_guide_floor_median': 0.3825, 'rhythm_gen_vs_clip': 'FAIL', 'rhythm_null_z': -0.93, 'audio_same_track': 'PASS', 'identity_frame_to_frame_hist_cosine': 0.8107}
+[verdict] w203: {'pose_gen_vs_guide': 'PASS', 'pose_gen_vs_clip': 'FAIL', 'pose_gen_vs_clip_rigid_median': 0.41, 'pose_gen_vs_clip_usable': 'INCONCLUSIVE', 'clip_usable_frac': 0.121, 'clip_vs_guide_floor_median': 0.4826, 'rhythm_gen_vs_clip': 'FAIL', 'rhythm_null_z': -1.15, 'audio_same_track': 'PASS', 'identity_frame_to_frame_hist_cosine': 0.8836}
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=00000240AF419200, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=00000240AF417040, name=CpuAccelerator

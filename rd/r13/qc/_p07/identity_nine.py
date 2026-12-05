@@ -94,7 +94,8 @@ def main():
             rows[w.name] = {"batch": batch, "gen": dg,
                             "clip": dc if dc else None}
 
-    names = sorted(rows, key=lambda n: (BATCHES.index(next(b for b, s in BATCHES if b == rows[n]["batch"])), n))
+    order = [b for b, _ in BATCHES]
+    names = sorted(rows, key=lambda n: (order.index(rows[n]["batch"]), n))
     pairs = []
     for i, a in enumerate(names):
         for b in names[i + 1:]:

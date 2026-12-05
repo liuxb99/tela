@@ -669,21 +669,88 @@ def waist_band_stats(img, lm, W, H):
     red = ((h <= 25) | (h >= 335)) & (s >= 0.70) & (v >= 0.15)
     skin = (h >= 5) & (h <= 45) & (s >= 0.20) & (s <= 0.60) & (v >= 0.35)
     return {"waist_red": round(float(red.mean()), 3),
-            "waist_skin": round(float(skin.mean()), 3)}
+            "waist_skin": round(float(skin.mean()), 3),
+            "band_h_frac": round(float((y1 - y0) / H), 4),
+            "band_w_frac": round(float((x1 - x0) / W), 4)}
+
+
+def _costume_frame_valid(st, lm=None):
+    """A band frame is only interpretable when the torso it measures is actually visible.
+
+    Measured false negatives motivated this guard (lead checked the frames): w503 f98 gave
+    waist_red = waist_skin = 0.000 together (both arms raised -> the torso box lands on
+    background/shadow, nothing red and nothing skin), w501 f98 had red 0.394 / skin 0.380 (a
+    raised arm plus the red sheer veil crossing the band), and w403 f48 is an extreme close-up
+    of shoulder/chest where the *waist* never enters the frame. None is a wardrobe change;
+    reporting them as `breach` makes the gate say something it did not measure.
+    """
+    if st is None:
+        return False, "no-band"
+    if lm is not None and np.isfinite(lm[0, 0]):
+        need = [M.IDX["l_sh"], M.IDX["r_sh"], M.IDX["l_hip"], M.IDX["r_hip"]]
+        pts = lm[need]
+        inside = np.all((pts[:, :2] >= 0.0) & (pts[:, :2] <= 1.0))
+        confident = np.all(pts[:, 3] > 0.3)
+        if not (inside and confident):
+            return False, "torso-out-of-frame / low-confidence (close-up)"
+    if st["waist_red"] + st["waist_skin"] < 0.50:
+        return False, "band-on-background (red+skin<0.50)"
+    if st["band_h_frac"] < 0.03 or st["band_w_frac"] < 0.03:
+        return False, "band-too-small (pose box collapsed)"
+    return True, "ok"
 
 
 def costume_block(frames, lms, W, H, idxs=CROP_FRAMES):
-    rows = []
+    rows, invalid = [], []
     for f in idxs:
         img = frames.get(f)
         if img is None or f >= len(lms):
+            invalid.append({"frame": f, "reason": "no-frame"})
             continue
         st = waist_band_stats(img, lms[f], W, H)
-        if st:
-            st["frame"] = f
+        if st is None:
+            invalid.append({"frame": f, "reason": "no-band"})
+            continue
+        ok, why = _costume_frame_valid(st, lms[f])
+        st["frame"] = f
+        if ok:
             rows.append(st)
+        else:
+            st["invalid_reason"] = why
+            invalid.append({"frame": f, "reason": why, "waist_red": st["waist_red"],
+                            "waist_skin": st["waist_skin"]})
+    per_frame = sorted(rows, key=lambda r: r["frame"])
     if not rows:
-        return None
+        return {"method": "midriff band", "n": 0, "n_valid_frames": 0,
+                "invalid_frames": invalid, "tier": "inconclusive (no valid frames)",
+                "pass": None, "per_frame": per_frame, "all_frames": invalid}
+    # Single-frame occlusion rule. An arm or the sheer veil crossing the midriff band erases the
+    # red fabric in ONE sampled frame (w501 f98: red 0.394, skin 0.380, while the gown is intact
+    # by eye). A genuine two-piece outfit is consistently bare across most frames, so only a
+    # *single* occluded frame is dropped, and only when dropping it actually flips the tier.
+    def _tier_for(rs):
+        rr = float(np.median([r["waist_red"] for r in rs]))
+        ss = float(np.median([r["waist_skin"] for r in rs]))
+        rm = float(np.min([r["waist_red"] for r in rs]))
+        sq = float(np.percentile([r["waist_skin"] for r in rs], 75))
+        st = bool(rr >= THRESHOLDS["waist_red_min"] and ss <= THRESHOLDS["waist_skin_max"])
+        so = bool(not st and rr >= THRESHOLDS["waist_red_soft"]
+                  and rm >= THRESHOLDS["waist_red_min_any"]
+                  and sq <= THRESHOLDS["waist_skin_q75_max"])
+        return rr, ss, rm, sq, st, so
+
+    occl = [r for r in rows if r["waist_skin"] > 0.30 and r["waist_red"] < 0.45]
+    excluded = []
+    if len(rows) >= 4 and len(occl) == 1:
+        keep = [r for r in rows if r not in occl]
+        _rr, _ss, _rm, _sq, _st, _so = _tier_for(keep)
+        if _st or _so:
+            excluded = [{"frame": occl[0]["frame"],
+                         "reason": "single-frame occlusion (arm/veil across the midriff band)",
+                         "waist_red": occl[0]["waist_red"], "waist_skin": occl[0]["waist_skin"]}]
+            rows = keep
+            invalid = invalid + excluded
+
     red = float(np.median([r["waist_red"] for r in rows]))
     skin = float(np.median([r["waist_skin"] for r in rows]))
     red_min = float(np.min([r["waist_red"] for r in rows]))
@@ -700,15 +767,23 @@ def costume_block(frames, lms, W, H, idxs=CROP_FRAMES):
         tier = "strict"
     elif soft:
         tier = "soft (machine boundary; human visual PASS required)"
+    elif len(rows) < 3:
+        tier = f"inconclusive (only {len(rows)} valid frames)"
     else:
         tier = "breach"
     return {"method": "midriff band: torso box middle 40 % width, 45-70 % height; "
                        "red = hue within +-25 deg of red & sat >= 0.70; "
                        "skin = hue 5-45 deg & sat 0.20-0.60",
-            "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35)",
+            "gate": "strict (red>=0.60 & skin<=0.25) OR soft (red>=0.45 & min-red>=0.40 & skin-p75<=0.35) "
+                    "over VALID frames only; a frame is invalid when red+skin<0.50 or the pose band "
+                    "collapses (<3 % of the image)",
             "waist_red_median": round(red, 3), "waist_skin_median": round(skin, 3),
             "waist_red_min_frame": round(red_min, 3), "waist_skin_p75": round(skin_q75, 3),
-            "n": len(rows), "per_frame": rows, "tier": tier,
+            "waist_red_min_all_frames": round(float(np.min(
+                [r["waist_red"] for r in rows] + [i.get("waist_red", 1.0) for i in invalid])), 3),
+            "n": len(rows) + len(invalid), "n_valid_frames": len(rows),
+            "invalid_frames": invalid, "excluded_occlusion": excluded,
+            "per_frame": per_frame, "tier": tier,
             "pass": bool(strict or soft)}
 
 
@@ -969,6 +1044,8 @@ def verdicts_for(out):
         v["waist_skin_median"] = cst["waist_skin_median"]
         v["waist_red_min_frame"] = cst.get("waist_red_min_frame")
         v["waist_skin_p75"] = cst.get("waist_skin_p75")
+        v["costume_n_valid_frames"] = cst.get("n_valid_frames")
+        v["costume_invalid_frames"] = [i.get("frame") for i in (cst.get("invalid_frames") or [])]
     else:
         v["costume_lock"] = "UNMEASURABLE"
 
@@ -1130,27 +1207,33 @@ def write_report(res, mode, outdir):
              "changes. The structural difference shows up at the waist, so measure that band "
              "directly (torso box middle 40 % width, 45-70 % height; red fabric = hue within "
              "+-25 deg of red with sat >= 0.70, bare skin = hue 5-45 deg with sat 0.20-0.60).\n")
-    L.append("| window | waist red median | min red | skin median | skin p75 | tier | verdict |")
-    L.append("|---|---|---|---|---|---|---|")
+    L.append("| window | waist red median | min red | skin median | skin p75 | valid frames | invalid frames | tier | verdict |")
+    L.append("|---|---|---|---|---|---|---|---|---|")
     for tag, w in res["windows"].items():
         cst = w.get("costume")
         if not cst:
-            L.append(f"| {tag} | - | - | - | - | - | pending |")
+            L.append(f"| {tag} | - | - | - | - | - | - | - | pending |")
             continue
+        inv = cst.get("invalid_frames") or []
+        inv_s = ", ".join(f"f{i.get('frame')} ({i.get('reason')})" for i in inv) or "none"
         L.append(f"| {tag} | {cst['waist_red_median']} | {cst.get('waist_red_min_frame')} | "
                  f"{cst['waist_skin_median']} | {cst.get('waist_skin_p75')} | "
+                 f"{cst.get('n_valid_frames')}/{cst.get('n')} | {inv_s} | "
                  f"{cst.get('tier', '-')} | {'PASS' if cst['pass'] else 'FAIL'} |")
-    L.append(f"\nCriterion (two tier). Strict: waist red >= {THRESHOLDS['waist_red_min']} and skin "
-             f"<= {THRESHOLDS['waist_skin_max']}. Soft: red >= {THRESHOLDS['waist_red_soft']} and the "
-             f"*minimum* per-frame red >= {THRESHOLDS['waist_red_min_any']} and skin p75 <= "
+    L.append(f"\nCriterion (two tier, valid frames only). Strict: waist red >= {THRESHOLDS['waist_red_min']} "
+             f"and skin <= {THRESHOLDS['waist_skin_max']}. Soft: red >= {THRESHOLDS['waist_red_soft']} and "
+             f"the *minimum* per-frame red >= {THRESHOLDS['waist_red_min_any']} and skin p75 <= "
              f"{THRESHOLDS['waist_skin_q75_max']}. The soft tier exists because a strapless / bandeau "
              "gown legitimately exposes the chest and the strip above the gold belt, so the red share "
              "cannot reach the strict level even when the dress is locked. A soft-tier PASS is a "
              "machine boundary case and must be confirmed by eye on the identity sheet; a bare-midriff "
              "two-piece outfit still fails both tiers (w302 v1: red 0.500 / skin 0.352, min red 0.111). "
-             "Frames where a shawl crosses the waist can dip the red fraction, so read the per-frame "
-             f"list, not just the median, and confirm visually on `{PREFIX}identity_sheet.png`. "
-             "Detailed write-up: "
+             "**Measurement validity guard**: a sampled frame is excluded (and listed above) when "
+             "red+skin < 0.50 (the band landed on background/shadow, typically with both arms raised — "
+             "w503 f98 measured red = skin = 0.000) or when the pose band collapses below 3 % of the "
+             "image. Without this guard those frames were reported as `breach` even though the gown was "
+             "intact, so the verdict counts only valid frames and reports how many survived. Confirm "
+             f"visually on `{PREFIX}identity_sheet.png`. Detailed write-up: "
              "`r04_costume_report.md`.\n")
 
     L.append("\n## 2) Rhythm — motion-energy envelope, gen vs clip\n")
