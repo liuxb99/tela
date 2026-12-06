@@ -1,9 +1,8 @@
 # R15 report — dance MV pipeline, second round
 
 Owner: DeepSeek (source + measurement). Hermes side: independent acceptance + resource scheduling.
-Frozen baseline: git tag `r14-frozen` (annotated tag → commit `40afdd6`, the R14 delivery + R04 v3 acceptance; the
-LEDGER follow-up `855b390` sits directly after it) — R14 output, sources, recipe and acceptance evidence are not
-modified by R15.
+Frozen baseline: annotated git tag `r14-frozen` → commit `855b390` (the R14 delivery `40afdd6` plus the R04-v3
+LEDGER follow-up) — R14 output, sources, recipe and acceptance evidence are not modified by R15.
 
 Hardware: 1× RTX 5060 Ti 16 GB (sm_120), 63.3 GB host RAM. Engine: `tela` native `h3.exe` (abi v2), serve on
 `127.0.0.1:8765`, frozen recipe `int8_convrot` + `pika_h3_flex_ref2va_v1_bf16:1` + `--spark on`, cfg 1.0,
