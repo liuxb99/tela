@@ -104,8 +104,8 @@
     "dur": 5.167,
     "has_audio": false
    },
-   "tela_s": 277.0,
-   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15849.8872,\"dit_ms\":180562.720703125,\"encode_ms\":74854.8085,\"frames\":124,\"height\":768,\"io_ms\":2109.1134,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wA\\\\w302\\\\tela_w302_wA.mp4\",\"pack_ms\":345.5952,\"restore_ms\":38.6712,\"sample_ms\":181394.7902,\"wall_ms\":276982.232,\"width\":1344}",
+   "tela_s": 225.3,
+   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":true,\"decode_ms\":15865.6206,\"dit_ms\":202242.5390625,\"encode_ms\":176.2433,\"frames\":124,\"height\":768,\"io_ms\":1970.3979,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wA\\\\w302\\\\tela_w302_wA.mp4\",\"pack_ms\":297.2974,\"restore_ms\":33.7836,\"sample_ms\":203238.9778,\"wall_ms\":225250.5071,\"width\":1344}",
    "tela_probe": {
     "w": 1344,
     "h": 768,
@@ -148,7 +148,10 @@
      "has_audio": true
     }
    },
-   "errors": [],
+   "errors": [
+    "<HTTPError 500: 'Internal Server Error'>",
+    "RuntimeError('HTTP 500 /render: {\"error\":\"media: no such file ..\\\\\\\\r14\\\\\\\\refs\\\\\\\\costume_anchor_02.png\",\"ok\":false}')"
+   ],
    "mocap_s": 112.7,
    "motion_frames": 124,
    "guide_probe": {
@@ -158,8 +161,8 @@
     "dur": 5.167,
     "has_audio": false
    },
-   "tela_s": 277.6,
-   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15845.0188,\"dit_ms\":181276.3671875,\"encode_ms\":74435.994,\"frames\":124,\"height\":768,\"io_ms\":2378.2709,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wA\\\\w303\\\\tela_w303_wA.mp4\",\"pack_ms\":350.1176,\"restore_ms\":35.8551,\"sample_ms\":182111.9819,\"wall_ms\":277599.9036,\"width\":1344}",
+   "tela_s": 252.7,
+   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15880.9413,\"dit_ms\":198712.140625,\"encode_ms\":30876.0762,\"frames\":124,\"height\":768,\"io_ms\":2183.868,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wA\\\\w303\\\\tela_w303_wA.mp4\",\"pack_ms\":364.24,\"restore_ms\":23.6531,\"sample_ms\":199579.0564,\"wall_ms\":252611.4873,\"width\":1344}",
    "tela_probe": {
     "w": 1344,
     "h": 768,

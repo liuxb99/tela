@@ -102,8 +102,8 @@
     "dur": 5.167,
     "has_audio": false
    },
-   "tela_s": 359.5,
-   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15832.8846,\"dit_ms\":196975.14453125,\"encode_ms\":140732.2495,\"frames\":124,\"height\":768,\"io_ms\":2284.4782,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wC\\\\w502\\\\tela_w502_wC.mp4\",\"pack_ms\":383.1797,\"restore_ms\":124.5603,\"sample_ms\":197825.476,\"wall_ms\":359416.7517,\"width\":1344}",
+   "tela_s": 287.6,
+   "tela_resp": "{\"audio_rate\":32000,\"audio_samples\":164955,\"cache_hit\":false,\"decode_ms\":15850.2888,\"dit_ms\":197985.439453125,\"encode_ms\":67082.5936,\"frames\":124,\"height\":768,\"io_ms\":1922.4859000000001,\"ok\":true,\"out\":\"D:\\\\AI-Design\\\\tela-native\\\\rd\\\\r14\\\\windows\\\\wC\\\\w502\\\\tela_w502_wC.mp4\",\"pack_ms\":358.4015,\"restore_ms\":32.0871,\"sample_ms\":198856.934,\"wall_ms\":287594.4814,\"width\":1344}",
    "tela_probe": {
     "w": 1344,
     "h": 768,
