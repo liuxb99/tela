@@ -1,0 +1,128 @@
+[
+ {
+  "name": "base_1344",
+  "wall_s": 434.3,
+  "probe": {
+   "frames": 124,
+   "w": 1344,
+   "h": 768,
+   "dur": 5.1667,
+   "audio": true
+  },
+  "sharp_mean": 53.61,
+  "sharp_med": 49.78,
+  "waist_red": 0.37,
+  "waist_skin": 0.187,
+  "motion_vs_base": 0.0,
+  "n_frames_compared": 0,
+  "head_drift_median": 0.0,
+  "pose_detected": 16,
+  "dit_s": 198.9,
+  "enc_s": 36.4
+ },
+ {
+  "name": "base_832",
+  "wall_s": 278.6,
+  "probe": {
+   "frames": 124,
+   "w": 832,
+   "h": 480,
+   "dur": 5.1667,
+   "audio": true
+  },
+  "sharp_mean": 61.33,
+  "sharp_med": 12.7,
+  "waist_red": 0.196,
+  "waist_skin": 0.059,
+  "motion_vs_base": 0.3613,
+  "n_frames_compared": 15,
+  "head_drift_median": 0.0836,
+  "pose_detected": 15,
+  "dit_s": 77.8,
+  "enc_s": 88.8
+ },
+ {
+  "name": "knots_1344",
+  "wall_s": 462.3,
+  "probe": {
+   "frames": 124,
+   "w": 1344,
+   "h": 768,
+   "dur": 5.1667,
+   "audio": true
+  },
+  "sharp_mean": 42.0,
+  "sharp_med": 41.67,
+  "waist_red": 0.344,
+  "waist_skin": 0.176,
+  "motion_vs_base": 0.1545,
+  "n_frames_compared": 16,
+  "head_drift_median": 0.0408,
+  "pose_detected": 16,
+  "dit_s": 211.0,
+  "enc_s": 56.4
+ },
+ {
+  "name": "noimg_1344",
+  "wall_s": 386.2,
+  "probe": {
+   "frames": 124,
+   "w": 1344,
+   "h": 768,
+   "dur": 5.1667,
+   "audio": true
+  },
+  "sharp_mean": 3.68,
+  "sharp_med": 3.5,
+  "waist_red": 0.0,
+  "waist_skin": 0.0,
+  "motion_vs_base": 0.4984,
+  "n_frames_compared": 16,
+  "head_drift_median": 0.1312,
+  "pose_detected": 16,
+  "dit_s": 168.9,
+  "enc_s": 51.2
+ },
+ {
+  "name": "nvfp4_1344",
+  "wall_s": 280.3,
+  "probe": {
+   "frames": 124,
+   "w": 1344,
+   "h": 768,
+   "dur": 5.1667,
+   "audio": true
+  },
+  "sharp_mean": 49.67,
+  "sharp_med": 44.21,
+  "waist_red": 0.424,
+  "waist_skin": 0.165,
+  "motion_vs_base": 0.1653,
+  "n_frames_compared": 16,
+  "head_drift_median": 0.0607,
+  "pose_detected": 16,
+  "dit_s": 203.5,
+  "enc_s": 27.8
+ },
+ {
+  "name": "w4a8_1344",
+  "wall_s": 931.2,
+  "probe": {
+   "frames": 124,
+   "w": 1344,
+   "h": 768,
+   "dur": 5.1667,
+   "audio": true
+  },
+  "sharp_mean": 49.7,
+  "sharp_med": 46.94,
+  "waist_red": 0.394,
+  "waist_skin": 0.192,
+  "motion_vs_base": 0.2006,
+  "n_frames_compared": 16,
+  "head_drift_median": 0.0837,
+  "pose_detected": 16,
+  "dit_s": 849.6,
+  "enc_s": 37.1
+ }
+]

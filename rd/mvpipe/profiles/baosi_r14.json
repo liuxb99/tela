@@ -1,0 +1,70 @@
+{
+  "schema": "mvpipe-profile/1",
+  "name": "baosi_r14",
+  "description": "R14 冻结配置（baosi 角色）。数值/文案逐字复刻 rd/mocap/r14_window_batch.py 的硬编码（复制，不 import）。R11 加第二角色时新建 profiles/<name>.json 并用 --profile 指定。",
+  "frozen": {
+    "git_tag": "r14-frozen",
+    "commit": "855b390",
+    "source_of_truth": "rd/mocap/r14_window_batch.py（只读；PROMPT/PROMPT_NEG/seed/geometry/refs 均与之一致）"
+  },
+  "character": {
+    "id": "baosi",
+    "label": "古风妖姬（宝丝）"
+  },
+  "sheet": "r11/shots/01_job-1795756465806436/ref.jpg",
+  "costume_anchor": "r14/refs/costume_anchor_01.png",
+  "prompt": "一位古风妖姬在古色古香的宫殿厅堂中独自起舞。角色服装（必须全程严格一致）：一袭朱红底金凤凰刺绣的【连身及地长裙】，抹胸交领上襦与长裙连为一体，腰部由金凤纹腰链与红色织金腰封完整包覆，绝无露腰；裙摆及地遮住双腿，广袖长舒，红色薄纱长飘带绕臂翻飞；头戴金色凤凰发冠与红宝石额饰，乌黑长发盘髻，赤金刺绣与金丝流苏，雍容妖娆。动作与参考骨架逐帧一致，布料随动作自然摆动，全身入镜，固定机位中景，烛光暖调电影感，高清写实质感。服装在每一帧严格一致：连身长裙、红色与金色、腰腹被衣料覆盖，不可出现两件式、短上衣、露腰肚兜或比基尼。",
+  "prompt_neg": "比基尼,泳装,裸露,短裙,露腰,两件式,短上衣,肚兜,脐,腰腹裸露,分体式服装,变形肢体,多余手臂,多余手指,扭曲脸,文字,水印,字幕",
+  "seed_policy": {
+    "type": "idx_offset",
+    "base": 700000000000000,
+    "step": 1,
+    "note": "seed = base + shot_idx（R14 batch 逐字一致）"
+  },
+  "geometry": {
+    "width": 1344,
+    "height": 768,
+    "frames": 124,
+    "fps": 24,
+    "cfg": 1.0,
+    "steps": 6,
+    "audio": "forced",
+    "ref_order": ["sheet", "costume_anchor_if_exists", "guide", "window.wav"]
+  },
+  "source": "D:/AI-Design/mp4/oda/repro-spider-20261119/source.mp4",
+  "guide": {
+    "default_backend": "mannequin",
+    "mannequin": {
+      "script": "mocap/r14_mannequin_guide.py",
+      "rig_blend": "mocap/r09/rigged_fast.blend",
+      "engine": "workbench",
+      "engine_cpu": "cycles",
+      "cpu_samples": 12,
+      "crf": 16,
+      "res": "1344x768",
+      "note": "程序化刚性人体：22 关节 FK + capsule，无 GLB skinning；workbench 需 GPU，CPU 专用 --engine cycles"
+    },
+    "glb": {
+      "validator": "mvpipe/glb_validate.py",
+      "renderer": "mvpipe/glb_guide_render.py",
+      "renderer_note": "R15/R06 自帶 GLB 蒙皮渲染器（純 Python GLB 解析 + LBS + Blender cycles CPU；不用 Blender importer）。品質實測見 R15_GLB.md：r09 fallback 權重 → guide 碎裂，正式 R07 不建議用 GLB。",
+      "samples": 12,
+      "candidate_dirs": [
+        "h3d/output",
+        "mocap/hull3_baosi/output",
+        "mocap/out_shot01"
+      ],
+      "min_joints": 20
+    }
+  },
+  "dance_blocks": [
+    {"name": "A", "start": 45.0, "end": 62.0, "suggested_t0": 45.0, "note": "R14 wA 实际从 47.0 起（w301）"},
+    {"name": "B", "start": 89.0, "end": 107.0, "suggested_t0": 89.0, "note": "R14 w04 从 89.0 起"},
+    {"name": "C", "start": 136.0, "end": 152.0, "suggested_t0": 136.0, "note": "与 B 之间为剧情段，拼接需标 cut"}
+  ],
+  "notes": [
+    "窗口 t_k = t0 + k*124/24 = t0 + k*5.166667（精确连续，不要用 5.2）",
+    "本 profile 不含角色名/服装名以外的可执行逻辑；代码里只有字段名，没有角色专属字符串",
+    "R15 单入口：mvpipe.py guide/run/assemble/qc/all 全部由 --profile 决定角色"
+  ]
+}

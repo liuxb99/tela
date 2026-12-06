@@ -1,0 +1,601 @@
+{
+  "file": "D:\\AI-Design\\tela-native\\rd\\r14\\mv_cover.mp4",
+  "frames": 1284,
+  "fps": 24.0,
+  "duration_s": 53.5,
+  "det": 0.876,
+  "cuts": [
+    {
+      "t_out_s": 17.833333,
+      "frame": 428,
+      "across_cut_hist_cosine": 0.6640335150482977,
+      "across_cut_face_cosine": 0.8359908958516498,
+      "within_shot_hist_cosine_median": 0.973,
+      "within_shot_hist_cosine_min": 0.898,
+      "pairs": [
+        {
+          "from": 424,
+          "to": 425,
+          "cos": 0.9806631649283168,
+          "face_cos": 0.990333967217698
+        },
+        {
+          "from": 425,
+          "to": 426,
+          "cos": 0.8980152034195379,
+          "face_cos": 0.9801484984318173
+        },
+        {
+          "from": 426,
+          "to": 427,
+          "cos": 0.9649234427886482,
+          "face_cos": 0.9907708336304787
+        },
+        {
+          "from": 427,
+          "to": 428,
+          "cos": 0.6640335150482977,
+          "face_cos": 0.8359908958516498
+        },
+        {
+          "from": 428,
+          "to": 429,
+          "cos": 0.940719585070674,
+          "face_cos": 0.9940909970446679
+        },
+        {
+          "from": 429,
+          "to": 430,
+          "cos": 0.998630881957272,
+          "face_cos": 0.9955362020073517
+        },
+        {
+          "from": 430,
+          "to": 431,
+          "cos": 0.9988542500609335,
+          "face_cos": 0.9974034651184537
+        }
+      ],
+      "skipped": []
+    },
+    {
+      "t_out_s": 36.375,
+      "frame": 873,
+      "across_cut_hist_cosine": 0.7891000916495057,
+      "across_cut_face_cosine": 0.8393193394374372,
+      "within_shot_hist_cosine_median": 0.978,
+      "within_shot_hist_cosine_min": 0.917,
+      "pairs": [
+        {
+          "from": 869,
+          "to": 870,
+          "cos": 0.9696168714289396,
+          "face_cos": 0.9901086831130136
+        },
+        {
+          "from": 870,
+          "to": 871,
+          "cos": 0.9302153402845981,
+          "face_cos": 0.9654559409927094
+        },
+        {
+          "from": 871,
+          "to": 872,
+          "cos": 0.9173125813140546,
+          "face_cos": 0.9836535798475181
+        },
+        {
+          "from": 872,
+          "to": 873,
+          "cos": 0.7891000916495057,
+          "face_cos": 0.8393193394374372
+        },
+        {
+          "from": 873,
+          "to": 874,
+          "cos": 0.9856849279689763,
+          "face_cos": 0.9963665822287382
+        },
+        {
+          "from": 874,
+          "to": 875,
+          "cos": 0.9982154976486637,
+          "face_cos": 0.9980393415839497
+        },
+        {
+          "from": 875,
+          "to": 876,
+          "cos": 0.9989619213739844,
+          "face_cos": 0.9984635911503228
+        }
+      ],
+      "skipped": []
+    }
+  ],
+  "identity_windows": [
+    {
+      "index": 0,
+      "t_start_s": 0.0,
+      "t_end_s": 4.46,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.373
+      }
+    },
+    {
+      "index": 1,
+      "t_start_s": 4.46,
+      "t_end_s": 8.92,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.35
+      }
+    },
+    {
+      "index": 2,
+      "t_start_s": 8.92,
+      "t_end_s": 13.38,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.355
+      }
+    },
+    {
+      "index": 3,
+      "t_start_s": 13.38,
+      "t_end_s": 17.83,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.39
+      }
+    },
+    {
+      "index": 4,
+      "t_start_s": 17.83,
+      "t_end_s": 22.29,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.369
+      }
+    },
+    {
+      "index": 5,
+      "t_start_s": 22.29,
+      "t_end_s": 26.75,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.38
+      }
+    },
+    {
+      "index": 6,
+      "t_start_s": 26.75,
+      "t_end_s": 31.21,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.382
+      }
+    },
+    {
+      "index": 7,
+      "t_start_s": 31.21,
+      "t_end_s": 35.67,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.379
+      }
+    },
+    {
+      "index": 8,
+      "t_start_s": 35.67,
+      "t_end_s": 40.12,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.382
+      }
+    },
+    {
+      "index": 9,
+      "t_start_s": 40.12,
+      "t_end_s": 44.58,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.378
+      }
+    },
+    {
+      "index": 10,
+      "t_start_s": 44.58,
+      "t_end_s": 49.04,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.394
+      }
+    },
+    {
+      "index": 11,
+      "t_start_s": 49.04,
+      "t_end_s": 53.5,
+      "n_frames_sampled": 6,
+      "n_descriptors": 6,
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.365
+      }
+    }
+  ],
+  "note": "cuts are the two intentional edits reported by the lead (out 17.833333s / 36.375000s). Frames are sampled from the burned-in render, not from the windows.",
+  "cross_window_hist_cosine": {
+    "n_pairs": 66,
+    "min": 0.802,
+    "median": 0.919,
+    "mean": 0.908,
+    "pass_0_90": false
+  },
+  "cross_window_pairs": [
+    {
+      "i": 0,
+      "j": 1,
+      "cos": 0.915
+    },
+    {
+      "i": 0,
+      "j": 2,
+      "cos": 0.864
+    },
+    {
+      "i": 0,
+      "j": 3,
+      "cos": 0.811
+    },
+    {
+      "i": 0,
+      "j": 4,
+      "cos": 0.879
+    },
+    {
+      "i": 0,
+      "j": 5,
+      "cos": 0.847
+    },
+    {
+      "i": 0,
+      "j": 6,
+      "cos": 0.896
+    },
+    {
+      "i": 0,
+      "j": 7,
+      "cos": 0.855
+    },
+    {
+      "i": 0,
+      "j": 8,
+      "cos": 0.888
+    },
+    {
+      "i": 0,
+      "j": 9,
+      "cos": 0.91
+    },
+    {
+      "i": 0,
+      "j": 10,
+      "cos": 0.91
+    },
+    {
+      "i": 0,
+      "j": 11,
+      "cos": 0.915
+    },
+    {
+      "i": 1,
+      "j": 2,
+      "cos": 0.953
+    },
+    {
+      "i": 1,
+      "j": 3,
+      "cos": 0.851
+    },
+    {
+      "i": 1,
+      "j": 4,
+      "cos": 0.852
+    },
+    {
+      "i": 1,
+      "j": 5,
+      "cos": 0.867
+    },
+    {
+      "i": 1,
+      "j": 6,
+      "cos": 0.867
+    },
+    {
+      "i": 1,
+      "j": 7,
+      "cos": 0.827
+    },
+    {
+      "i": 1,
+      "j": 8,
+      "cos": 0.852
+    },
+    {
+      "i": 1,
+      "j": 9,
+      "cos": 0.88
+    },
+    {
+      "i": 1,
+      "j": 10,
+      "cos": 0.849
+    },
+    {
+      "i": 1,
+      "j": 11,
+      "cos": 0.832
+    },
+    {
+      "i": 2,
+      "j": 3,
+      "cos": 0.827
+    },
+    {
+      "i": 2,
+      "j": 4,
+      "cos": 0.822
+    },
+    {
+      "i": 2,
+      "j": 5,
+      "cos": 0.824
+    },
+    {
+      "i": 2,
+      "j": 6,
+      "cos": 0.835
+    },
+    {
+      "i": 2,
+      "j": 7,
+      "cos": 0.806
+    },
+    {
+      "i": 2,
+      "j": 8,
+      "cos": 0.816
+    },
+    {
+      "i": 2,
+      "j": 9,
+      "cos": 0.842
+    },
+    {
+      "i": 2,
+      "j": 10,
+      "cos": 0.803
+    },
+    {
+      "i": 2,
+      "j": 11,
+      "cos": 0.802
+    },
+    {
+      "i": 3,
+      "j": 4,
+      "cos": 0.933
+    },
+    {
+      "i": 3,
+      "j": 5,
+      "cos": 0.97
+    },
+    {
+      "i": 3,
+      "j": 6,
+      "cos": 0.953
+    },
+    {
+      "i": 3,
+      "j": 7,
+      "cos": 0.927
+    },
+    {
+      "i": 3,
+      "j": 8,
+      "cos": 0.917
+    },
+    {
+      "i": 3,
+      "j": 9,
+      "cos": 0.942
+    },
+    {
+      "i": 3,
+      "j": 10,
+      "cos": 0.917
+    },
+    {
+      "i": 3,
+      "j": 11,
+      "cos": 0.879
+    },
+    {
+      "i": 4,
+      "j": 5,
+      "cos": 0.976
+    },
+    {
+      "i": 4,
+      "j": 6,
+      "cos": 0.963
+    },
+    {
+      "i": 4,
+      "j": 7,
+      "cos": 0.948
+    },
+    {
+      "i": 4,
+      "j": 8,
+      "cos": 0.984
+    },
+    {
+      "i": 4,
+      "j": 9,
+      "cos": 0.977
+    },
+    {
+      "i": 4,
+      "j": 10,
+      "cos": 0.936
+    },
+    {
+      "i": 4,
+      "j": 11,
+      "cos": 0.963
+    },
+    {
+      "i": 5,
+      "j": 6,
+      "cos": 0.963
+    },
+    {
+      "i": 5,
+      "j": 7,
+      "cos": 0.943
+    },
+    {
+      "i": 5,
+      "j": 8,
+      "cos": 0.961
+    },
+    {
+      "i": 5,
+      "j": 9,
+      "cos": 0.967
+    },
+    {
+      "i": 5,
+      "j": 10,
+      "cos": 0.931
+    },
+    {
+      "i": 5,
+      "j": 11,
+      "cos": 0.925
+    },
+    {
+      "i": 6,
+      "j": 7,
+      "cos": 0.981
+    },
+    {
+      "i": 6,
+      "j": 8,
+      "cos": 0.965
+    },
+    {
+      "i": 6,
+      "j": 9,
+      "cos": 0.98
+    },
+    {
+      "i": 6,
+      "j": 10,
+      "cos": 0.963
+    },
+    {
+      "i": 6,
+      "j": 11,
+      "cos": 0.962
+    },
+    {
+      "i": 7,
+      "j": 8,
+      "cos": 0.963
+    },
+    {
+      "i": 7,
+      "j": 9,
+      "cos": 0.955
+    },
+    {
+      "i": 7,
+      "j": 10,
+      "cos": 0.919
+    },
+    {
+      "i": 7,
+      "j": 11,
+      "cos": 0.946
+    },
+    {
+      "i": 8,
+      "j": 9,
+      "cos": 0.975
+    },
+    {
+      "i": 8,
+      "j": 10,
+      "cos": 0.92
+    },
+    {
+      "i": 8,
+      "j": 11,
+      "cos": 0.966
+    },
+    {
+      "i": 9,
+      "j": 10,
+      "cos": 0.968
+    },
+    {
+      "i": 9,
+      "j": 11,
+      "cos": 0.97
+    },
+    {
+      "i": 10,
+      "j": 11,
+      "cos": 0.948
+    }
+  ]
+}

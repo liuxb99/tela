@@ -1,0 +1,104 @@
+{
+  "schema": "mvpipe-profile/1",
+  "name": "jiuwei_r15",
+  "description": "R15/R11 第二角色配置：九尾妖姬·魅焰版（紫金）。三视图原设定是比基尼，本 profile 用 prompt 锁成【紫金及地长裙】；无 costume anchor（允许 null）。第二支舞蹈来源是先前交付的独立舞蹈 MV（chang_e），不是原始未渲染素材。",
+  "status": "r15-new",
+  "character": {
+    "id": "jiuwei",
+    "label": "九尾妖姬·魅焰版（紫金）",
+    "sheet_note": "1280x720 三视图（正面/侧面/背面）；原服装为宝石比基尼，必须由 prompt 覆盖为及地长裙"
+  },
+  "sheet": "D:/AI-Design/mp4/oda/characters/jiuwei_meiyan_v2.jpg",
+  "costume_anchor": null,
+  "costume_anchor_note": "暂无该角色的服装锚点图。null 合法：tela 只传 sheet（+guide+window.wav），不会误传 baosi 的 anchor。",
+  "prompt": "一位九尾妖姬在古色古香的宫殿厅堂中独自起舞。角色服装（必须全程严格一致）：一袭紫罗兰底金线九尾狐纹刺绣的【连身及地长裙】，抹胸交领上襦与长裙连为一体，腰部由金紫双色织金腰封与金链完整包覆，绝无露腰；裙摆及地遮住双腿，广袖长舒，紫色薄纱长飘带绕臂翻飞；头戴紫金九尾狐发冠与紫水晶额饰，银紫长发盘髻，金线流苏，妖冶魅惑。动作与参考骨架逐帧一致，布料随动作自然摆动，全身入镜，固定机位中景，烛光暖调电影感，高清写实质感。服装在每一帧严格一致：连身长裙、紫色与金色、腰腹被衣料完全覆盖，不可出现两件式、短上衣、露腰肚兜、比基尼或泳装。",
+  "prompt_neg": "比基尼,泳装,裸露,短裙,露腰,两件式,短上衣,肚兜,脐,腰腹裸露,分体式服装,变形肢体,多余手臂,多余手指,扭曲脸,文字,水印,字幕,狐耳发箍,暴露服装",
+  "seed_policy": {
+    "type": "idx_offset",
+    "base": 710000000000000,
+    "step": 1,
+    "note": "seed = base + shot_idx；与 baosi_r14 的 700000000000000 隔开，避免不同角色复用同一 seed 空间"
+  },
+  "geometry": {
+    "width": 1344,
+    "height": 768,
+    "frames": 124,
+    "fps": 24,
+    "cfg": 1.0,
+    "steps": 6,
+    "audio": "forced",
+    "ref_order": ["sheet", "guide", "window.wav"]
+  },
+  "source": "D:/AI-Design/mp4/oda/chang-e-20261118/delivery/chang_e_master_768p.mp4",
+  "source_note": "第二支舞蹈来源是先前交付的独立 MV（嫦娥 master，含自己的音乐/编舞，已渲染成片），并非原始拍摄/未渲染素材；这是 R11「第二支舞蹈来源」的可用边界，报告须写明。实测 1344x768 / 24fps / 4826 帧 / 201.083333s / AAC 96000Hz 2ch。",
+  "source_analysis": {
+    "measured": {
+      "width": 1344,
+      "height": 768,
+      "fps": 24.0,
+      "frames": 4826,
+      "duration_sec": 201.083333,
+      "video_codec": "h264",
+      "audio_codec": "aac",
+      "audio_sample_rate": 96000,
+      "audio_channels": 2,
+      "file_bytes": 116537322
+    },
+    "cut_grid": "40 个镜头，前 39 个各 121 帧（5.041667s），最后 1 个 107 帧；硬切位于 t = k*5.041667s（k=1..39）。124 帧窗口比单镜头长 3 帧，任何窗口都会带相邻镜头 0.125s。",
+    "full_body_note": "r15_body_valid 的严格 full_body（双踝+双膝+双髋+双肩+双腕 visibility>=0.5 且 span>=0.45）在这支 MV 上几乎全 0：及地长裙遮住脚踝。40 镜头扫描 max full_body=0.226（t=65.541667，背面屋顶）、0.169（t=25.208333，纱帐剪影，疑误检）。不要用严格 full_body 作为唯一选窗标准。"
+  },
+  "guide": {
+    "default_backend": "mannequin",
+    "mannequin": {
+      "script": "mocap/r14_mannequin_guide.py",
+      "rig_blend": "mocap/r09/rigged_fast.blend",
+      "engine": "workbench",
+      "engine_cpu": "cycles",
+      "cpu_samples": 12,
+      "crf": 16,
+      "res": "1344x768",
+      "note": "与 baosi_r14 相同的程序化刚性人体 guide（22 关节 FK + capsule，无 GLB skinning）；CPU 验证用 --engine cycles"
+    },
+    "glb": {
+      "validator": "mvpipe/glb_validate.py",
+      "renderer": null,
+      "renderer_note": "正式 GLB 蒙皮渲染器尚未接（R06/R07）；--backend glb 会明确 gate",
+      "candidate_dirs": [
+        "h3d/output",
+        "mocap/hull3_baosi/output",
+        "mocap/out_shot01"
+      ],
+      "min_joints": 20
+    }
+  },
+  "dance_blocks": [
+    {
+      "name": "chang_e_A",
+      "start": 55.458333,
+      "end": 60.625,
+      "suggested_t0": 55.458333,
+      "note": "0:55.458 全身正面舞姿（长袖/长裙）；present=0.976, span_mean=0.799, strict full_body=0.000"
+    },
+    {
+      "name": "chang_e_B",
+      "start": 110.916667,
+      "end": 116.083333,
+      "suggested_t0": 110.916667,
+      "note": "1:50.917 全身舞动、广袖翻飞（视觉最佳舞蹈镜）；present=1.000, span_mean=0.451, strict full_body=0.000"
+    },
+    {
+      "name": "chang_e_C",
+      "start": 40.333333,
+      "end": 45.5,
+      "suggested_t0": 40.333333,
+      "note": "0:40.333 月前背影全身、云海长裙（备选）；present=0.968, span_mean=0.463, strict full_body=0.000"
+    }
+  ],
+  "dance_block_selection": "先扫 40 个镜头（每镜头 124 帧、body_valid），再对 7 个候选做视觉确认。严格 full_body 全 0（及地长裙遮踝），故按 present>=0.9 + span_mean + 视觉舞蹈动作选：B（110.916667，视觉最佳舞动）> A（55.458333，全身站姿/飘带）> C（40.333333，背影）。A/B/C 都从硬切点开始，124 帧窗口末尾会带下一镜头 3 帧（0.125s）。",
+  "notes": [
+    "切换第二角色的完整命令：python mvpipe.py profile --check jiuwei_r15；python mvpipe.py guide --profile jiuwei_r15 --motion <motion.json> --engine cycles --tag jiuwei_301",
+    "run 阶段仍受冻结的 r14_window_batch.py 限制（硬编码 SRC/SHEET/ANCHOR/PROMPT）：本 profile 的 run 需要 batch 接 profile（Lead 正在改 mocap，勿自行改）并在 GPU 上验证；profile --check 会把这一项标 WARN。",
+    "null anchor 规则：profile.costume_anchor 允许 null / 省略；此时 tela refs 只有 sheet + guide + window.wav。非 null 但文件缺失才算 FAIL。",
+    "窗口一律 124 帧 / 24fps / 5.166667s；chang_e 源 24fps，无需 fps 滤镜转换（若换到 30fps 源，batch 的 cut 阶段已带 fps=24）。"
+  ]
+}

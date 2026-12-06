@@ -1,0 +1,231 @@
+{
+  "window": "w701",
+  "character": "jiuwei (second character, purple-gold gown)",
+  "method": "colour-neutral: person-masked HSV histograms (no red-fabric rule), cross-frame consistency + gen-vs-clip palette cosine + 6-frame visual sheet",
+  "roles": {
+    "clip": {
+      "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wJ\\w701\\clip.mp4",
+      "frames": 124,
+      "det": 0.395,
+      "n_descriptors": 6,
+      "hue_marginal_mean_smoothed": [
+        0.05922147547818477,
+        0.045799572630838885,
+        0.026013384628445747,
+        0.014214414413201646,
+        0.007491467568472117,
+        0.0056462375243025555,
+        0.003986442000226081,
+        0.0028899372236034387,
+        0.0019571451886115196,
+        0.0011763995245569992,
+        0.0013307981465184033,
+        0.004234550130737812,
+        0.010387586217477252,
+        0.04703135502251065,
+        0.11952078220681996,
+        0.16532424209581065,
+        0.14895218044276823,
+        0.09639507444092468,
+        0.05460402660068879,
+        0.038927595125006,
+        0.030015257314687245,
+        0.029522346745007984,
+        0.036519454207099886,
+        0.04883827512349872
+      ],
+      "hue_peak": {
+        "bin": 15,
+        "deg": 225.0,
+        "share": 0.165
+      },
+      "saturated_frac_median": 0.00885,
+      "within_role_hist_cosine": {
+        "min": 0.321,
+        "median": 0.579
+      },
+      "face_hist_cosine": 1.0,
+      "per_frame": [
+        {
+          "frame": 0,
+          "hue_peak": {
+            "bin": 16,
+            "deg": 240.0,
+            "share": 0.109
+          },
+          "saturated_frac": 0.0152,
+          "dominant_hue_frac": 0.8591,
+          "mask_frac": 0.304
+        },
+        {
+          "frame": 25,
+          "hue_peak": {
+            "bin": 15,
+            "deg": 225.0,
+            "share": 0.205
+          },
+          "saturated_frac": 0.0111,
+          "dominant_hue_frac": 0.8137,
+          "mask_frac": 0.374
+        },
+        {
+          "frame": 49,
+          "hue_peak": {
+            "bin": 16,
+            "deg": 240.0,
+            "share": 0.201
+          },
+          "saturated_frac": 0.0063,
+          "dominant_hue_frac": 0.6238,
+          "mask_frac": 0.284
+        },
+        {
+          "frame": 74,
+          "hue_peak": {
+            "bin": 15,
+            "deg": 225.0,
+            "share": 0.223
+          },
+          "saturated_frac": 0.0054,
+          "dominant_hue_frac": 0.591,
+          "mask_frac": 0.351
+        },
+        {
+          "frame": 98,
+          "hue_peak": {
+            "bin": 15,
+            "deg": 225.0,
+            "share": 0.193
+          },
+          "saturated_frac": 0.0066,
+          "dominant_hue_frac": 0.4777,
+          "mask_frac": 0.405
+        },
+        {
+          "frame": 123,
+          "hue_peak": {
+            "bin": 0,
+            "deg": 0.0,
+            "share": 0.107
+          },
+          "saturated_frac": 0.0426,
+          "dominant_hue_frac": 0.4116,
+          "mask_frac": 0.3
+        }
+      ]
+    },
+    "gen": {
+      "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wJ\\w701\\tela_w701_wJ.mp4",
+      "frames": 124,
+      "det": 0.927,
+      "n_descriptors": 6,
+      "hue_marginal_mean_smoothed": [
+        0.16035316299725152,
+        0.12477350855417192,
+        0.042391475622821,
+        0.00403170132570375,
+        0.0005687655899054478,
+        0.0002969390731990087,
+        7.969555263574e-05,
+        4.353937316297826e-05,
+        3.541422012493264e-05,
+        3.477186707786859e-05,
+        3.1312307646010915e-05,
+        0.00010308837820969512,
+        0.0002522261704939142,
+        0.0005714917342663521,
+        0.0009667115087124342,
+        0.00099829875443449,
+        0.001289174738827012,
+        0.022354968109400325,
+        0.07326031198481109,
+        0.11312708852696969,
+        0.11902212556327395,
+        0.11050177524762099,
+        0.10174962374349691,
+        0.12316282905578288
+      ],
+      "hue_peak": {
+        "bin": 0,
+        "deg": 0.0,
+        "share": 0.16
+      },
+      "saturated_frac_median": 0.24685,
+      "within_role_hist_cosine": {
+        "min": 0.72,
+        "median": 0.823
+      },
+      "face_hist_cosine": 1.0,
+      "per_frame": [
+        {
+          "frame": 0,
+          "hue_peak": {
+            "bin": 0,
+            "deg": 0.0,
+            "share": 0.163
+          },
+          "saturated_frac": 0.3531,
+          "dominant_hue_frac": 0.3974,
+          "mask_frac": 0.434
+        },
+        {
+          "frame": 25,
+          "hue_peak": {
+            "bin": 0,
+            "deg": 0.0,
+            "share": 0.159
+          },
+          "saturated_frac": 0.3471,
+          "dominant_hue_frac": 0.3879,
+          "mask_frac": 0.439
+        },
+        {
+          "frame": 49,
+          "hue_peak": {
+            "bin": 0,
+            "deg": 0.0,
+            "share": 0.169
+          },
+          "saturated_frac": 0.301,
+          "dominant_hue_frac": 0.4287,
+          "mask_frac": 0.368
+        },
+        {
+          "frame": 74,
+          "hue_peak": {
+            "bin": 0,
+            "deg": 0.0,
+            "share": 0.188
+          },
+          "saturated_frac": 0.1927,
+          "dominant_hue_frac": 0.4687,
+          "mask_frac": 0.255
+        },
+        {
+          "frame": 98,
+          "hue_peak": {
+            "bin": 0,
+            "deg": 0.0,
+            "share": 0.145
+          },
+          "saturated_frac": 0.1495,
+          "dominant_hue_frac": 0.3187,
+          "mask_frac": 0.2
+        },
+        {
+          "frame": 123,
+          "hue_peak": {
+            "bin": 19,
+            "deg": 285.0,
+            "share": 0.143
+          },
+          "saturated_frac": 0.1488,
+          "dominant_hue_frac": 0.3335,
+          "mask_frac": 0.189
+        }
+      ]
+    }
+  },
+  "palette_cosine_gen_vs_clip": 0.43,
+  "palette_verdict": "inconsistent"
+}

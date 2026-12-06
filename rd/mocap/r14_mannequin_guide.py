@@ -285,20 +285,61 @@ def _smooth(a):
 TCX, TCY, TCZ = _smooth(tcx), _smooth(tcy), _smooth(tcz)
 TCZ = np.full_like(TCZ, float(np.median(tcz)))   # fixed camera depth -> constant apparent scale
 
+# --- R02 camera-motion compensation (optional) -------------------------------------------
+# --camtrack camera.json (r15_camera_track.py) holds the ORIGINAL clip's cumulative camera
+# motion, measured on the background with the dancer masked out.  A fixed virtual camera
+# cannot match a handheld original, so part of any screen-space pose error is camera, not
+# mocap.  With --camtrack the guide camera reproduces zoom (dolly), pan/tilt (target offset)
+# and roll of the original; without it the render is byte-identical to R14.
+CAMTRACK = arg('--camtrack', None)
+CS = np.ones(F)
+CTX = np.zeros(F)
+CTY = np.zeros(F)
+CROLL = np.zeros(F)
+if CAMTRACK:
+    cj = json.load(open(CAMTRACK, encoding='utf-8'))
+
+    def _rs(v, n):
+        a = np.asarray(v, dtype=float)
+        if a.size == 0:
+            return np.zeros(n)
+        if a.size == n:
+            return a
+        return np.interp(np.linspace(0.0, 1.0, n), np.linspace(0.0, 1.0, a.size), a)
+
+    CS = _rs(cj['scale'], F)
+    CTX = _rs(cj['tx'], F)
+    CTY = _rs(cj['ty'], F)
+    CROLL = _rs(cj.get('rot', []), F)
+    print('R14 CAMTRACK', pathlib.Path(CAMTRACK).name,
+          'zoom', round(float(CS.min()), 3), round(float(CS.max()), 3),
+          'pan', round(float(np.abs(CTX).max()), 3), round(float(np.abs(CTY).max()), 3),
+          'roll_deg', round(float(np.abs(CROLL).max()), 2))
+
 
 def set_cam(f):
     # pts columns are (X, depth, height) -> blender (X, Y=depth, Z=height). Swapping these put the
     # camera on the floor looking at a point 1.1 m deep / 0 m high (only feet in frame).
     target = mathutils.Vector((float(TCX[f]), float(TCZ[f]), float(TCY[f])))
-    cam.location = target + direction * dist
-    cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    d = dist / max(float(CS[f]), 1e-3)          # original zoomed in (scale>1) => we dolly in
+    if CAMTRACK:
+        # image-space pan (x right, y down) -> world offset at the subject plane
+        wx = float(CTX[f]) * 2.0 * d * math.tan(hfov / 2.0)
+        wz = -float(CTY[f]) * 2.0 * d * math.tan(vfov / 2.0)
+        target = target + mathutils.Vector((wx, 0.0, wz))
+    cam.location = target + direction * d
+    q = (target - cam.location).to_track_quat('-Z', 'Y')
+    if CAMTRACK and abs(float(CROLL[f])) > 1e-6:
+        q = q @ mathutils.Quaternion((0.0, 0.0, 1.0), math.radians(float(CROLL[f])))
+    cam.rotation_euler = q.to_euler()
 
 
 set_cam(0)
 print('R14 CAM world lo', [round(float(v),2) for v in lo], 'hi', [round(float(v),2) for v in hi] )
 print('R14 CAM median bbox', [round(v, 2) for v in (W, Hh, D)], 'dist', round(dist, 2),
       'target0', [round(float(TCX[0]), 2), round(float(TCZ[0]), 2), round(float(TCY[0]), 2)],
-      'vfov_deg', round(math.degrees(vfov), 1), 'mode', 'tracking-smoothed')
+      'vfov_deg', round(math.degrees(vfov), 1),
+      'mode', 'tracking-smoothed+camtrack' if CAMTRACK else 'tracking-smoothed')
 
 # --- render settings ---
 sc = bpy.context.scene
@@ -383,6 +424,7 @@ else:
                'fixes': ['fk_translation=head-to-head x parent delta',
                          'pelvis dummy-root tail avoided',
                          'rigid capsules between joints (no skinning)',
-                         'camera fitted to clip-wide motion bbox']},
+                         'camera fitted to clip-wide motion bbox',
+                         'camtrack: ' + (pathlib.Path(CAMTRACK).name if CAMTRACK else 'off')]},
               open(OUT / f'r14_guide_metrics_shot{IDX:02d}{TAG_S}.json', 'w', encoding='utf-8'),
               indent=1, ensure_ascii=False)

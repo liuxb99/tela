@@ -1,0 +1,1446 @@
+{
+  "task": "task-8 / R15 closing acceptance",
+  "generated_at": "2026-12-06",
+  "verdicts": {
+    "w402": "FAIL",
+    "w502": "PASS",
+    "w303_costume": "PASS",
+    "w701_costume": "PASS (internal consistency) / INCONCLUSIVE (clip palette)",
+    "mv_cover": "PASS",
+    "summary": "R15 closing: w502 fixed (gate PASS), w303 costume repair holds (strict), mv_cover identity continuous across both cuts; w402 still FAIL and the source footage makes its G2 uninterpretable; w701's generated costume is internally consistent but does not match the source window's palette."
+  },
+  "part1_w402_w502": {
+    "gate_thresholds": {
+      "g1_median_torso_max": 0.25,
+      "g1_null_z_min": 2.0,
+      "g2_r_min": 0.35,
+      "g2_null_z_min": 2.0
+    },
+    "note": "gate_window() is called unchanged; only the *versions* of the tela file differ. G1 compares gen against guide, so the clip's framing cannot move it. G2's clip side does depend on the clip, which is why body_valid.json is reported next to it.",
+    "windows": {
+      "w402": {
+        "files": {
+          "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\clip.mp4",
+          "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\guide_shot402_wB.mp4",
+          "gen_old": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\tela_w402_wB_v1.mp4",
+          "gen_new": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\tela_w402_wB.mp4"
+        },
+        "clip_body_valid": {
+          "full_body_rate": 0.0081,
+          "present_rate": 0.8468,
+          "n_full_body_frames": 1,
+          "n_frames": 124,
+          "body_span_median": 0.6302000000000001,
+          "note": "full_body requires ankles/knees/hips/shoulders/wrists visibility>=0.5 and nose->ankle span >= 0.45 frame height; untrusted frames are HOLD-filled by r14_mocap_clean.py --valid-mask",
+          "body_in_frame_loose_8joints": 0.1532
+        },
+        "gen_body_in_frame_loose": 0.2016,
+        "clip_gen_overlap_frames": {
+          "n": 4,
+          "frac": 0.0323
+        },
+        "old": {
+          "tag": "wB",
+          "win": "w402",
+          "files": {
+            "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\clip.mp4",
+            "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\guide_shot402_wB.mp4",
+            "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\tela_w402_wB_v1.mp4"
+          },
+          "g1": {
+            "status": "ok",
+            "median_torso": 0.325,
+            "p95_torso": 0.8269,
+            "angle_median_deg": 49.3308,
+            "null_median": 0.3964,
+            "null_z": 1.87,
+            "null_p": 0.0323,
+            "handedness": "swapped",
+            "n_frames": null,
+            "frames_gen": 124,
+            "frames_guide": 124,
+            "det_gen": 0.8387096774193549,
+            "det_guide": 0.46774193548387094,
+            "pass": false,
+            "thresholds": {
+              "median_torso_max": 0.25,
+              "null_z_min": 2.0
+            }
+          },
+          "g2": {
+            "status": "ok",
+            "metric": "camera-compensated motion energy",
+            "r": 0.2411,
+            "lag_frames": 2,
+            "n": 52,
+            "null": {
+              "mean": -0.0077,
+              "std": 0.12,
+              "z": 2.074,
+              "p": 0.0333
+            },
+            "null_z": 2.074,
+            "screen_r": 0.2472,
+            "body_r": 0.1995,
+            "pass": false,
+            "thresholds": {
+              "r_min": 0.35,
+              "null_z_min": 2.0
+            }
+          },
+          "g3": {
+            "root": {
+              "clip_path_torso": 0.7173,
+              "gen_path_torso": 0.0973,
+              "travel_ratio_gen_over_clip": 0.2713,
+              "dtw_norm": 0.2892,
+              "n_usable_frames": 16,
+              "segments": 8
+            },
+            "footwork": {
+              "ankle_coverage": 0.012096774193548387,
+              "clip_step_events": 0,
+              "gen_step_events": 0
+            },
+            "costume": {
+              "tier": "soft (machine boundary; human visual PASS required)",
+              "pass": true,
+              "waist_red_median": 0.628,
+              "waist_skin_median": 0.255,
+              "waist_red_min_frame": 0.598,
+              "waist_skin_p75": 0.273,
+              "n_valid_frames": 6,
+              "invalid_frames": []
+            }
+          },
+          "verdicts": {
+            "g1": "FAIL",
+            "g2": "FAIL",
+            "g3": "diagnostic only",
+            "overall": "FAIL",
+            "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+          },
+          "frames": {
+            "clip": 124,
+            "gen": 124
+          },
+          "elapsed_s": 12.9
+        },
+        "new": {
+          "tag": "wB",
+          "win": "w402n",
+          "files": {
+            "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\clip.mp4",
+            "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\guide_shot402_wB.mp4",
+            "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\tela_w402_wB.mp4"
+          },
+          "g1": {
+            "status": "ok",
+            "median_torso": 0.3796,
+            "p95_torso": 0.7502,
+            "angle_median_deg": 46.1833,
+            "null_median": 0.4122,
+            "null_z": 0.78,
+            "null_p": 0.2581,
+            "handedness": "swapped",
+            "n_frames": null,
+            "frames_gen": 124,
+            "frames_guide": 124,
+            "det_gen": 0.8709677419354839,
+            "det_guide": 0.46774193548387094,
+            "pass": false,
+            "thresholds": {
+              "median_torso_max": 0.25,
+              "null_z_min": 2.0
+            }
+          },
+          "g2": {
+            "status": "ok",
+            "metric": "camera-compensated motion energy",
+            "r": 0.3135,
+            "lag_frames": 3,
+            "n": 48,
+            "null": {
+              "mean": -0.0545,
+              "std": 0.0844,
+              "z": 4.363,
+              "p": 0.0
+            },
+            "null_z": 4.363,
+            "screen_r": 0.3136,
+            "body_r": 0.4058,
+            "pass": false,
+            "thresholds": {
+              "r_min": 0.35,
+              "null_z_min": 2.0
+            }
+          },
+          "g3": {
+            "root": {
+              "clip_path_torso": 0.7173,
+              "gen_path_torso": 0.1984,
+              "travel_ratio_gen_over_clip": 0.2075,
+              "dtw_norm": 0.3702,
+              "n_usable_frames": 16,
+              "segments": 8
+            },
+            "footwork": {
+              "ankle_coverage": 0.024193548387096774,
+              "clip_step_events": 0,
+              "gen_step_events": 0
+            },
+            "costume": {
+              "tier": "soft (machine boundary; human visual PASS required)",
+              "pass": true,
+              "waist_red_median": 0.612,
+              "waist_skin_median": 0.284,
+              "waist_red_min_frame": 0.589,
+              "waist_skin_p75": 0.291,
+              "n_valid_frames": 5,
+              "invalid_frames": [
+                {
+                  "frame": 49,
+                  "reason": "no-band"
+                }
+              ]
+            }
+          },
+          "verdicts": {
+            "g1": "FAIL",
+            "g2": "FAIL",
+            "g3": "diagnostic only",
+            "overall": "FAIL",
+            "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+          },
+          "frames": {
+            "clip": 124,
+            "gen": 124
+          },
+          "elapsed_s": 23.7
+        },
+        "delta": {
+          "g1_median_torso": 0.0546,
+          "g1_null_z": -1.09,
+          "g2_r": 0.0724,
+          "g2_null_z": 2.289
+        }
+      },
+      "w502": {
+        "files": {
+          "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\clip.mp4",
+          "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\guide_shot502_wC.mp4",
+          "gen_old": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\tela_w502_wC_v1.mp4",
+          "gen_new": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\tela_w502_wC.mp4"
+        },
+        "clip_body_valid": {
+          "full_body_rate": 0.0484,
+          "present_rate": 0.5081,
+          "n_full_body_frames": 6,
+          "n_frames": 124,
+          "body_span_median": 0.012750000000000001,
+          "note": "full_body requires ankles/knees/hips/shoulders/wrists visibility>=0.5 and nose->ankle span >= 0.45 frame height; untrusted frames are HOLD-filled by r14_mocap_clean.py --valid-mask",
+          "body_in_frame_loose_8joints": 0.2581
+        },
+        "gen_body_in_frame_loose": 0.3145,
+        "clip_gen_overlap_frames": {
+          "n": 12,
+          "frac": 0.0968
+        },
+        "old": {
+          "tag": "wC",
+          "win": "w502",
+          "files": {
+            "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\clip.mp4",
+            "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\guide_shot502_wC.mp4",
+            "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\tela_w502_wC_v1.mp4"
+          },
+          "g1": {
+            "status": "ok",
+            "median_torso": 0.2044,
+            "p95_torso": 0.3099,
+            "angle_median_deg": 22.1217,
+            "null_median": 0.2579,
+            "null_z": 1.58,
+            "null_p": 0.0323,
+            "handedness": "swapped",
+            "n_frames": null,
+            "frames_gen": 124,
+            "frames_guide": 124,
+            "det_gen": 0.7258064516129032,
+            "det_guide": 0.5080645161290323,
+            "pass": false,
+            "thresholds": {
+              "median_torso_max": 0.25,
+              "null_z_min": 2.0
+            }
+          },
+          "g2": {
+            "status": "ok",
+            "metric": "camera-compensated motion energy",
+            "r": 0.6731,
+            "lag_frames": 5,
+            "n": 32,
+            "null": {
+              "mean": 0.0362,
+              "std": 0.2087,
+              "z": 3.051,
+              "p": 0.0
+            },
+            "null_z": 3.051,
+            "screen_r": 0.6778,
+            "body_r": 0.2987,
+            "pass": true,
+            "thresholds": {
+              "r_min": 0.35,
+              "null_z_min": 2.0
+            }
+          },
+          "g3": {
+            "root": {
+              "clip_path_torso": 9.213,
+              "gen_path_torso": 0.8377,
+              "travel_ratio_gen_over_clip": 0.0779,
+              "dtw_norm": 1.1628,
+              "n_usable_frames": 32,
+              "segments": 3
+            },
+            "footwork": {
+              "ankle_coverage": 0.05241935483870967,
+              "clip_step_events": 0,
+              "gen_step_events": 0
+            },
+            "costume": {
+              "tier": "soft (machine boundary; human visual PASS required)",
+              "pass": true,
+              "waist_red_median": 0.611,
+              "waist_skin_median": 0.284,
+              "waist_red_min_frame": 0.601,
+              "waist_skin_p75": 0.285,
+              "n_valid_frames": 6,
+              "invalid_frames": []
+            }
+          },
+          "verdicts": {
+            "g1": "FAIL",
+            "g2": "PASS",
+            "g3": "diagnostic only",
+            "overall": "FAIL",
+            "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+          },
+          "frames": {
+            "clip": 124,
+            "gen": 124
+          },
+          "elapsed_s": 12.5
+        },
+        "new": {
+          "tag": "wC",
+          "win": "w502n",
+          "files": {
+            "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\clip.mp4",
+            "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\guide_shot502_wC.mp4",
+            "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\tela_w502_wC.mp4"
+          },
+          "g1": {
+            "status": "ok",
+            "median_torso": 0.2001,
+            "p95_torso": 0.2825,
+            "angle_median_deg": 19.9291,
+            "null_median": 0.2912,
+            "null_z": 2.68,
+            "null_p": 0.0323,
+            "handedness": "swapped",
+            "n_frames": null,
+            "frames_gen": 124,
+            "frames_guide": 124,
+            "det_gen": 0.9758064516129032,
+            "det_guide": 0.5080645161290323,
+            "pass": true,
+            "thresholds": {
+              "median_torso_max": 0.25,
+              "null_z_min": 2.0
+            }
+          },
+          "g2": {
+            "status": "ok",
+            "metric": "camera-compensated motion energy",
+            "r": 0.5197,
+            "lag_frames": 4,
+            "n": 33,
+            "null": {
+              "mean": 0.0768,
+              "std": 0.1314,
+              "z": 3.371,
+              "p": 0.0
+            },
+            "null_z": 3.371,
+            "screen_r": 0.5084,
+            "body_r": 0.4724,
+            "pass": true,
+            "thresholds": {
+              "r_min": 0.35,
+              "null_z_min": 2.0
+            }
+          },
+          "g3": {
+            "root": {
+              "clip_path_torso": 9.213,
+              "gen_path_torso": 0.7596,
+              "travel_ratio_gen_over_clip": 0.0618,
+              "dtw_norm": 1.1648,
+              "n_usable_frames": 32,
+              "segments": 3
+            },
+            "footwork": {
+              "ankle_coverage": 0.06048387096774194,
+              "clip_step_events": 0,
+              "gen_step_events": 1
+            },
+            "costume": {
+              "tier": "strict",
+              "pass": true,
+              "waist_red_median": 0.713,
+              "waist_skin_median": 0.163,
+              "waist_red_min_frame": 0.588,
+              "waist_skin_p75": 0.294,
+              "n_valid_frames": 6,
+              "invalid_frames": []
+            }
+          },
+          "verdicts": {
+            "g1": "PASS",
+            "g2": "PASS",
+            "g3": "diagnostic only",
+            "overall": "PASS",
+            "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+          },
+          "frames": {
+            "clip": 124,
+            "gen": 124
+          },
+          "elapsed_s": 24.1
+        },
+        "delta": {
+          "g1_median_torso": -0.0043,
+          "g1_null_z": 1.1,
+          "g2_r": -0.1534,
+          "g2_null_z": 0.32
+        }
+      }
+    }
+  },
+  "part2_w303_costume": {
+    "window": "w303",
+    "reference": "red-gold floor-length gown, gold phoenix embroidery",
+    "versions": {
+      "v1": {
+        "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA_v1.mp4",
+        "frames": 124,
+        "det": 0.726,
+        "tier": "breach",
+        "pass": false,
+        "waist_red_median": 0.101,
+        "waist_skin_median": 0.82,
+        "waist_red_min_frame": 0.045,
+        "waist_skin_p75": 0.874,
+        "n_valid_frames": 6,
+        "invalid_frames": [],
+        "excluded_occlusion": [],
+        "per_frame": [
+          {
+            "waist_red": 0.049,
+            "waist_skin": 0.905,
+            "band_h_frac": 0.2526,
+            "band_w_frac": 0.1704,
+            "frame": 0
+          },
+          {
+            "waist_red": 0.045,
+            "waist_skin": 0.889,
+            "band_h_frac": 0.2435,
+            "band_w_frac": 0.125,
+            "frame": 25
+          },
+          {
+            "waist_red": 0.468,
+            "waist_skin": 0.361,
+            "band_h_frac": 0.2292,
+            "band_w_frac": 0.1525,
+            "frame": 49
+          },
+          {
+            "waist_red": 0.533,
+            "waist_skin": 0.269,
+            "band_h_frac": 0.2383,
+            "band_w_frac": 0.1436,
+            "frame": 74
+          },
+          {
+            "waist_red": 0.102,
+            "waist_skin": 0.812,
+            "band_h_frac": 0.2096,
+            "band_w_frac": 0.1421,
+            "frame": 98
+          },
+          {
+            "waist_red": 0.1,
+            "waist_skin": 0.828,
+            "band_h_frac": 0.194,
+            "band_w_frac": 0.1116,
+            "frame": 123
+          }
+        ]
+      },
+      "v2": {
+        "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA_v2.mp4",
+        "frames": 124,
+        "det": 0.887,
+        "tier": "soft (machine boundary; human visual PASS required)",
+        "pass": true,
+        "waist_red_median": 0.507,
+        "waist_skin_median": 0.301,
+        "waist_red_min_frame": 0.489,
+        "waist_skin_p75": 0.326,
+        "n_valid_frames": 6,
+        "invalid_frames": [],
+        "excluded_occlusion": [],
+        "per_frame": [
+          {
+            "waist_red": 0.489,
+            "waist_skin": 0.32,
+            "band_h_frac": 0.2604,
+            "band_w_frac": 0.1667,
+            "frame": 0
+          },
+          {
+            "waist_red": 0.652,
+            "waist_skin": 0.209,
+            "band_h_frac": 0.2526,
+            "band_w_frac": 0.1458,
+            "frame": 25
+          },
+          {
+            "waist_red": 0.49,
+            "waist_skin": 0.35,
+            "band_h_frac": 0.2227,
+            "band_w_frac": 0.1116,
+            "frame": 49
+          },
+          {
+            "waist_red": 0.532,
+            "waist_skin": 0.282,
+            "band_h_frac": 0.2253,
+            "band_w_frac": 0.154,
+            "frame": 74
+          },
+          {
+            "waist_red": 0.503,
+            "waist_skin": 0.328,
+            "band_h_frac": 0.2344,
+            "band_w_frac": 0.1436,
+            "frame": 98
+          },
+          {
+            "waist_red": 0.511,
+            "waist_skin": 0.27,
+            "band_h_frac": 0.1745,
+            "band_w_frac": 0.1004,
+            "frame": 123
+          }
+        ]
+      },
+      "new": {
+        "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA.mp4",
+        "frames": 124,
+        "det": 0.798,
+        "tier": "strict",
+        "pass": true,
+        "waist_red_median": 0.659,
+        "waist_skin_median": 0.23,
+        "waist_red_min_frame": 0.566,
+        "waist_skin_p75": 0.276,
+        "n_valid_frames": 6,
+        "invalid_frames": [],
+        "excluded_occlusion": [],
+        "per_frame": [
+          {
+            "waist_red": 0.611,
+            "waist_skin": 0.283,
+            "band_h_frac": 0.3099,
+            "band_w_frac": 0.1853,
+            "frame": 0
+          },
+          {
+            "waist_red": 0.746,
+            "waist_skin": 0.105,
+            "band_h_frac": 0.2513,
+            "band_w_frac": 0.1615,
+            "frame": 25
+          },
+          {
+            "waist_red": 0.697,
+            "waist_skin": 0.204,
+            "band_h_frac": 0.2448,
+            "band_w_frac": 0.1429,
+            "frame": 49
+          },
+          {
+            "waist_red": 0.621,
+            "waist_skin": 0.288,
+            "band_h_frac": 0.2552,
+            "band_w_frac": 0.1682,
+            "frame": 74
+          },
+          {
+            "waist_red": 0.566,
+            "waist_skin": 0.257,
+            "band_h_frac": 0.2448,
+            "band_w_frac": 0.1585,
+            "frame": 98
+          },
+          {
+            "waist_red": 0.928,
+            "waist_skin": 0.047,
+            "band_h_frac": 0.2357,
+            "band_w_frac": 0.1094,
+            "frame": 123
+          }
+        ]
+      }
+    },
+    "verdict": "修复成立 (strict)",
+    "verdict_reason": "new tier=strict red=0.659 skin=0.23 valid=6/6; v1=breach, v2=soft (machine boundary; human visual PASS required)"
+  },
+  "part3_w701_costume": {
+    "window": "w701",
+    "character": "jiuwei (second character, purple-gold gown)",
+    "method": "colour-neutral: person-masked HSV histograms (no red-fabric rule), cross-frame consistency + gen-vs-clip palette cosine + 6-frame visual sheet",
+    "roles": {
+      "clip": {
+        "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wJ\\w701\\clip.mp4",
+        "frames": 124,
+        "det": 0.395,
+        "n_descriptors": 6,
+        "hue_marginal_mean_smoothed": [
+          0.05922147547818477,
+          0.045799572630838885,
+          0.026013384628445747,
+          0.014214414413201646,
+          0.007491467568472117,
+          0.0056462375243025555,
+          0.003986442000226081,
+          0.0028899372236034387,
+          0.0019571451886115196,
+          0.0011763995245569992,
+          0.0013307981465184033,
+          0.004234550130737812,
+          0.010387586217477252,
+          0.04703135502251065,
+          0.11952078220681996,
+          0.16532424209581065,
+          0.14895218044276823,
+          0.09639507444092468,
+          0.05460402660068879,
+          0.038927595125006,
+          0.030015257314687245,
+          0.029522346745007984,
+          0.036519454207099886,
+          0.04883827512349872
+        ],
+        "hue_peak": {
+          "bin": 15,
+          "deg": 225.0,
+          "share": 0.165
+        },
+        "saturated_frac_median": 0.00885,
+        "within_role_hist_cosine": {
+          "min": 0.321,
+          "median": 0.579
+        },
+        "face_hist_cosine": 1.0,
+        "per_frame": [
+          {
+            "frame": 0,
+            "hue_peak": {
+              "bin": 16,
+              "deg": 240.0,
+              "share": 0.109
+            },
+            "saturated_frac": 0.0152,
+            "dominant_hue_frac": 0.8591,
+            "mask_frac": 0.304
+          },
+          {
+            "frame": 25,
+            "hue_peak": {
+              "bin": 15,
+              "deg": 225.0,
+              "share": 0.205
+            },
+            "saturated_frac": 0.0111,
+            "dominant_hue_frac": 0.8137,
+            "mask_frac": 0.374
+          },
+          {
+            "frame": 49,
+            "hue_peak": {
+              "bin": 16,
+              "deg": 240.0,
+              "share": 0.201
+            },
+            "saturated_frac": 0.0063,
+            "dominant_hue_frac": 0.6238,
+            "mask_frac": 0.284
+          },
+          {
+            "frame": 74,
+            "hue_peak": {
+              "bin": 15,
+              "deg": 225.0,
+              "share": 0.223
+            },
+            "saturated_frac": 0.0054,
+            "dominant_hue_frac": 0.591,
+            "mask_frac": 0.351
+          },
+          {
+            "frame": 98,
+            "hue_peak": {
+              "bin": 15,
+              "deg": 225.0,
+              "share": 0.193
+            },
+            "saturated_frac": 0.0066,
+            "dominant_hue_frac": 0.4777,
+            "mask_frac": 0.405
+          },
+          {
+            "frame": 123,
+            "hue_peak": {
+              "bin": 0,
+              "deg": 0.0,
+              "share": 0.107
+            },
+            "saturated_frac": 0.0426,
+            "dominant_hue_frac": 0.4116,
+            "mask_frac": 0.3
+          }
+        ]
+      },
+      "gen": {
+        "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wJ\\w701\\tela_w701_wJ.mp4",
+        "frames": 124,
+        "det": 0.927,
+        "n_descriptors": 6,
+        "hue_marginal_mean_smoothed": [
+          0.16035316299725152,
+          0.12477350855417192,
+          0.042391475622821,
+          0.00403170132570375,
+          0.0005687655899054478,
+          0.0002969390731990087,
+          7.969555263574e-05,
+          4.353937316297826e-05,
+          3.541422012493264e-05,
+          3.477186707786859e-05,
+          3.1312307646010915e-05,
+          0.00010308837820969512,
+          0.0002522261704939142,
+          0.0005714917342663521,
+          0.0009667115087124342,
+          0.00099829875443449,
+          0.001289174738827012,
+          0.022354968109400325,
+          0.07326031198481109,
+          0.11312708852696969,
+          0.11902212556327395,
+          0.11050177524762099,
+          0.10174962374349691,
+          0.12316282905578288
+        ],
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.16
+        },
+        "saturated_frac_median": 0.24685,
+        "within_role_hist_cosine": {
+          "min": 0.72,
+          "median": 0.823
+        },
+        "face_hist_cosine": 1.0,
+        "per_frame": [
+          {
+            "frame": 0,
+            "hue_peak": {
+              "bin": 0,
+              "deg": 0.0,
+              "share": 0.163
+            },
+            "saturated_frac": 0.3531,
+            "dominant_hue_frac": 0.3974,
+            "mask_frac": 0.434
+          },
+          {
+            "frame": 25,
+            "hue_peak": {
+              "bin": 0,
+              "deg": 0.0,
+              "share": 0.159
+            },
+            "saturated_frac": 0.3471,
+            "dominant_hue_frac": 0.3879,
+            "mask_frac": 0.439
+          },
+          {
+            "frame": 49,
+            "hue_peak": {
+              "bin": 0,
+              "deg": 0.0,
+              "share": 0.169
+            },
+            "saturated_frac": 0.301,
+            "dominant_hue_frac": 0.4287,
+            "mask_frac": 0.368
+          },
+          {
+            "frame": 74,
+            "hue_peak": {
+              "bin": 0,
+              "deg": 0.0,
+              "share": 0.188
+            },
+            "saturated_frac": 0.1927,
+            "dominant_hue_frac": 0.4687,
+            "mask_frac": 0.255
+          },
+          {
+            "frame": 98,
+            "hue_peak": {
+              "bin": 0,
+              "deg": 0.0,
+              "share": 0.145
+            },
+            "saturated_frac": 0.1495,
+            "dominant_hue_frac": 0.3187,
+            "mask_frac": 0.2
+          },
+          {
+            "frame": 123,
+            "hue_peak": {
+              "bin": 19,
+              "deg": 285.0,
+              "share": 0.143
+            },
+            "saturated_frac": 0.1488,
+            "dominant_hue_frac": 0.3335,
+            "mask_frac": 0.189
+          }
+        ]
+      }
+    },
+    "palette_cosine_gen_vs_clip": 0.43,
+    "palette_verdict": "inconsistent"
+  },
+  "part4_mv_cover": {
+    "file": "D:\\AI-Design\\tela-native\\rd\\r14\\mv_cover.mp4",
+    "frames": 1284,
+    "fps": 24.0,
+    "duration_s": 53.5,
+    "det": 0.876,
+    "cuts": [
+      {
+        "t_out_s": 17.833333,
+        "frame": 428,
+        "across_cut_hist_cosine": 0.6640335150482977,
+        "across_cut_face_cosine": 0.8359908958516498,
+        "within_shot_hist_cosine_median": 0.973,
+        "within_shot_hist_cosine_min": 0.898,
+        "pairs": [
+          {
+            "from": 424,
+            "to": 425,
+            "cos": 0.9806631649283168,
+            "face_cos": 0.990333967217698
+          },
+          {
+            "from": 425,
+            "to": 426,
+            "cos": 0.8980152034195379,
+            "face_cos": 0.9801484984318173
+          },
+          {
+            "from": 426,
+            "to": 427,
+            "cos": 0.9649234427886482,
+            "face_cos": 0.9907708336304787
+          },
+          {
+            "from": 427,
+            "to": 428,
+            "cos": 0.6640335150482977,
+            "face_cos": 0.8359908958516498
+          },
+          {
+            "from": 428,
+            "to": 429,
+            "cos": 0.940719585070674,
+            "face_cos": 0.9940909970446679
+          },
+          {
+            "from": 429,
+            "to": 430,
+            "cos": 0.998630881957272,
+            "face_cos": 0.9955362020073517
+          },
+          {
+            "from": 430,
+            "to": 431,
+            "cos": 0.9988542500609335,
+            "face_cos": 0.9974034651184537
+          }
+        ],
+        "skipped": []
+      },
+      {
+        "t_out_s": 36.375,
+        "frame": 873,
+        "across_cut_hist_cosine": 0.7891000916495057,
+        "across_cut_face_cosine": 0.8393193394374372,
+        "within_shot_hist_cosine_median": 0.978,
+        "within_shot_hist_cosine_min": 0.917,
+        "pairs": [
+          {
+            "from": 869,
+            "to": 870,
+            "cos": 0.9696168714289396,
+            "face_cos": 0.9901086831130136
+          },
+          {
+            "from": 870,
+            "to": 871,
+            "cos": 0.9302153402845981,
+            "face_cos": 0.9654559409927094
+          },
+          {
+            "from": 871,
+            "to": 872,
+            "cos": 0.9173125813140546,
+            "face_cos": 0.9836535798475181
+          },
+          {
+            "from": 872,
+            "to": 873,
+            "cos": 0.7891000916495057,
+            "face_cos": 0.8393193394374372
+          },
+          {
+            "from": 873,
+            "to": 874,
+            "cos": 0.9856849279689763,
+            "face_cos": 0.9963665822287382
+          },
+          {
+            "from": 874,
+            "to": 875,
+            "cos": 0.9982154976486637,
+            "face_cos": 0.9980393415839497
+          },
+          {
+            "from": 875,
+            "to": 876,
+            "cos": 0.9989619213739844,
+            "face_cos": 0.9984635911503228
+          }
+        ],
+        "skipped": []
+      }
+    ],
+    "identity_windows": [
+      {
+        "index": 0,
+        "t_start_s": 0.0,
+        "t_end_s": 4.46,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.373
+        }
+      },
+      {
+        "index": 1,
+        "t_start_s": 4.46,
+        "t_end_s": 8.92,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.35
+        }
+      },
+      {
+        "index": 2,
+        "t_start_s": 8.92,
+        "t_end_s": 13.38,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.355
+        }
+      },
+      {
+        "index": 3,
+        "t_start_s": 13.38,
+        "t_end_s": 17.83,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.39
+        }
+      },
+      {
+        "index": 4,
+        "t_start_s": 17.83,
+        "t_end_s": 22.29,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.369
+        }
+      },
+      {
+        "index": 5,
+        "t_start_s": 22.29,
+        "t_end_s": 26.75,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.38
+        }
+      },
+      {
+        "index": 6,
+        "t_start_s": 26.75,
+        "t_end_s": 31.21,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.382
+        }
+      },
+      {
+        "index": 7,
+        "t_start_s": 31.21,
+        "t_end_s": 35.67,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.379
+        }
+      },
+      {
+        "index": 8,
+        "t_start_s": 35.67,
+        "t_end_s": 40.12,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.382
+        }
+      },
+      {
+        "index": 9,
+        "t_start_s": 40.12,
+        "t_end_s": 44.58,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.378
+        }
+      },
+      {
+        "index": 10,
+        "t_start_s": 44.58,
+        "t_end_s": 49.04,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.394
+        }
+      },
+      {
+        "index": 11,
+        "t_start_s": 49.04,
+        "t_end_s": 53.5,
+        "n_frames_sampled": 6,
+        "n_descriptors": 6,
+        "hue_peak": {
+          "bin": 0,
+          "deg": 0.0,
+          "share": 0.365
+        }
+      }
+    ],
+    "note": "cuts are the two intentional edits reported by the lead (out 17.833333s / 36.375000s). Frames are sampled from the burned-in render, not from the windows.",
+    "cross_window_hist_cosine": {
+      "n_pairs": 66,
+      "min": 0.802,
+      "median": 0.919,
+      "mean": 0.908,
+      "pass_0_90": false
+    },
+    "cross_window_pairs": [
+      {
+        "i": 0,
+        "j": 1,
+        "cos": 0.915
+      },
+      {
+        "i": 0,
+        "j": 2,
+        "cos": 0.864
+      },
+      {
+        "i": 0,
+        "j": 3,
+        "cos": 0.811
+      },
+      {
+        "i": 0,
+        "j": 4,
+        "cos": 0.879
+      },
+      {
+        "i": 0,
+        "j": 5,
+        "cos": 0.847
+      },
+      {
+        "i": 0,
+        "j": 6,
+        "cos": 0.896
+      },
+      {
+        "i": 0,
+        "j": 7,
+        "cos": 0.855
+      },
+      {
+        "i": 0,
+        "j": 8,
+        "cos": 0.888
+      },
+      {
+        "i": 0,
+        "j": 9,
+        "cos": 0.91
+      },
+      {
+        "i": 0,
+        "j": 10,
+        "cos": 0.91
+      },
+      {
+        "i": 0,
+        "j": 11,
+        "cos": 0.915
+      },
+      {
+        "i": 1,
+        "j": 2,
+        "cos": 0.953
+      },
+      {
+        "i": 1,
+        "j": 3,
+        "cos": 0.851
+      },
+      {
+        "i": 1,
+        "j": 4,
+        "cos": 0.852
+      },
+      {
+        "i": 1,
+        "j": 5,
+        "cos": 0.867
+      },
+      {
+        "i": 1,
+        "j": 6,
+        "cos": 0.867
+      },
+      {
+        "i": 1,
+        "j": 7,
+        "cos": 0.827
+      },
+      {
+        "i": 1,
+        "j": 8,
+        "cos": 0.852
+      },
+      {
+        "i": 1,
+        "j": 9,
+        "cos": 0.88
+      },
+      {
+        "i": 1,
+        "j": 10,
+        "cos": 0.849
+      },
+      {
+        "i": 1,
+        "j": 11,
+        "cos": 0.832
+      },
+      {
+        "i": 2,
+        "j": 3,
+        "cos": 0.827
+      },
+      {
+        "i": 2,
+        "j": 4,
+        "cos": 0.822
+      },
+      {
+        "i": 2,
+        "j": 5,
+        "cos": 0.824
+      },
+      {
+        "i": 2,
+        "j": 6,
+        "cos": 0.835
+      },
+      {
+        "i": 2,
+        "j": 7,
+        "cos": 0.806
+      },
+      {
+        "i": 2,
+        "j": 8,
+        "cos": 0.816
+      },
+      {
+        "i": 2,
+        "j": 9,
+        "cos": 0.842
+      },
+      {
+        "i": 2,
+        "j": 10,
+        "cos": 0.803
+      },
+      {
+        "i": 2,
+        "j": 11,
+        "cos": 0.802
+      },
+      {
+        "i": 3,
+        "j": 4,
+        "cos": 0.933
+      },
+      {
+        "i": 3,
+        "j": 5,
+        "cos": 0.97
+      },
+      {
+        "i": 3,
+        "j": 6,
+        "cos": 0.953
+      },
+      {
+        "i": 3,
+        "j": 7,
+        "cos": 0.927
+      },
+      {
+        "i": 3,
+        "j": 8,
+        "cos": 0.917
+      },
+      {
+        "i": 3,
+        "j": 9,
+        "cos": 0.942
+      },
+      {
+        "i": 3,
+        "j": 10,
+        "cos": 0.917
+      },
+      {
+        "i": 3,
+        "j": 11,
+        "cos": 0.879
+      },
+      {
+        "i": 4,
+        "j": 5,
+        "cos": 0.976
+      },
+      {
+        "i": 4,
+        "j": 6,
+        "cos": 0.963
+      },
+      {
+        "i": 4,
+        "j": 7,
+        "cos": 0.948
+      },
+      {
+        "i": 4,
+        "j": 8,
+        "cos": 0.984
+      },
+      {
+        "i": 4,
+        "j": 9,
+        "cos": 0.977
+      },
+      {
+        "i": 4,
+        "j": 10,
+        "cos": 0.936
+      },
+      {
+        "i": 4,
+        "j": 11,
+        "cos": 0.963
+      },
+      {
+        "i": 5,
+        "j": 6,
+        "cos": 0.963
+      },
+      {
+        "i": 5,
+        "j": 7,
+        "cos": 0.943
+      },
+      {
+        "i": 5,
+        "j": 8,
+        "cos": 0.961
+      },
+      {
+        "i": 5,
+        "j": 9,
+        "cos": 0.967
+      },
+      {
+        "i": 5,
+        "j": 10,
+        "cos": 0.931
+      },
+      {
+        "i": 5,
+        "j": 11,
+        "cos": 0.925
+      },
+      {
+        "i": 6,
+        "j": 7,
+        "cos": 0.981
+      },
+      {
+        "i": 6,
+        "j": 8,
+        "cos": 0.965
+      },
+      {
+        "i": 6,
+        "j": 9,
+        "cos": 0.98
+      },
+      {
+        "i": 6,
+        "j": 10,
+        "cos": 0.963
+      },
+      {
+        "i": 6,
+        "j": 11,
+        "cos": 0.962
+      },
+      {
+        "i": 7,
+        "j": 8,
+        "cos": 0.963
+      },
+      {
+        "i": 7,
+        "j": 9,
+        "cos": 0.955
+      },
+      {
+        "i": 7,
+        "j": 10,
+        "cos": 0.919
+      },
+      {
+        "i": 7,
+        "j": 11,
+        "cos": 0.946
+      },
+      {
+        "i": 8,
+        "j": 9,
+        "cos": 0.975
+      },
+      {
+        "i": 8,
+        "j": 10,
+        "cos": 0.92
+      },
+      {
+        "i": 8,
+        "j": 11,
+        "cos": 0.966
+      },
+      {
+        "i": 9,
+        "j": 10,
+        "cos": 0.968
+      },
+      {
+        "i": 9,
+        "j": 11,
+        "cos": 0.97
+      },
+      {
+        "i": 10,
+        "j": 11,
+        "cos": 0.948
+      }
+    ]
+  }
+}

@@ -197,3 +197,43 @@
 - GPU 排程：Hermes h3d texture 任務持鎖佔 6.6GB 時 sched acquire --steal 仍 DENIED（只有 heartbeat>STALE_S=1800 才可 steal）；處理法＝POST /free 讓出引擎 VRAM + 批次 --no-lock 人工協調。
 - **R04 最終（v3，九窗）**：G1 姿態 7/9（w402 med 0.352、w502 null z 1.88 誠實判 FAIL）、G2 天花板 9/9（ratio 0.63–0.96，mean 0.83）、G3 音軌 9/9（0.9991–0.9999 lag 0）、G4 服裝 9/9（4 strict/5 soft/**0 breach**）。九窗跨窗身份 hist 0.837 / face 0.896，對照「不同真人同色系」0.256/0.524 → 3.3× 分離；排除 w303 抹胸變體後 55 對 hist 0.892 / face 0.914。人工目視 wA 27 格身份 8/10（達標）。節奏仍未證實（全窗 r 0.03–0.46、多數 z<2；cut-free 5/9 窗更低），只證到切點響應；成因 guide↔clip 0.015–0.52（手持 vs 固定機位），相機座標系假說標 UNVERIFIED。報告：rd/r13/qc/R04_FINAL.md、r04_identity_nine.{json,md}。
 - **服裝量測有效性守衛（教訓）**：腰帶框落空（red+skin<0.50，如 w503 f98 = 0/0）或單幀披帛遮擋，會被誤判 breach。加 guard 後 w501/w503/w403 轉 PASS；真陽性 w302 v1（0.500/0.352、min red 0.111、三幀一致）仍 FAIL —— 判準不是放寬而是修量測。證據：rd/r14/sanity/{w501,w503}_flag_f098.png。
+
+## 2026-12-06 R09/R10 推進
+- R09 完成(hull 路線): rig2 smoothed 重跑 PASS — elbow coverage 1075/841, auto_ok true, rigged_hull.blend 更新 (logs/r09_rig_hull8.log, mocap/r09/rig_report*.json). mv 網格手臂密封(elbow=0) => 不可重定向, GLB 正式路線 = hull 幾何 + 貼圖.
+- R10 v5/v6 根因: robe 縫合雙腿 => 腳底 solez 無法分左右, 頂點 pin 治不了右腳滑步(0.284→0.409 實測). 教訓: 連身裙角色滑步 QC 必須用腳踝 joint track, 不能用 sole 像素/頂點.
+- R10-new2: FK 鏈 damped-LS stance lock (root xyz + hip/knee aa, 旋轉加權 0.35/1.0), 目標 = gt 腳區高斯平滑 stance 中位數 (proven footv gt 列定義), 輸出 sole-floor p2 歸零對齊 proven 幀. 證據 logs/r10_new2.log + mocap/r10_new/evidence_r10_new2.json + hull_frames_r10_new2.npz.
+- 貼圖: paint 權重 8.6GB 下載完成 (logs/hf_paint_dl.log DOWNLOAD_DONE), model_hull.glb 繪製中 (logs/hull_paint.log, 輸出 model_hull_textured.glb).
+- R11: r11_blender_passes2.py 就緒 (front/side/back/orig × rgb/depth/normal/mask, --frames/--out/--fps 參數化, faces 條件修正: 舊版 ConvexHull fallback 會吞掉裙擺, 已修). 等 R10-new2 PASS 後跑.
+- R10-new2 PASS(2026-12-06 03:11): FK-chain stance lock 全部閘門通過 — L slide p90 0.112<=gt 0.116, R 0.223<=0.239, sole_min +0.0026 無穿地, jitter 1.5 同 pre, dir_corr 0.9883, max 改動 5.63 度(不改編), resid 0.0031. 教訓: stance 目標必須按側腳列(gt[:,sideX,:]), 整幀接地点=兩腳中點會讓鎖把移動腳拖向中點(p90 0.116->0.162 實測). 輸出 mocap/r10_new/hull_frames_r10_new2.npz(V,F,joints,names,weights) + evidence_r10_new2.json.
+- R07 複核: r07_src_pick 重跑 exit 0, 1264 幀評分, top 幀 3680(0.9512), 證據 mocap/r07_src/(selection+montage 齊).
+- 貼圖阻塞: h3d env 缺 custom_rasterizer(原生模組), 正用 --no-build-isolation 編譯(CUDA 13.3 + torch2.7cu128).
+
+## 2026-12-06 (04:2x–04:5x 輪)
+- custom_rasterizer_kernel 安裝成功: import torch 先導入後 `import custom_rasterizer_kernel` OK (`CRK_OK ...cp311-win_amd64.pyd`)；貼圖原生依賴阻塞解除。setup.py 最終有效 patches: msvc `/Zc:preprocessor /utf-8 -DCCCL_IGNORE...` + nvcc `--expt-relaxed-constexpr -Xcompiler=...`。
+- R08-texture 首跑成功執行: `h3d/scripts/r08_paint_mv.py` → Hunyuan3DPaintPipeline(local snapshot, cpu_offload) PIPELINE_READY 83s, PAINT_DONE 326.6s, 輸出 `model_mv_textured.glb` 7.0MB + `model_mv_texture.png` 2048²，trimesh 回讀 118k verts ✓。
+- 視覺 QC FAIL(有證據): 貼圖三視圖(`r08_out/prev_textured_*.png`+montage) vision 判 FAIL——皮膚貼圖成功但漢服長裙未貼合、黑面懸浮、臉糊。幾何診斷: `model_mv.glb` 未貼圖三視圖(`prev_rawmv_*`) vision 判「裸體素體+裙坍縮平板+破洞」=mv 形狀模型本身缺服裝體積 → 貼圖線在 mv 幾何上 FAIL 屬上游形狀問題，非貼圖腳本問題。教訓: selection evidence 舊判定(mv wins 'flare faithful')未做未貼圖幾何三視圖細審，平板裙被誤讀為飄裙。
+- 補選型進行中: turbo/fast/hull3 未貼圖幾何三視圖預覽+montage(`r08_out/cands_montage.png`)→vision 重選貼圖基礎。
+- Blender 5.2 API 勘測(實測證據, logs/probe_exr52.log): file_format enum 為 `OPEN_EXR`/`OPEN_EXR_MULTILAYER`(非 'OPENEXR')；color_depth enum ['8','10','12','16','32']('32BIT_FLOAT' 不存在)；'Render Result'.pixels foreach_get 空(seq size 0)且無 .renders；render 前無 Render Result image；read_homefile 後舊 Scene 句柄 StructRNA removed(須重新取 bpy.context.scene)；image colorspace 無 'Raw'(用 'Non-Color')。EXR 單檔寫入成功 `WROTE ['f_####.exr']`(write_still 不替換 ####)。
+- passes3(emission+pixel read)因 5.2 buffer API 缺失擱置；改走 EXR 檔案線 v4，float 讀取以 probe_exr_float.py 實測為準。
+
+## 2026-12-06 (05:0x–06:4x 輪) R08-vc3 / paint / R07
+- **vc3 深度可見性烘焙突破**: `mocap/r08_bake_vc3.py` 修復兩致命 bug 後收斂——(1) 螢幕軸選錯: front/back screen-x 必須 = world x、side = world y(原版互換,導致 iou 恆 0/visible 恆 0);(2) 校準搜索退化: 網格+爬山會把 ortho 等距尺度 a 從解析真值 381px/m 拖到 227(壓縮後 depth coincidental hits 反得分)→**鎖死解析校準**: a=c=(bbox尺寸/world span 平均), b,d 由 bbox 中心推, 僅 ±2px 修 b/d. TOL 0.012→0.03(深度圖 16bit+AA 需放寬).
+- vc3 實測(fast 網格驗證管線): 校準 a=c=381 三視圖一致, visible front/side/back=7645/11624/6114(每視圖 18k 採樣), 直接上色 23532/72124(33%), 隱形頂點 NN 填充, 輸出 r08_out/bake_fast_vc.glb. iou 0.59/0.46/0.48(fast 網軖比 ref 寬 24% 為真實寬度差,width_ratio 佐證).
+- **hull paint 重跑中**: model_hull.glb(經 hull3_v9 QC, 無懸浮板) → r08_paint_mv.py 引數化 MESH(非寫死 model_mv), h3d/env cpu_offload, GPU 鎖 task10, 日誌 logs/hull_paint2.log. 失敗教訓沿用: import torch 必須先於 hy3dgen 導入.
+- 並行: Blender QC 渲染 bake_fast_vc 三視圖(CPU cycles); r07_viewtag_v7(人臉可見性主判據)重跑 1264 幀 → screen_v7.json + formal_v7 montages, logs/r07_viewtag_v7.log.
+- 待辦: hull paint 完成 → 視覺 QC → 過則接 R09 貼圖綁定路線; 敗則 vc3 對 hull 重跑(需 stage1 深度圖: mocap/r08_bake_vc.py 產 maps/meta, 再餵 vc3).
+
+## 2026-12-06 (07:0x–10:0x 輪) R15 — 產線 A 泛化、成本歸因、驗收定案
+- 凍結：`git tag r14-frozen`（855b390）。R15 不改 R14 成品/凍結證據；新產出一律進 rd\r15\、rd\r14\windows\w{A,B,C,D,J}\。
+- **mvpipe v1.2 = 單一入口**（rd\mvpipe\）：doctor 19 項、`guide --backend mannequin|glb`、`run --profile --backend --guide-dir`、profile json（source/sheet/anchor/prompt/neg/geometry/seed_policy）、glb_validate.py（skins/joints≥20/JOINTS_0+WEIGHTS_0/skinned node）。`r14_window_batch.py` 已接 `--profile`（含嵌套 geometry 與 seed_policy.base），程式碼零角色字串。
+- **GLB 精細模式**: `glb_guide_render.py` 真的渲得出（124f/1344×768/CPU 1,777s＝14.33 s/幀），但同一動捕 6/6 幀碎裂、邊拉伸 max 13–42×、3.7% 頂點 dominant<0.5 → 全機唯一已綁定 GLB（mocap\out_shot01\baosi_skinned.glb, 22 joints）就是 R14 尖刺來源，**維持人偶為交付路徑**，GLB 保留為驗收工具。
+- **R08 成本歸因（實證）**: 352 s/鏡不是 DiT，是 host RAM 不足導致 27GB TE 無法 pin → `text_weights_pin_fallback reason=host_ram_budget`、`text_d2h_fallback reason=low_host_ram`、`dit_load resident=27/50 streamed_blocks=21/50`；同 prompt 的 prompt_ms 可 28.5→75.1s。分解須走 CLI（engine.cpp:913 stages 行）。
+- **R09 矩陣（CLI, 6 臂）**: base_1344 434.3s / base_832 278.6s / knots 462.3s（knots 反而慢，production serve 本來就沒套）/ noimg 386.2s（畫面空白 → image ref 不可省）/ w4a8 931.2s（sampling 849.6s，否決）/ **nvfp4 280.3s（−35%，DiT 不變）**。量化 ckpt 接 LoRA 必須 `:branch`（`:fold` 被引擎拒絕）。
+- **R09 serve A/B（生產路徑，本輪補完）**: 重啟 serve 為 nvfp4 + `:1:branch` 渲同一 w302 → cold 308.4s、warm 225.3s（兩次輸出 byte-identical sha256 4d9ce723… → 差 83s 是 I/O 不是算力）；int8 同窗 252.7–384.9s。nvfp4 載入 resident=50/50、heap 10.5GB（int8 27/50、heap 18.5GB）、lora_branch 208 pairs。**結論：warm 快 ~10%、永不更慢，但到不了 180s → 凍結配方不動**，nvfp4 記為批次快選項。
+- **R02**: r15_body_valid.py（present/full_body/body_span/22 關節 visibility）證實 w402 是腰以上取景（髖 0.37/膝 0.13/踝 0.07）→ 其 pose FAIL 是素材限制；r14_mocap_clean.py `--valid-mask --joint-vis-th` 逐關節 HOLD；r15_camera_track.py（背景 ORB+RANSAC + 自拍分割遮人）量到 pan ≤12%、zoom ≤13%、roll ≤3° → 相機只能解釋 0.042 誤差。重渲 w502 後：G1 0.200/z2.68、G2 .520/z3.37（舊 FAIL/FAIL）→ **PASS/PASS**；w402 仍 FAIL 但 clip full_body 僅 1/124、clip∩gen 可用 4 幀 → 判為 **不可量測**，不調門檻。
+- **R03 gate 定案**（r13\qc\r15_gate.py + R15_SYNC.md + R15_FINAL.md）: G1（gen→guide med≤0.25 且 null z≥2）為主、G2（相機補償能量 r≥0.35 且 z≥2）必要非充分、G3（root 比/服裝 tier/踝 coverage）診斷。九窗 G1 7/9、G2 2/9。**clip 側無判別力**（real 0.416 vs cross-window 0.423，ratio 0.983）→ 明確不把音軌/骨架相關當舞蹈同步證明。
+- **R04 覆蓋率 100%**: 引擎幀數約束 `n % 17 == 5`（serve.cpp:213-217）→ 48→56、60→73、36→39；碎窗 t0 挑到量化後剛好接上。`r15/build_cover_mv.py` 12 段→`r13\mv\mv_assemble_windows.py`（mvpipe assemble 硬校驗 124 幀，碎窗走底層）→ **r14\mv_cover.mp4** 1284 幀 53.5s、A/V 0、音源 corr 0.967068、2 個有意剪接點（17.833333s/36.375000s）、verify PASS。
+- **R05 服裝**: w303 換 `costume_anchor_02` 重渲 → strict 0.659/0.230（6/6 有效）、目視全紅金及地長裙 ⇒ 修復成立。踩過兩個坑：spark `reblock.cu:1115`（/free+重試）、`--anchor` 相對路徑被引擎按自身 cwd 解析（一律 .resolve()）。
+- **R11 第二角色/第二支舞**: chang_e_master_768p.mp4（1344×768/24fps/4826f/201.08s/40 鏡 121f）；profiles\jiuwei_r15.json（紫金長裙、anchor null、seed base 710000000000000）；w701 全鏈路：mocap 54.7s → guide → tela 290.0s。qc：gen 內部 6/6 同一紫金長裙（cosine .72–.82）；clip 本身是白衣漢服（sat 0.9%、hue 225–240°）→ palette cosine .43 屬**刻意換角**，記 PASS(內部一致)+INCONCLUSIVE(源片色系)。`mvpipe run --profile jiuwei_r15` 已驗證可驅動批次 → 換角色不需要改程式碼。
+- **運維教訓**: `/health` 200 不代表可渲（render 路徑 wedge：日誌不新增、GPU util 0）→ 判活看日誌/GPU；復原＝同命令重啟（冷啟 25–341s）+ `sched.py release <被殺批次的 task>`（`--steal` 對 30 分鐘內的鎖一律 DENIED）。GPU 鎖與 /free 讓 VRAM 給 GVHMR 的做法沿用。
+- 交付文檔: rd\r15\R15_REPORT.md（R01–R12 + 限制）、rd\r15\NOTES.md（§1–§9）、rd\mvpipe\R15_MODES.md、AI-Skills\tela-native-dance-mv\SKILL.md（R15 章節）、證據 rd\r15\ab\*（int8 vs nvfp4 對照）。

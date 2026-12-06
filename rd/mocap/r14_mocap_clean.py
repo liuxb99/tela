@@ -19,6 +19,7 @@ v2 用三種訊號聯合判定壞幀：
 """
 import argparse
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -109,6 +110,11 @@ def main():
     ap.add_argument('--tilt-deg', type=float, default=55.0)
     ap.add_argument('--back', type=int, default=3)
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--valid-mask', default=None,
+                    help='body_valid.json from r15_body_valid.py: joints the clip does not actually '
+                         'show are HOLD-filled instead of trusting GVHMR guesses (R02)')
+    ap.add_argument('--joint-vis-th', type=float, default=0.5,
+                    help='a joint is untrusted when its supporting landmarks visibility < this')
     ap.add_argument('--mode', choices=['conservative', 'aggressive'], default='conservative',
                     help='conservative: 只殺翻轉/瞬移，壞幀用 HOLD 上一良好姿態（不混合，避免肢體被平均成歪斜）；'
                          'aggressive: 舊行為（leg 信心+骨盆角+擴張+slerp），插值比例容易 >50%')
@@ -266,6 +272,23 @@ def main():
     rep.update(rep_yaw)
     rep.update(rep_t)
 
+    # ---- R02: per-joint visibility HOLD ----------------------------------------------
+    # GVHMR emits a skeleton even where the clip shows no body (w402: hips 0.37 / knees 0.13 /
+    # ankles 0.07 visibility - a waist-up shot).  Interpolating those guesses fabricates motion
+    # that never happened; holding the last visible pose is the honest option.
+    joint_vis = None
+    if a.valid_mask:
+        bv = json.load(open(a.valid_mask, encoding='utf-8'))
+        jv = np.asarray(bv['joint_vis'], dtype=float)
+        if jv.shape[0] != F:
+            jv = np.stack([np.interp(np.linspace(0, 1, F), np.linspace(0, 1, jv.shape[0]),
+                                     jv[:, k]) for k in range(jv.shape[1])], axis=1)
+        joint_vis = jv
+        rep['valid_mask'] = {'file': os.path.basename(a.valid_mask), 'joint_vis_th': a.joint_vis_th,
+                             'joints_untrusted': {nm: round(float((jv[:, i] < a.joint_vis_th).mean()), 3)
+                                                  for i, nm in enumerate(bv.get('joints', range(jv.shape[1])))}
+                             if 'joints' in bv else {}}
+
     good = ~bad_fixed
     if runs and not a.dry_run and good.sum() >= 2:
         frames = np.arange(F)
@@ -306,6 +329,19 @@ def main():
         new_root_t = rt                      # e) 已內插 + 低通（位移不再突跳）
         new_root_q = interp_quat(root_q_yaw[:, None, :], hold=False)[:, 0, :]   # root 走 slerp（yaw 線性混合天然平滑）；HOLD 會造成 169°/幀的突跳
         new_body_q = interp_quat(body_q)
+        if joint_vis is not None:
+            for j in range(new_body_q.shape[1]):
+                untrusted = joint_vis[:, j] < a.joint_vis_th
+                if not untrusted.any():
+                    continue
+                last = None
+                for f in range(F):
+                    if not untrusted[f]:
+                        last = f
+                        continue
+                    src = last if last is not None else (np.nonzero(~untrusted)[0][:1].tolist() or [0])[0]
+                    new_body_q[f, j] = new_body_q[src, j]
+            rep['per_joint_hold_frames'] = int(np.sum(np.any(joint_vis < a.joint_vis_th, axis=1)))
 
         # 殘餘跳變驗收
         post_rate = np.zeros(F)

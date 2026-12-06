@@ -1,0 +1,182 @@
+{
+  "window": "w303",
+  "reference": "red-gold floor-length gown, gold phoenix embroidery",
+  "versions": {
+    "v1": {
+      "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA_v1.mp4",
+      "frames": 124,
+      "det": 0.726,
+      "tier": "breach",
+      "pass": false,
+      "waist_red_median": 0.101,
+      "waist_skin_median": 0.82,
+      "waist_red_min_frame": 0.045,
+      "waist_skin_p75": 0.874,
+      "n_valid_frames": 6,
+      "invalid_frames": [],
+      "excluded_occlusion": [],
+      "per_frame": [
+        {
+          "waist_red": 0.049,
+          "waist_skin": 0.905,
+          "band_h_frac": 0.2526,
+          "band_w_frac": 0.1704,
+          "frame": 0
+        },
+        {
+          "waist_red": 0.045,
+          "waist_skin": 0.889,
+          "band_h_frac": 0.2435,
+          "band_w_frac": 0.125,
+          "frame": 25
+        },
+        {
+          "waist_red": 0.468,
+          "waist_skin": 0.361,
+          "band_h_frac": 0.2292,
+          "band_w_frac": 0.1525,
+          "frame": 49
+        },
+        {
+          "waist_red": 0.533,
+          "waist_skin": 0.269,
+          "band_h_frac": 0.2383,
+          "band_w_frac": 0.1436,
+          "frame": 74
+        },
+        {
+          "waist_red": 0.102,
+          "waist_skin": 0.812,
+          "band_h_frac": 0.2096,
+          "band_w_frac": 0.1421,
+          "frame": 98
+        },
+        {
+          "waist_red": 0.1,
+          "waist_skin": 0.828,
+          "band_h_frac": 0.194,
+          "band_w_frac": 0.1116,
+          "frame": 123
+        }
+      ]
+    },
+    "v2": {
+      "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA_v2.mp4",
+      "frames": 124,
+      "det": 0.887,
+      "tier": "soft (machine boundary; human visual PASS required)",
+      "pass": true,
+      "waist_red_median": 0.507,
+      "waist_skin_median": 0.301,
+      "waist_red_min_frame": 0.489,
+      "waist_skin_p75": 0.326,
+      "n_valid_frames": 6,
+      "invalid_frames": [],
+      "excluded_occlusion": [],
+      "per_frame": [
+        {
+          "waist_red": 0.489,
+          "waist_skin": 0.32,
+          "band_h_frac": 0.2604,
+          "band_w_frac": 0.1667,
+          "frame": 0
+        },
+        {
+          "waist_red": 0.652,
+          "waist_skin": 0.209,
+          "band_h_frac": 0.2526,
+          "band_w_frac": 0.1458,
+          "frame": 25
+        },
+        {
+          "waist_red": 0.49,
+          "waist_skin": 0.35,
+          "band_h_frac": 0.2227,
+          "band_w_frac": 0.1116,
+          "frame": 49
+        },
+        {
+          "waist_red": 0.532,
+          "waist_skin": 0.282,
+          "band_h_frac": 0.2253,
+          "band_w_frac": 0.154,
+          "frame": 74
+        },
+        {
+          "waist_red": 0.503,
+          "waist_skin": 0.328,
+          "band_h_frac": 0.2344,
+          "band_w_frac": 0.1436,
+          "frame": 98
+        },
+        {
+          "waist_red": 0.511,
+          "waist_skin": 0.27,
+          "band_h_frac": 0.1745,
+          "band_w_frac": 0.1004,
+          "frame": 123
+        }
+      ]
+    },
+    "new": {
+      "file": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA.mp4",
+      "frames": 124,
+      "det": 0.798,
+      "tier": "strict",
+      "pass": true,
+      "waist_red_median": 0.659,
+      "waist_skin_median": 0.23,
+      "waist_red_min_frame": 0.566,
+      "waist_skin_p75": 0.276,
+      "n_valid_frames": 6,
+      "invalid_frames": [],
+      "excluded_occlusion": [],
+      "per_frame": [
+        {
+          "waist_red": 0.611,
+          "waist_skin": 0.283,
+          "band_h_frac": 0.3099,
+          "band_w_frac": 0.1853,
+          "frame": 0
+        },
+        {
+          "waist_red": 0.746,
+          "waist_skin": 0.105,
+          "band_h_frac": 0.2513,
+          "band_w_frac": 0.1615,
+          "frame": 25
+        },
+        {
+          "waist_red": 0.697,
+          "waist_skin": 0.204,
+          "band_h_frac": 0.2448,
+          "band_w_frac": 0.1429,
+          "frame": 49
+        },
+        {
+          "waist_red": 0.621,
+          "waist_skin": 0.288,
+          "band_h_frac": 0.2552,
+          "band_w_frac": 0.1682,
+          "frame": 74
+        },
+        {
+          "waist_red": 0.566,
+          "waist_skin": 0.257,
+          "band_h_frac": 0.2448,
+          "band_w_frac": 0.1585,
+          "frame": 98
+        },
+        {
+          "waist_red": 0.928,
+          "waist_skin": 0.047,
+          "band_h_frac": 0.2357,
+          "band_w_frac": 0.1094,
+          "frame": 123
+        }
+      ]
+    }
+  },
+  "verdict": "修复成立 (strict)",
+  "verdict_reason": "new tier=strict red=0.659 skin=0.23 valid=6/6; v1=breach, v2=soft (machine boundary; human visual PASS required)"
+}

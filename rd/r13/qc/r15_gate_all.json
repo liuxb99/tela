@@ -1,0 +1,843 @@
+{
+ "gate": {
+  "version": "R15-G1G2G3",
+  "G1": {
+   "metric": "gen->guide pose median joint error (torso units)",
+   "median_max": 0.25,
+   "null_z_min": 2.0,
+   "role": "primary"
+  },
+  "G2": {
+   "metric": "camera-compensated motion energy gen vs clip",
+   "r_min": 0.35,
+   "null_z_min": 2.0,
+   "role": "necessary, not sufficient"
+  },
+  "G3": {
+   "metrics": [
+    "root travel ratio gen/clip",
+    "costume tier",
+    "ankle coverage"
+   ],
+   "role": "diagnostic only"
+  },
+  "not_gated": [
+   "clip-side pose",
+   "clip-side joint angle",
+   "root DTW",
+   "beat onset match"
+  ],
+  "not_gated_reason": "real pairings are not separable from gen(i)-vs-clip(j) controls; see R15_SYNC.md"
+ },
+ "nulls": {
+  "scheme": "8-frame block shuffle x30 on the compared series",
+  "seed": 1234,
+  "replicates": 30
+ },
+ "windows": [
+  {
+   "tag": "wA",
+   "win": "w301",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w301\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w301\\guide_shot301_wA.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w301\\tela_w301_wA.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.149,
+    "p95_torso": 0.3892,
+    "angle_median_deg": 20.153,
+    "null_median": 0.3356,
+    "null_z": 5.33,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.7903225806451613,
+    "det_guide": 0.5725806451612904,
+    "pass": true,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.4347,
+    "lag_frames": 2,
+    "n": 70,
+    "null": {
+     "mean": 0.029,
+     "std": 0.1389,
+     "z": 2.921,
+     "p": 0.0
+    },
+    "null_z": 2.921,
+    "screen_r": 0.4362,
+    "body_r": 0.3503,
+    "pass": true,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 1.9966,
+     "gen_path_torso": 0.9055,
+     "travel_ratio_gen_over_clip": 0.314,
+     "dtw_norm": 0.1528,
+     "n_usable_frames": 23,
+     "segments": 6
+    },
+    "footwork": {
+     "ankle_coverage": 0.09274193548387097,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "strict",
+     "pass": true,
+     "waist_red_median": 0.679,
+     "waist_skin_median": 0.127,
+     "waist_red_min_frame": 0.526,
+     "waist_skin_p75": 0.2,
+     "n_valid_frames": 6,
+     "invalid_frames": []
+    }
+   },
+   "verdicts": {
+    "g1": "PASS",
+    "g2": "PASS",
+    "g3": "diagnostic only",
+    "overall": "PASS",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 12.8
+  },
+  {
+   "tag": "wA",
+   "win": "w302",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w302\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w302\\guide_shot302_wA.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w302\\tela_w302_wA.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.1475,
+    "p95_torso": 0.6169,
+    "angle_median_deg": 45.8743,
+    "null_median": 0.49,
+    "null_z": 7.01,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.7338709677419355,
+    "det_guide": 0.3709677419354839,
+    "pass": true,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.1844,
+    "lag_frames": -7,
+    "n": 63,
+    "null": {
+     "mean": 0.0155,
+     "std": 0.1305,
+     "z": 1.294,
+     "p": 0.1333
+    },
+    "null_z": 1.294,
+    "screen_r": 0.1815,
+    "body_r": 0.2289,
+    "pass": false,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 2.6385,
+     "gen_path_torso": 0.1948,
+     "travel_ratio_gen_over_clip": 0.0369,
+     "dtw_norm": 0.2321,
+     "n_usable_frames": 17,
+     "segments": 6
+    },
+    "footwork": {
+     "ankle_coverage": 0.03629032258064516,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "strict",
+     "pass": true,
+     "waist_red_median": 0.705,
+     "waist_skin_median": 0.162,
+     "waist_red_min_frame": 0.49,
+     "waist_skin_p75": 0.204,
+     "n_valid_frames": 6,
+     "invalid_frames": []
+    }
+   },
+   "verdicts": {
+    "g1": "PASS",
+    "g2": "FAIL",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 13.2
+  },
+  {
+   "tag": "wA",
+   "win": "w303",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\guide_shot303_wA.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wA\\w303\\tela_w303_wA.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.2314,
+    "p95_torso": 0.8101,
+    "angle_median_deg": 24.5937,
+    "null_median": 0.4596,
+    "null_z": 7.39,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.8870967741935484,
+    "det_guide": 0.4274193548387097,
+    "pass": true,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.2766,
+    "lag_frames": -7,
+    "n": 76,
+    "null": {
+     "mean": -0.0132,
+     "std": 0.1465,
+     "z": 1.978,
+     "p": 0.0
+    },
+    "null_z": 1.978,
+    "screen_r": 0.2685,
+    "body_r": 0.1763,
+    "pass": false,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 19.7024,
+     "gen_path_torso": 1.4972,
+     "travel_ratio_gen_over_clip": 0.0695,
+     "dtw_norm": 0.9785,
+     "n_usable_frames": 48,
+     "segments": 2
+    },
+    "footwork": {
+     "ankle_coverage": 0.29435483870967744,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "soft (machine boundary; human visual PASS required)",
+     "pass": true,
+     "waist_red_median": 0.507,
+     "waist_skin_median": 0.301,
+     "waist_red_min_frame": 0.489,
+     "waist_skin_p75": 0.326,
+     "n_valid_frames": 6,
+     "invalid_frames": []
+    }
+   },
+   "verdicts": {
+    "g1": "PASS",
+    "g2": "FAIL",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 12.7
+  },
+  {
+   "tag": "wB",
+   "win": "w401",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w401\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w401\\guide_shot401_wB.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w401\\tela_w401_wB.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.1672,
+    "p95_torso": 0.7297,
+    "angle_median_deg": 14.0412,
+    "null_median": 0.3402,
+    "null_z": 4.69,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.8548387096774194,
+    "det_guide": 0.8467741935483871,
+    "pass": true,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.3195,
+    "lag_frames": 2,
+    "n": 71,
+    "null": {
+     "mean": 0.0341,
+     "std": 0.1489,
+     "z": 1.917,
+     "p": 0.0
+    },
+    "null_z": 1.917,
+    "screen_r": 0.3189,
+    "body_r": 0.3547,
+    "pass": false,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 3.3665,
+     "gen_path_torso": 1.3267,
+     "travel_ratio_gen_over_clip": 0.3789,
+     "dtw_norm": 0.3199,
+     "n_usable_frames": 40,
+     "segments": 3
+    },
+    "footwork": {
+     "ankle_coverage": 0.17338709677419356,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "soft (machine boundary; human visual PASS required)",
+     "pass": true,
+     "waist_red_median": 0.603,
+     "waist_skin_median": 0.283,
+     "waist_red_min_frame": 0.568,
+     "waist_skin_p75": 0.304,
+     "n_valid_frames": 6,
+     "invalid_frames": []
+    }
+   },
+   "verdicts": {
+    "g1": "PASS",
+    "g2": "FAIL",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 13.0
+  },
+  {
+   "tag": "wB",
+   "win": "w402",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\guide_shot402_wB.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w402\\tela_w402_wB.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.325,
+    "p95_torso": 0.8269,
+    "angle_median_deg": 49.3308,
+    "null_median": 0.3964,
+    "null_z": 1.87,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.8387096774193549,
+    "det_guide": 0.46774193548387094,
+    "pass": false,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.2411,
+    "lag_frames": 2,
+    "n": 52,
+    "null": {
+     "mean": -0.0077,
+     "std": 0.12,
+     "z": 2.074,
+     "p": 0.0333
+    },
+    "null_z": 2.074,
+    "screen_r": 0.2472,
+    "body_r": 0.1995,
+    "pass": false,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 0.7173,
+     "gen_path_torso": 0.0973,
+     "travel_ratio_gen_over_clip": 0.2713,
+     "dtw_norm": 0.2892,
+     "n_usable_frames": 16,
+     "segments": 8
+    },
+    "footwork": {
+     "ankle_coverage": 0.012096774193548387,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "soft (machine boundary; human visual PASS required)",
+     "pass": true,
+     "waist_red_median": 0.628,
+     "waist_skin_median": 0.255,
+     "waist_red_min_frame": 0.598,
+     "waist_skin_p75": 0.273,
+     "n_valid_frames": 6,
+     "invalid_frames": []
+    }
+   },
+   "verdicts": {
+    "g1": "FAIL",
+    "g2": "FAIL",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 13.2
+  },
+  {
+   "tag": "wB",
+   "win": "w403",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w403\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w403\\guide_shot403_wB.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wB\\w403\\tela_w403_wB.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.2045,
+    "p95_torso": 0.914,
+    "angle_median_deg": 25.1986,
+    "null_median": 0.3826,
+    "null_z": 6.89,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.9112903225806451,
+    "det_guide": 0.5887096774193549,
+    "pass": true,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.3432,
+    "lag_frames": -3,
+    "n": 50,
+    "null": {
+     "mean": -0.0075,
+     "std": 0.1203,
+     "z": 2.914,
+     "p": 0.0
+    },
+    "null_z": 2.914,
+    "screen_r": 0.3385,
+    "body_r": 0.2199,
+    "pass": false,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 3.3309,
+     "gen_path_torso": 2.0351,
+     "travel_ratio_gen_over_clip": 0.2793,
+     "dtw_norm": 0.2517,
+     "n_usable_frames": 29,
+     "segments": 6
+    },
+    "footwork": {
+     "ankle_coverage": 0.06854838709677419,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "soft (machine boundary; human visual PASS required)",
+     "pass": true,
+     "waist_red_median": 0.621,
+     "waist_skin_median": 0.254,
+     "waist_red_min_frame": 0.576,
+     "waist_skin_p75": 0.269,
+     "n_valid_frames": 6,
+     "invalid_frames": []
+    }
+   },
+   "verdicts": {
+    "g1": "PASS",
+    "g2": "FAIL",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 13.2
+  },
+  {
+   "tag": "wC",
+   "win": "w501",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w501\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w501\\guide_shot501_wC.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w501\\tela_w501_wC.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.2078,
+    "p95_torso": 1.086,
+    "angle_median_deg": 19.5769,
+    "null_median": 0.4556,
+    "null_z": 3.32,
+    "null_p": 0.0323,
+    "handedness": "raw",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.8709677419354839,
+    "det_guide": 0.7903225806451613,
+    "pass": true,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.2607,
+    "lag_frames": -2,
+    "n": 97,
+    "null": {
+     "mean": -0.0118,
+     "std": 0.1124,
+     "z": 2.425,
+     "p": 0.0333
+    },
+    "null_z": 2.425,
+    "screen_r": 0.268,
+    "body_r": 0.0867,
+    "pass": false,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 10.2117,
+     "gen_path_torso": 0.345,
+     "travel_ratio_gen_over_clip": 0.0642,
+     "dtw_norm": 0.716,
+     "n_usable_frames": 34,
+     "segments": 2
+    },
+    "footwork": {
+     "ankle_coverage": 0.028225806451612902,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "soft (machine boundary; human visual PASS required)",
+     "pass": true,
+     "waist_red_median": 0.595,
+     "waist_skin_median": 0.296,
+     "waist_red_min_frame": 0.525,
+     "waist_skin_p75": 0.3,
+     "n_valid_frames": 5,
+     "invalid_frames": [
+      {
+       "frame": 98,
+       "reason": "single-frame occlusion (arm/veil across the midriff band)",
+       "waist_red": 0.394,
+       "waist_skin": 0.38
+      }
+     ]
+    }
+   },
+   "verdicts": {
+    "g1": "PASS",
+    "g2": "FAIL",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 14.0
+  },
+  {
+   "tag": "wC",
+   "win": "w502",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\guide_shot502_wC.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w502\\tela_w502_wC.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.2044,
+    "p95_torso": 0.3099,
+    "angle_median_deg": 22.1217,
+    "null_median": 0.2579,
+    "null_z": 1.58,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.7258064516129032,
+    "det_guide": 0.5080645161290323,
+    "pass": false,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.6731,
+    "lag_frames": 5,
+    "n": 32,
+    "null": {
+     "mean": 0.0362,
+     "std": 0.2087,
+     "z": 3.051,
+     "p": 0.0
+    },
+    "null_z": 3.051,
+    "screen_r": 0.6778,
+    "body_r": 0.2987,
+    "pass": true,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 9.213,
+     "gen_path_torso": 0.8377,
+     "travel_ratio_gen_over_clip": 0.0779,
+     "dtw_norm": 1.1628,
+     "n_usable_frames": 32,
+     "segments": 3
+    },
+    "footwork": {
+     "ankle_coverage": 0.05241935483870967,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "soft (machine boundary; human visual PASS required)",
+     "pass": true,
+     "waist_red_median": 0.611,
+     "waist_skin_median": 0.284,
+     "waist_red_min_frame": 0.601,
+     "waist_skin_p75": 0.285,
+     "n_valid_frames": 6,
+     "invalid_frames": []
+    }
+   },
+   "verdicts": {
+    "g1": "FAIL",
+    "g2": "PASS",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 13.4
+  },
+  {
+   "tag": "wC",
+   "win": "w503",
+   "files": {
+    "clip": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w503\\clip.mp4",
+    "guide": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w503\\guide_shot503_wC.mp4",
+    "gen": "D:\\AI-Design\\tela-native\\rd\\r14\\windows\\wC\\w503\\tela_w503_wC.mp4"
+   },
+   "g1": {
+    "status": "ok",
+    "median_torso": 0.1696,
+    "p95_torso": 0.4908,
+    "angle_median_deg": 15.4702,
+    "null_median": 0.2371,
+    "null_z": 3.22,
+    "null_p": 0.0323,
+    "handedness": "swapped",
+    "n_frames": null,
+    "frames_gen": 124,
+    "frames_guide": 124,
+    "det_gen": 0.8790322580645161,
+    "det_guide": 0.9112903225806451,
+    "pass": true,
+    "thresholds": {
+     "median_torso_max": 0.25,
+     "null_z_min": 2.0
+    }
+   },
+   "g2": {
+    "status": "ok",
+    "metric": "camera-compensated motion energy",
+    "r": 0.3055,
+    "lag_frames": 2,
+    "n": 68,
+    "null": {
+     "mean": -0.0197,
+     "std": 0.1168,
+     "z": 2.785,
+     "p": 0.0
+    },
+    "null_z": 2.785,
+    "screen_r": 0.3056,
+    "body_r": 0.6696,
+    "pass": false,
+    "thresholds": {
+     "r_min": 0.35,
+     "null_z_min": 2.0
+    }
+   },
+   "g3": {
+    "root": {
+     "clip_path_torso": 2.612,
+     "gen_path_torso": 0.4248,
+     "travel_ratio_gen_over_clip": 0.1046,
+     "dtw_norm": 0.648,
+     "n_usable_frames": 21,
+     "segments": 3
+    },
+    "footwork": {
+     "ankle_coverage": 0.012096774193548387,
+     "clip_step_events": 0,
+     "gen_step_events": 0
+    },
+    "costume": {
+     "tier": "soft (machine boundary; human visual PASS required)",
+     "pass": true,
+     "waist_red_median": 0.591,
+     "waist_skin_median": 0.307,
+     "waist_red_min_frame": 0.572,
+     "waist_skin_p75": 0.314,
+     "n_valid_frames": 5,
+     "invalid_frames": [
+      {
+       "frame": 98,
+       "reason": "band-on-background (red+skin<0.50)",
+       "waist_red": 0.0,
+       "waist_skin": 0.0
+      }
+     ]
+    }
+   },
+   "verdicts": {
+    "g1": "PASS",
+    "g2": "FAIL",
+    "g3": "diagnostic only",
+    "overall": "FAIL",
+    "note": "G1 is the primary evidence (gen vs guide, same world frame). G2 is necessary but NOT sufficient. G3 is diagnostic only. Clip-side pose/angle/root-DTW/beat are deliberately not gated: they do not separate real pairings from gen(i)-vs-clip(j) controls."
+   },
+   "frames": {
+    "clip": 124,
+    "gen": 124
+   },
+   "elapsed_s": 13.7
+  }
+ ],
+ "summary": {
+  "n_windows": 9,
+  "g1_pass": 7,
+  "g2_pass": 2,
+  "overall_pass": 1,
+  "verdict": "FAIL"
+ }
+}

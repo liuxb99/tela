@@ -1,9 +1,18 @@
 # -*- coding: utf-8 -*-
-"""mvpipe.py -- R07 单一入口：舞蹈窗口 MV 产线（doctor / run / assemble / qc / all）。
+"""mvpipe.py -- R15 单一入口：舞蹈窗口 MV 产线（guide / run / assemble / qc / all）。
 
 设计原则
   * 纯 CLI 薄封装：不 import r14_window_batch.py / mv_assemble_windows.py / qc 脚本的内部函数，
     一律用 subprocess 调用，各脚本仍可独立演进。
+  * 角色配置全部来自 rd/mvpipe/profiles/<name>.json（sheet / costume_anchor / prompt /
+    prompt_neg / seed 策略 / 几何 / source / guide backend / 舞蹈段落）；本文件不含任何
+    角色专属字符串。默认 profile = profiles/ 下唯一 *.json（当前 baosi_r14），R11 加第二
+    角色后必须用 --profile 指定。
+  * guide backend 两种：
+      mannequin  Blender 程序化刚性人体（rd/mocap/r14_mannequin_guide.py），不依赖 GLB
+                 skinning，是 R15 fast mode（workbench 需 GPU；纯 CPU 用 --engine cycles）。
+      glb        正式 GLB 蒙皮：先过 glb_validate.py（skins/joints>=20/JOINTS_0+WEIGHTS_0），
+                 当前盘上没有可用 rig 且渲染器待接，所以只做校验 + 明确 gate，不静默退化。
   * 只写 rd/mvpipe/ 下的运行产物（runs/<tag>/：日志、windows_build.json、报告/清单副本）；
     成片默认写到 rd/r14/mv_<tag>.mp4（Lead 指定的交付路径），其余既有文件一律只读。
   * 失败保留已完成阶段：run 直接调用 r14_window_batch.py（它把每窗 5 阶段 flag 写在
@@ -11,23 +20,26 @@
   * --json 输出机器可读摘要（stdout 只有一个 JSON；子进程输出转 stderr）。
 
 子命令
-  doctor    环境自检：python/blender/ffmpeg/ffprobe/gvhmr/h3 serve/GPU 锁/角色图/manifest
-  run       按 t0 起连续窗口调用 r14_window_batch.py（每窗 124f@24fps/1344x768/cfg1.0/steps6）
+  doctor    环境自检：python/blender/ffmpeg/ffprobe/gvhmr/h3 serve/GPU 锁/guide backend/manifest
+  guide     生成 guide（--backend mannequin 现场渲染；--backend glb 校验后 gate），写 guide manifest
+  run       按 t0 起连续窗口调用 r14_window_batch.py；可用 --guide-dir 注入外部已渲染 guide
   assemble  读 windows state，拼窗口 + 原片音轨（mv_assemble_windows.py）+ 21 项 verify
   qc        调用 tag 对应的 QC harness（当前 r04_w04_qc.py 支持 --mode windows），打印报告路径
   all       run -> assemble -> qc 一条龙
 
 用法示例
   python mvpipe.py doctor
-  python mvpipe.py run --source D:/AI-Design/mp4/oda/repro-spider-20261119/source.mp4 \
-      --sheet r11/shots/01_job-1795756465806436/ref.jpg --t0 89.0 --windows 3 --tag w04
+  python mvpipe.py guide --motion r14/windows/wA/w301/motion.json --tag probe_301 --engine cycles
+  python mvpipe.py guide --backend glb --glb h3d/output/baosi_hull3.glb
+  python mvpipe.py run --t0 89.0 --windows 3 --tag w04
+  python mvpipe.py run --backend glb --guide-dir mvpipe/runs/guides_w04 --tag w04
   python mvpipe.py assemble --tag w04 --out r14/mv_w04.mp4
   python mvpipe.py qc --tag w04
-  python mvpipe.py all --source <source.mp4> --sheet <sheet.jpg> --t0 89.0 --windows 3 --tag w04
+  python mvpipe.py all --t0 89.0 --windows 3 --tag w04
   python mvpipe.py doctor --json
 
-退出码：0 成功（qc 无渲染可跑时也算 SKIP/成功），2 任一阶段失败（doctor 有 FAIL / run 失败 /
-assemble 缺 clip 或 verify FAIL / qc 失败）。
+退出码：0 成功（qc 无渲染可跑时也算 SKIP/成功），2 任一阶段失败（doctor 有 FAIL / guide
+失败或 gate / run 失败 / assemble 缺 clip 或 verify FAIL / qc 失败）。
 """
 from __future__ import annotations
 
@@ -44,6 +56,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guide_backends as gb  # noqa: E402  （同目录自有模块，仅标准库）
+
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
@@ -59,8 +74,12 @@ ASSEMBLE = RD / "r13" / "mv" / "mv_assemble_windows.py"
 QC_DIR = RD / "r13" / "qc"
 SCHED = RD / "gpu_sched" / "sched.py"
 MANIFEST = RD / "r11" / "manifest.json"
-SHEET_DEFAULT = RD / "r11" / "shots" / "01_job-1795756465806436" / "ref.jpg"
-SRC_DEFAULT = Path(r"D:\AI-Design\mp4\oda\repro-spider-20261119\source.mp4")
+MOCAP = RD / "mocap"
+PROFILES = MV / "profiles"
+MANNEQUIN = MOCAP / "r14_mannequin_guide.py"
+GLB_RENDER = MV / "glb_guide_render.py"
+RIG_BLEND = MOCAP / "r09" / "rigged_fast.blend"
+GUIDE_RUNS = RUNS / "guide"
 SERVE = "http://127.0.0.1:8765"
 WINDOWS_ROOT = RD / "r14" / "windows"
 STATE_DIR = RD / "r14"
@@ -340,22 +359,84 @@ def cmd_doctor(args) -> tuple[int, dict]:
     else:
         add("GPU 锁 (gpu_sched)", False, "不存在 %s" % SCHED, "恢复 gpu_sched/sched.py")
 
-    # 9. 角色设定图 / source / manifest / 工具
-    add("角色设定图 (sheet)", SHEET_DEFAULT.exists(),
-        str(SHEET_DEFAULT) + ("" if SHEET_DEFAULT.exists() else "（不存在）"),
-        "把三视图角色图放到该路径，或 run 时用 --sheet 指定（注意 r14_window_batch 目前硬编码此图）")
-    src_ok = SRC_DEFAULT.exists()
-    src_detail = str(SRC_DEFAULT)
-    if src_ok:
+    # 9. profile（角色配置）+ 其路径 + guide backend
+    rt = None
+    try:
+        rt = gb.profile_runtime(getattr(args, "profile", None))
+        info["profile"] = {"name": rt["name"], "path": str(rt["profile_path"])}
+        miss = [k for k, p in (("sheet", rt["sheet"]), ("source", rt["source"]),
+                               ("costume_anchor", rt["costume_anchor"])) if p is not None and not p.exists()]
+        add("profile (角色配置)", not miss,
+            "%s -> %s" % (rt["profile_path"], rt["name"]) +
+            ("；缺文件: %s" % ", ".join(miss) if miss else
+             ("；sheet/source 齐全；anchor=null（允许）" if rt["costume_anchor"] is None
+              else "；sheet/source/anchor 齐全")),
+            "修 profile 里的路径，或把文件放回 rd/ 对应位置；R11 多角色用 --profile 指定")
+    except Exception as e:  # noqa: BLE001
+        msg = "%s" % e
+        if "profiles/ 下有" in msg and "必须用 --profile" in msg:
+            # R11 多角色：默认解析本来就该报歧义，不算 doctor FAIL；给 --profile 可细查
+            names = ", ".join(p.stem for p in sorted(gb.PROFILES.glob("*.json"))) \
+                if gb.PROFILES.exists() else ""
+            add("profile (角色配置)", True,
+                "%s（多角色为 R11 正常状态；可选: %s）" % (msg, names or "无"),
+                "doctor --profile <name> 可检查某个角色；profile --check <name> 看字段级结果")
+        else:
+            add("profile (角色配置)", False, msg,
+                "创建 rd/mvpipe/profiles/<name>.json（参考 baosi_r14.json）")
+
+    if rt is not None:
+        add("sheet (profile)", rt["sheet"].exists(), str(rt["sheet"]),
+            "把三视图角色图放到 profile.sheet 指定路径")
+        anchor_ok = rt["costume_anchor"] is None or rt["costume_anchor"].exists()
+        add("costume anchor (profile)", anchor_ok,
+            ("null（允许：无 anchor 时只传 sheet）" if rt["costume_anchor"] is None
+             else "%s%s" % (rt["costume_anchor"], "" if anchor_ok else "（不存在；tela 会少一张服装参考）")),
+            "把服装锚点图放到 profile.costume_anchor，或写 null（可选；R14 正式任务用了它）")
+
+        src_ok = rt["source"].exists()
+        src_detail = str(rt["source"])
+        if src_ok:
+            try:
+                p = probe_video(rt["source"])
+                src_detail += " -> %sx%s, %sf, %.3fs, audio=%s" % (
+                    p["w"], p["h"], p["frames"], p["dur"], p["has_audio"])
+                src_ok = bool(p["frames"]) and p["has_audio"]
+            except Exception as e:  # noqa: BLE001
+                src_ok, src_detail = False, "%s 探测失败: %s" % (rt["source"], e)
+        else:
+            src_detail += "（不存在）"
+        add("source.mp4 (profile)", src_ok, src_detail,
+            "确认原版 MV 路径；run/assemble 可用 --source 覆盖")
+
+        # guide backend: mannequin（fast mode，不依赖 GLB skinning）
+        man = rt["guide"]["mannequin"]
+        man_ok = (which("blender", BLENDER_DEFAULT) is not None and man["script"].exists()
+                  and man["rig_blend"].exists())
+        man_detail = "blender=%s; 脚本=%s; rig=%s; %df@%s" % (
+            which("blender", BLENDER_DEFAULT) or "缺", man["script"].name,
+            man["rig_blend"].name, rt["frames"], man["engine"])
+        add("guide backend: mannequin", man_ok, man_detail,
+            "安装 Blender 5.2 / 恢复 r14_mannequin_guide.py 与 r09/rigged_fast.blend")
+
+        # guide backend: glb（validator 可用 + 盘上候选统计；渲染器待接）
         try:
-            p = probe_video(SRC_DEFAULT)
-            src_detail += " -> %sx%s, %sf, %.3fs, audio=%s" % (p["w"], p["h"], p["frames"], p["dur"], p["has_audio"])
-            src_ok = bool(p["frames"]) and p["has_audio"]
+            rows = gb.scan_glbs(rt)
+            n_ok = sum(1 for r in rows if r.get("ok"))
+            best = next((r for r in rows if r.get("ok")), None)
+            detail = ("validator 可用；扫描 %d 个 GLB，已绑定 %d 个" % (len(rows), n_ok))
+            if best:
+                detail += "（最佳: %s joints=%s）" % (Path(best["path"]).name, best.get("joints"))
+            detail += "；渲染器 in=%s（未接时 --backend glb 会 gate）" % (
+                rt["guide"]["glb"].get("renderer") or "未配置")
+            add("guide backend: glb", True, detail,
+                "R06/R07 接入正式 GLB 蒙皮渲染器后，把 profile.guide.glb.renderer 指向它；"
+                "未绑定 GLB 会被 glb_validate 拒绝")
+            info["glb_scan"] = {"scanned": len(rows), "rigged": n_ok,
+                                "best": best["path"] if best else None}
         except Exception as e:  # noqa: BLE001
-            src_ok, src_detail = False, "%s 探测失败: %s" % (SRC_DEFAULT, e)
-    else:
-        src_detail += "（不存在）"
-    add("原片 source.mp4", src_ok, src_detail, "确认原版 MV 路径；run/assemble 可用 --source 覆盖")
+            add("guide backend: glb", False, "validator 不可用: %s" % e,
+                "恢复 rd/mvpipe/glb_validate.py")
 
     man_ok, man_detail = False, str(MANIFEST)
     try:
@@ -402,17 +483,87 @@ def _batch_hardcoded() -> tuple[Path | None, Path | None]:
     try:
         txt = BATCH.read_text(encoding="utf-8", errors="replace")
     except Exception:  # noqa: BLE001
-        return SRC_DEFAULT, SHEET_DEFAULT
+        return None, None
     src = re.search(r"^SRC\s*=\s*pathlib\.Path\(\s*r?['\"]([^'\"]+)['\"]", txt, re.M)
     sheet = re.search(r"^SHEET\s*=\s*str\(\s*RD\s*/\s*['\"]([^'\"]+)['\"]", txt, re.M)
-    return (Path(src.group(1)) if src else SRC_DEFAULT,
-            (RD / sheet.group(1)) if sheet else SHEET_DEFAULT)
+    return (Path(src.group(1)) if src else None,
+            (RD / sheet.group(1)) if sheet else None)
+
+
+def _probe_guide(path: Path, frames: int) -> dict:
+    p = gb.probe_media(path, count_frames=True)
+    if p["frames"] != frames:
+        raise RuntimeError("guide 帧数不符: %s -> %d 帧（要求 %d）" % (path, p["frames"], frames))
+    if p["w"] != WIDTH or p["h"] != HEIGHT:
+        raise RuntimeError("guide 分辨率不符: %s -> %dx%d（要求 %dx%d）"
+                           % (path, p["w"], p["h"], WIDTH, HEIGHT))
+    if abs(p["fps"] - FPS) > 0.01:
+        raise RuntimeError("guide 帧率不符: %s -> %.3f（要求 %.0f）" % (path, p["fps"], FPS))
+    return p
+
+
+def _select_guides(guide_dir: Path, tag: str, start_idx: int, nwin: int, frames: int) -> list[dict]:
+    """预检 --guide-dir：每窗一个 guide mp4，帧数/分辨率/帧率必须精确匹配。"""
+    if not guide_dir.exists():
+        raise RuntimeError("--guide-dir 不存在: %s" % guide_dir)
+    files: list[dict] = []
+    missing: list[str] = []
+    for i in range(nwin):
+        idx = start_idx + i
+        cands = [guide_dir / ("guide_shot%02d_%s.mp4" % (idx, tag)),
+                 guide_dir / ("guide_shot%02d.mp4" % idx),
+                 guide_dir / ("w%03d.mp4" % idx)]
+        found = next((c for c in cands if c.exists()), None)
+        if found is None:
+            wild = sorted(guide_dir.glob("*%03d*.mp4" % idx)) or sorted(guide_dir.glob("*%02d*.mp4" % idx))
+            if len(wild) == 1:
+                found = wild[0]
+        if found is None:
+            missing.append("guide_shot%02d_%s.mp4" % (idx, tag))
+            continue
+        files.append({"idx": idx, "path": found, "probe": _probe_guide(found, frames)})
+    if missing:
+        raise RuntimeError("--guide-dir 缺 %d/%d 段 guide：%s\n  目录: %s"
+                           % (len(missing), nwin, ", ".join(missing), guide_dir))
+    return files
+
+
+def _inject_guides(files: list[dict], tag: str, start_idx: int) -> list[dict]:
+    """把外部 guide 放到 batch 期望路径 OUTROOT/<tag>/wNNN/guide_shot<idx:02d>_<tag>.mp4。
+
+    目标已存在且 hash 不同 => 拒绝覆盖（保护 r14 冻结产物）；相同则跳过复制。
+    """
+    rows: list[dict] = []
+    for f in files:
+        wname = "w%03d" % f["idx"]
+        dest_dir = WINDOWS_ROOT / tag / wname
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = dest_dir / ("guide_shot%02d_%s.mp4" % (f["idx"], tag))
+        src = f["path"]
+        sha = gb.sha256_file(src)
+        copied = False
+        if dest.exists():
+            if gb.sha256_file(dest) != sha:
+                raise RuntimeError("目标已存在不同内容的 guide，拒绝覆盖（r14 冻结产物）: %s" % dest)
+        else:
+            shutil.copy2(src, dest)
+            copied = True
+        rows.append({"idx": f["idx"], "src": str(src), "dest": str(dest),
+                     "src_sha256": sha, "dest_sha256": gb.sha256_file(dest),
+                     "size": dest.stat().st_size, "copied": copied, "probe": f["probe"]})
+    return rows
 
 
 def cmd_run(args) -> tuple[int, dict]:
     tag = args.tag
-    source = Path(args.source).resolve() if args.source else SRC_DEFAULT
-    sheet = Path(args.sheet).resolve() if args.sheet else SHEET_DEFAULT
+    rt = gb.profile_runtime(getattr(args, "profile", None))
+    backend = getattr(args, "backend", None) or rt["guide"]["default_backend"]
+    guide_dir_arg = getattr(args, "guide_dir", None)
+    guide_dir = Path(guide_dir_arg) if guide_dir_arg else None
+    if guide_dir is not None and not guide_dir.is_absolute():
+        guide_dir = RD / guide_dir
+    source = Path(args.source).resolve() if args.source else rt["source"]
+    sheet = Path(args.sheet).resolve() if args.sheet else rt["sheet"]
     if not source.exists():
         raise RuntimeError("--source 不存在: %s" % source)
     if not sheet.exists():
@@ -422,7 +573,16 @@ def cmd_run(args) -> tuple[int, dict]:
     if not BATCH.exists():
         raise RuntimeError("找不到 %s" % BATCH)
 
-    hard_src, hard_sheet = _batch_hardcoded()
+    # R15: r14_window_batch.py 已接受 --profile（source/sheet/anchor/prompt/geometry/seed 全部来自 profile），
+    # 所以有 profile 时不再需要拦「硬编码」；没有 profile 时仍按旧规则早失败。
+    _batch_has_profile = "--profile" in BATCH.read_text(encoding="utf-8", errors="replace")
+    _profile_arg = None
+    if _batch_has_profile and getattr(args, "profile", None):
+        _profile_arg = str(rt["profile_path"])
+    if _profile_arg is None:
+        hard_src, hard_sheet = _batch_hardcoded()
+    else:
+        hard_src, hard_sheet = None, None
     if hard_src and source.resolve() != hard_src.resolve():
         raise RuntimeError(
             "r14_window_batch.py 目前把原片硬编码为 %s（不接受 --source），"
@@ -433,6 +593,15 @@ def cmd_run(args) -> tuple[int, dict]:
             "r14_window_batch.py 目前把角色图硬编码为 %s（不接受 --sheet），无法改用 %s。\n"
             "  处理：把三视图放到该路径后再跑，或先给 mocap/r14_window_batch.py 加 --sheet 参数。"
             % (hard_sheet, sheet))
+
+    if backend not in ("mannequin", "glb"):
+        raise RuntimeError("--backend 只支持 mannequin|glb（收到 %r）" % backend)
+    if backend == "glb" and guide_dir is None:
+        raise RuntimeError(
+            "backend=glb 需要 --guide-dir：mvpipe 目前只接 mannequin 现场渲染器；GLB 蒙皮渲染器\n"
+            "  （r13_guide_render.py 是已知损坏的旧路径）R06/R07 待接。\n"
+            "  处理：① --backend mannequin 现场渲染；或 ② 把别处渲染好的 guide mp4 放进一个目录，\n"
+            "  用 --backend glb --guide-dir <dir> 注入（仍用原片音轨 + 同一套 assemble/verify）。")
 
     frames = int(args.frames)
     st_prev = None
@@ -464,32 +633,68 @@ def cmd_run(args) -> tuple[int, dict]:
     except Exception:  # noqa: BLE001
         src_probe = {}
 
+    # 外部 guide 预检（在渲染任何东西之前失败，避免白跑）
+    guide_files: list[dict] = []
+    if guide_dir is not None:
+        guide_files = _select_guides(guide_dir, tag, start_idx, nwin, frames)
+
     run_dir = RUNS / tag
     run_dir.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d_%H%M%S")
     log_path = run_dir / ("run_%s.log" % stamp)
 
-    cmd = [str(PY), str(BATCH), "--times", ",".join("%.6f" % t for t in times),
-           "--tag", tag, "--start-idx", str(start_idx),
-           "--frames", str(frames), "--size", args.size,
-           "--out-dir", "r14/windows",
-           "--from-stage", args.from_stage, "--until-stage", args.until_stage]
+    base_cmd = [str(PY), str(BATCH), "--times", ",".join("%.6f" % t for t in times),
+                "--tag", tag, "--start-idx", str(start_idx),
+                "--frames", str(frames), "--size", args.size,
+                "--out-dir", "r14/windows"]
+    if _profile_arg:
+        base_cmd += ["--profile", _profile_arg]
     if args.no_lock:
-        cmd.append("--no-lock")
+        base_cmd.append("--no-lock")
     if args.dry_run:
-        cmd.append("--dry-run")
+        base_cmd.append("--dry-run")
 
     out("== mvpipe run: tag=%s t0=%.6f windows=%d ==" % (tag, t0v, nwin))
     out("窗口 t: %s" % ", ".join("%.6f" % t for t in times))
-    out("start-idx=%d  from=%s until=%s%s" % (start_idx, args.from_stage, args.until_stage,
-                                              "  (dry-run)" if args.dry_run else ""))
+    out("profile=%s  backend=%s  start-idx=%d  from=%s until=%s%s"
+        % (rt["name"], backend, start_idx, args.from_stage, args.until_stage,
+           "  (dry-run)" if args.dry_run else ""))
+    if guide_dir is not None:
+        out("guide-dir=%s（%d 段外部 guide%s）"
+            % (guide_dir, len(guide_files),
+               "；两段式 json -> 注入 -> tela" if args.from_stage == "cut" else "；续跑，不再注入"))
     out("log: %s" % log_path)
     t0 = time.time()
-    rc, text = run_capture(cmd, cwd=RD, timeout=float(args.timeout), log_path=log_path)
+    texts: list[str] = []
+    injection: list[dict] = []
+    rc, text = 0, ""
+
+    if guide_dir is not None and args.from_stage == "cut" and not args.dry_run:
+        phase1 = list(base_cmd) + ["--from-stage", "cut", "--until-stage", "json"]
+        rc, text = run_capture(phase1, cwd=RD, timeout=float(args.timeout), log_path=log_path)
+        texts.append(text)
+        if rc == 0:
+            injection = _inject_guides(guide_files, tag, start_idx)
+            write_json(run_dir / "guide_injection.json",
+                       {"tag": tag, "backend": backend, "guide_dir": str(guide_dir),
+                        "profile": rt["name"], "injected": injection,
+                        "utc": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            phase2 = list(base_cmd) + ["--from-stage", "tela", "--until-stage", args.until_stage]
+            log2 = run_dir / ("run_%s_inject.log" % stamp)
+            rc, text2 = run_capture(phase2, cwd=RD, timeout=float(args.timeout), log_path=log2)
+            texts.append(text2)
+    else:
+        cmd = list(base_cmd) + ["--from-stage", args.from_stage, "--until-stage", args.until_stage]
+        rc, text = run_capture(cmd, cwd=RD, timeout=float(args.timeout), log_path=log_path)
+        texts.append(text)
     wall = round(time.time() - t0, 1)
+    text = "\n".join(x for x in texts if x)
 
     result: dict = {"cmd": "run", "ok": rc == 0, "tag": tag, "times": times,
                     "start_idx": start_idx, "exit_code": rc, "wall_s": wall,
+                    "profile": rt["name"], "backend": backend,
+                    "guide_dir": str(guide_dir) if guide_dir else None,
+                    "guide_injection": injection,
                     "log": str(log_path), "windows": [], "source": str(source)}
     if rc != 0:
         # 保留已完成阶段，给出续跑命令
@@ -561,6 +766,340 @@ def cmd_run(args) -> tuple[int, dict]:
         out("OK  run 完成，用时 %.1fs；state=%s" % (wall, state_path(tag)))
         if any(not w.get("tela") for w in result["windows"]):
             out("注意：有窗口没有 tela 输出（看 log 或 state 的 errors），assemble 会报缺 clip。")
+
+    # 运行清单：记录 backend/profile/guide 注入（含 sha256），便于 R15 复盘
+    run_manifest = run_dir / ("run_%s.json" % stamp)
+    write_json(run_manifest, {
+        "tag": tag, "profile": rt["name"], "profile_path": str(rt["profile_path"]),
+        "backend": backend,
+        "guide_dir": str(guide_dir) if guide_dir else None,
+        "guide_injection": injection,
+        "times": times, "start_idx": start_idx, "frames": frames, "size": args.size,
+        "from_stage": args.from_stage, "until_stage": args.until_stage,
+        "wall_s": wall, "utc": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "windows": [{k: w.get(k) for k in ("name", "idx", "t", "stages", "mocap_s", "tela_s", "tela")}
+                    for w in result["windows"]],
+    })
+    result["run_manifest"] = str(run_manifest)
+    return RC_OK, result
+
+
+# ------------------------------------------------------------------ guide
+def _cmd_guide_glb(args, rt: dict, result: dict) -> tuple[int, dict]:
+    """glb backend：先校验；未绑定 -> 明确拒绝；已绑定 -> 调 glb_guide_render.py 真渲染。"""
+    try:
+        w, h = [int(x) for x in str(result["res"]).lower().split("x")]
+    except Exception:  # noqa: BLE001
+        w, h = WIDTH, HEIGHT
+    rows: list[dict] = []
+    explicit = getattr(args, "glb", None)
+    if explicit:
+        glb_path = Path(explicit)
+        if not glb_path.is_absolute():
+            glb_path = RD / glb_path
+        if not glb_path.exists():
+            raise RuntimeError("--glb 不存在: %s" % glb_path)
+        val = gb.validate_glb(glb_path, rt)
+    else:
+        rows = gb.scan_glbs(rt)
+        candidates = [r for r in rows if r.get("ok")]
+        if candidates:
+            val = candidates[0]
+        elif rows:
+            val = rows[0]
+        else:
+            raise RuntimeError("候选目录没有 .glb：%s" % ", ".join(str(d) for d in rt["guide"]["glb"]["candidate_dirs"]))
+    result.update({"glb": val.get("path"), "validation": val, "scanned": len(rows)})
+
+    if not JSON_MODE:
+        out("== mvpipe guide: backend=glb profile=%s ==" % rt["name"])
+        out("glb: %s" % val.get("path"))
+        out("校验: %s  skins=%s joints=%s skinned_meshes=%s animations=%s"
+            % ("PASS" if val.get("ok") else "FAIL", val.get("skins"), val.get("joints"),
+               val.get("skinned_meshes"), val.get("animations")))
+        for r in val.get("reasons") or []:
+            out("  - %s" % r)
+        if rows and not explicit:
+            out("候选目录共 %d 个 GLB，已绑定 %d 个" % (len(rows), sum(1 for r in rows if r.get("ok"))))
+
+    if not val.get("ok"):
+        result.update({"ok": False, "error_code": "glb_validation_failed",
+                       "error": "GLB 未绑定（skins/关节/蒙皮权重不足），不能作为正式 guide 来源"})
+        if not JSON_MODE:
+            err("")
+            err("[mvpipe][guide] FAIL: 该 GLB 未通过 rig 校验，拒绝进入 glb backend。")
+            err("  快速替代: --backend mannequin（同样 124f/1344x768/24fps，不依赖 GLB skinning）")
+            if explicit:
+                err("  可先看: python mvpipe/glb_validate.py %s" % explicit)
+        return RC_FAIL, result
+
+    # 校验通过：有配置渲染器就真的渲染；否则保留 gate 并给出明确原因
+    renderer_val = rt["guide"]["glb"].get("renderer")
+    renderer = Path(renderer_val) if renderer_val else GLB_RENDER
+    if not renderer.is_absolute():
+        renderer = RD / renderer
+    if not renderer.exists():
+        result.update({"ok": False, "error_code": "glb_renderer_not_attached",
+                       "error": "GLB rig 校验通过，但 GLB 蒙皮渲染器尚未配置/存在: %s" % renderer})
+        if not JSON_MODE:
+            err("")
+            err("[mvpipe][guide] GATE: GLB rig 校验通过（skins=%s joints=%s skinned=%s），"
+                "但渲染器不存在: %s" % (val.get("skins"), val.get("joints"),
+                                     val.get("skinned_meshes"), renderer))
+            err("  处理: 把 profile.guide.glb.renderer 指向 glb_guide_render.py，"
+                "或恢复 mvpipe/glb_guide_render.py")
+            err("  当前可用: --backend mannequin（fast mode），或 --guide-dir 注入外部已渲染 guide。")
+        return RC_FAIL, result
+
+    if not args.motion:
+        raise RuntimeError("--backend glb 需要 --motion <motion.json>（GLB 渲染器需要动作数据）")
+    motion = Path(args.motion)
+    if not motion.is_absolute():
+        motion = RD / motion
+    if not motion.exists():
+        raise RuntimeError("--motion 不存在: %s" % motion)
+
+    idx = args.shot
+    if idx is None:
+        m = re.search(r"(?:^|[\\/])w(\d+)|shot_?(\d+)", str(motion))
+        if not m:
+            raise RuntimeError("无法从 --motion 路径推断窗口编号，请给 --shot")
+        idx = int(next(g for g in m.groups() if g))
+    tag = args.tag or "glb"
+    out_arg = args.out or ("mvpipe/runs/guide/" + tag)
+    out_dir = Path(out_arg)
+    if not out_dir.is_absolute():
+        out_dir = RD / out_dir
+    try:
+        rel_out = out_dir.resolve().relative_to(RD.resolve()).as_posix()
+    except ValueError as e:
+        raise RuntimeError("--out 必须在 rd 内（相对路径以 rd 为根）: %s" % out_dir) from e
+    mode = getattr(args, "mode", None) or "retarget"
+    samples = int(getattr(args, "samples", None) or rt["guide"]["glb"].get("samples") or 12)
+    engine = args.engine or "cycles"
+    result["engine"] = engine
+    cmd = [str(blender_bin()), "-b", "-P", str(renderer), "--",
+           "--glb", str(glb_path), "--motion", str(motion), "--shot", str(idx),
+           "--out", rel_out, "--tag", tag, "--engine", engine,
+           "--samples", str(samples), "--mode", mode]
+    only = getattr(args, "only", None)
+    if only:
+        cmd += ["--frames", str(only)]
+
+    run_dir = RUNS / tag
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log_path = run_dir / ("guide_%03d_glb.log" % idx)
+    guide_path = out_dir / ("guide_shot%02d_glb_%s.mp4" % (idx, tag))
+    metrics_path = out_dir / ("mvpipe_glb_metrics_shot%02d_glb_%s.json" % (idx, tag))
+    result.update({"shot": idx, "motion": str(motion), "command": cmd,
+                   "guide": str(guide_path), "metrics": str(metrics_path),
+                   "mode": mode, "samples": samples, "log": str(log_path),
+                   "joints": val.get("joints"), "skins": val.get("skins"),
+                   "weights_source": "rd/mocap/out_shot01/hull_weights.json (r09 fallback)",
+                   "verdict_hint": "GLB guide quality is expected to be poor: r09 bone-heat failed;"
+                                   " see rd/mvpipe/R15_GLB.md"})
+    if not JSON_MODE:
+        out("glb: %s（joints=%s skins=%s）" % (glb_path, val.get("joints"), val.get("skins")))
+        out("motion: %s（shot=%d）" % (motion, idx))
+        out("mode: %s  engine: %s  samples: %d（GPU 生产任务期间请保持 cycles/CPU）"
+            % (mode, engine, samples))
+        out("命令: %s" % subprocess.list2cmdline(cmd))
+        out("输出: %s" % guide_path)
+    t0 = time.time()
+    wall = 0.0
+    skip_render = False
+    if getattr(args, "reuse", False) and guide_path.exists():
+        try:
+            p0 = _probe_guide(guide_path, int(args.frames or FRAMES))
+        except Exception:  # noqa: BLE001
+            p0 = None
+        if p0 and p0["w"] == w and p0["h"] == h and p0["frames"] == int(args.frames or FRAMES):
+            skip_render = True
+            result["reuse"] = True
+            if not JSON_MODE:
+                out("复用已存在 guide（--reuse）: %s" % guide_path)
+    if not skip_render:
+        rc, text = run_capture(cmd, cwd=RD, timeout=float(args.timeout), log_path=log_path)
+        wall = round(time.time() - t0, 2)
+    else:
+        rc, text = 0, ""
+    result["wall_s"] = wall
+    if rc != 0:
+        result.update({"exit_code": rc, "error": "GLB guide 渲染失败（rc=%s）" % rc})
+        if not JSON_MODE:
+            err("[mvpipe][guide] FAIL rc=%s；log=%s" % (rc, log_path))
+            err(tail(text, 30))
+        return RC_FAIL, result
+
+    if only:
+        montage = out_dir / ("montage_shot%02d_glb_%s.png" % (idx, tag))
+        subset = [int(x) for x in str(only).split(",") if x.strip()]
+        manifest = {
+            "schema": "mvpipe-guide-manifest/2", "backend": "glb", "profile": rt["name"],
+            "profile_path": str(rt["profile_path"]), "frozen": rt.get("frozen"),
+            "subset_frames": subset, "montage": str(montage) if montage.exists() else None,
+            "shot": idx, "motion": str(motion), "motion_sha256": gb.sha256_file(motion),
+            "glb": str(glb_path), "glb_sha256": gb.sha256_file(glb_path),
+            "validation": {k: val.get(k) for k in ("ok", "skins", "joints", "skinned_meshes",
+                                                   "animations", "reasons")},
+            "weights_source": result["weights_source"], "mode": mode, "engine": engine,
+            "samples": samples, "command": cmd, "wall_s": wall,
+            "s_per_frame": round(wall / float(len(subset)), 3) if subset else None,
+            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "note": "subset debug render (--only)；不是 124f 正式 guide，不要拿去 tela",
+        }
+        manifest_path = run_dir / ("guide_%03d_glb_subset.json" % idx)
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                 encoding="utf-8")
+        result.update({"ok": True, "subset": True, "manifest": str(manifest_path),
+                       "montage": manifest["montage"], "s_per_frame": manifest["s_per_frame"]})
+        if not JSON_MODE:
+            out("子集渲染完成（%d 帧）：%s" % (len(subset), manifest["montage"]))
+            out("耗时 %.1fs（%.2f s/frame，仅调试；正式 guide 不要带 --only）"
+                % (wall, manifest["s_per_frame"] or 0))
+            out("manifest: %s" % manifest_path)
+        return RC_OK, result
+
+    if not guide_path.exists():
+        cands = sorted(out_dir.glob("guide_shot*_glb*.mp4"))
+        raise RuntimeError("渲染返回 0 但找不到 %s；目录下: %s"
+                          % (guide_path, [c.name for c in cands]))
+    frames = int(args.frames or FRAMES)
+    probe = _probe_guide(guide_path, frames)
+    if probe["w"] != w or probe["h"] != h:
+        raise RuntimeError("glb guide 分辨率 %dx%d != 请求 %dx%d: %s"
+                          % (probe["w"], probe["h"], w, h, guide_path))
+    metrics = {}
+    if metrics_path.exists():
+        try:
+            metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            metrics = {}
+    manifest = {
+        "schema": "mvpipe-guide-manifest/2", "backend": "glb", "profile": rt["name"],
+        "profile_path": str(rt["profile_path"]), "frozen": rt.get("frozen"),
+        "guide": str(guide_path), "out": str(out_dir), "shot": idx,
+        "motion": str(motion), "motion_sha256": gb.sha256_file(motion),
+        "glb": str(glb_path), "glb_sha256": gb.sha256_file(glb_path),
+        "validation": {k: val.get(k) for k in ("ok", "skins", "joints", "skinned_meshes",
+                                               "animations", "reasons")},
+        "weights_source": result["weights_source"],
+        "mode": mode, "engine": engine, "samples": samples,
+        "params": {"res": str(result["res"]), "frames": frames, "engine": engine, "samples": samples},
+        "command": cmd, "wall_s": wall,
+        "s_per_frame": (round(wall / float(frames), 3) if wall
+                        else (metrics.get("s_per_frame") if metrics else None)),
+        "metrics": metrics, "probe": probe,
+        "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "verdict": "EXPECTED_UNUSABLE: r09 fallback weights; quantify in R15_GLB.md",
+    }
+    manifest_path = run_dir / ("guide_%03d_glb.json" % idx)
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    result.update({"ok": True, "manifest": str(manifest_path), "probe": probe,
+                   "s_per_frame": manifest["s_per_frame"]})
+    if not JSON_MODE:
+        out("完成: %s（%d 帧 %.3fs @%.2ffps，%.1f KB）"
+            % (guide_path, probe["frames"], probe.get("dur") or 0.0, probe["fps"],
+               guide_path.stat().st_size / 1024.0))
+        out("耗时: %.1fs（%.2f s/frame）" % (wall, manifest["s_per_frame"] or 0))
+        out("manifest: %s" % manifest_path)
+        out("诚实结论: r09 fallback 权重 → GLB guide 预期不可用；见 R15_GLB.md")
+    return RC_OK, result
+
+
+def cmd_guide(args) -> tuple[int, dict]:
+    rt = gb.profile_runtime(getattr(args, "profile", None))
+    backend = args.backend or rt["guide"]["default_backend"]
+    if backend not in ("mannequin", "glb"):
+        raise RuntimeError("--backend 只支持 mannequin|glb（收到 %r）" % backend)
+    tag = args.tag or "guide"
+    frames = int(args.frames or rt["frames"])
+    res = args.res or ("%dx%d" % (rt["width"], rt["height"]))
+    try:
+        w, h = [int(x) for x in res.lower().split("x")]
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError("--res 格式应为 WxH（如 1344x768），收到 %r" % res) from e
+    engine = args.engine or rt["guide"]["mannequin"]["engine"]
+    result: dict = {"cmd": "guide", "ok": False, "backend": backend, "profile": rt["name"],
+                    "profile_path": str(rt["profile_path"]), "frames": frames, "res": res,
+                    "engine": engine, "tag": tag}
+
+    if backend == "glb":
+        return _cmd_guide_glb(args, rt, result)
+
+    if not args.motion:
+        raise RuntimeError("--backend mannequin 需要 --motion <motion.json>"
+                           "（每窗产出 rd/r14/windows/<tag>/wNNN/motion.json）")
+    motion = Path(args.motion)
+    if not motion.is_absolute():
+        motion = RD / motion
+    out_arg = args.out or ("mvpipe/runs/guide/" + tag)
+    plan = gb.mannequin_plan(rt, motion, out_arg, idx=args.shot, tag=args.tag or "",
+                             engine=engine, frames=frames, res=res)
+    if plan["expected"]["w"] != w or plan["expected"]["h"] != h:
+        raise RuntimeError("--res 与 plan 不一致: %s vs %dx%d" % (res, w, h))
+    run_dir = RUNS / tag
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log_path = run_dir / ("guide_%03d_mannequin.log" % plan["idx"])
+
+    result.update({"shot": plan["idx"], "motion": plan["motion"], "command": plan["cmd"],
+                   "guide": str(plan["guide_path"]), "log": str(log_path)})
+    if not JSON_MODE:
+        out("== mvpipe guide: backend=mannequin profile=%s ==" % rt["name"])
+        out("motion: %s（shot=%d）" % (plan["motion"], plan["idx"]))
+        out("命令: %s" % subprocess.list2cmdline(plan["cmd"]))
+        out("输出: %s" % plan["guide_path"])
+        out("引擎: %s（workbench 需 GPU；纯 CPU 自测用 --engine cycles）" % engine)
+    t0 = time.time()
+    rc, text = run_capture(plan["cmd"], cwd=RD, timeout=float(args.timeout), log_path=log_path)
+    wall = round(time.time() - t0, 2)
+    result["wall_s"] = wall
+    if rc != 0:
+        result.update({"exit_code": rc, "error": "blender 渲染失败（rc=%s）" % rc})
+        if not JSON_MODE:
+            err("[mvpipe][guide] FAIL rc=%s；log=%s" % (rc, log_path))
+            err(tail(text, 30))
+        return RC_FAIL, result
+
+    guide = plan["guide_path"]
+    if not guide.exists():
+        cands = sorted(plan["out_dir"].glob("guide_shot*.mp4"))
+        raise RuntimeError("blender 返回 0 但找不到 guide 输出 %s；目录下有: %s"
+                          % (guide, [c.name for c in cands]))
+    probe = _probe_guide(guide, frames)
+    if probe["w"] != w or probe["h"] != h:
+        raise RuntimeError("guide 分辨率 %dx%d != 请求 %dx%d: %s" % (probe["w"], probe["h"], w, h, guide))
+    suffix = ("_" + args.tag) if args.tag else ""
+    metrics_path = plan["out_dir"] / ("r14_guide_metrics_shot%02d%s.json" % (plan["idx"], suffix))
+    metrics = json_load(metrics_path) if metrics_path.exists() else None
+    manifest = {
+        "schema": "mvpipe-guide-manifest/1",
+        "backend": "mannequin", "profile": rt["name"], "profile_path": str(rt["profile_path"]),
+        "frozen": rt["data"].get("frozen"),
+        "motion": plan["motion"], "motion_sha256": gb.sha256_file(plan["motion"]),
+        "guide": str(guide), "guide_sha256": gb.sha256_file(guide),
+        "probe": probe,
+        "params": {"shot": plan["idx"], "res": res, "frames": frames, "fps": rt["fps"],
+                   "engine": engine, "crf": rt["guide"]["mannequin"]["crf"]},
+        "command": plan["cmd"], "wall_s": wall, "log": str(log_path),
+        "metrics": metrics, "utc": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    mpath = run_dir / ("guide_%03d_%s.json" % (plan["idx"], backend))
+    write_json(mpath, manifest)
+    result.update({"ok": True, "guide": str(guide), "guide_probe": probe,
+                   "guide_sha256": manifest["guide_sha256"],
+                   "motion_sha256": manifest["motion_sha256"],
+                   "manifest": str(mpath), "metrics": metrics})
+    if not JSON_MODE:
+        out("")
+        out("PASS  guide=%s  %dx%d %df %.3fs @%.2ffps  %.1f B  %.1fs"
+            % (guide.name, probe["w"], probe["h"], probe["frames"], probe["dur"],
+               probe["fps"], guide.stat().st_size, wall))
+        out("sha256=%s" % manifest["guide_sha256"][:16])
+        out("manifest: %s" % mpath)
+        if metrics:
+            out("metrics: engine=%s render_s=%s dzf=%s cam_dist=%s"
+                % (metrics.get("engine"), metrics.get("render_s"), metrics.get("dzf"), metrics.get("cam_dist")))
     return RC_OK, result
 
 
@@ -594,6 +1133,180 @@ def _supports_mode(script: Path) -> bool:
         return False
 
 
+def cmd_profile(args) -> tuple[int, dict]:
+    """校验一个 profile（R15/R11）：schema/路径/PROMPT/几何/seed/source 时长/guide backend/run 兼容性。
+
+    只读：探测文件与时长，不渲染、不调用 batch/GVHMR/tela。exit 0 = 无 FAIL（WARN 允许）。
+    """
+    name = getattr(args, "name", None)
+    target = getattr(args, "profile", None) or name
+    checks: list[dict] = []
+    result = {"cmd": "profile", "ok": False, "target": target, "checks": checks,
+              "verified": [], "gpu_required": []}
+
+    def add(field, status, detail, fix=""):
+        checks.append({"field": field, "status": status, "pass": status == "PASS",
+                       "detail": detail, "fix": fix})
+        result["verified"].append(field)
+
+    def _print(header=None):
+        if JSON_MODE:
+            return
+        if header:
+            out(header)
+        for c in checks:
+            out("[%s] %-22s %s" % (c["status"], c["field"], c["detail"]))
+            if c["fix"] and c["status"] != "PASS":
+                out("       ↳ %s" % c["fix"])
+        nf = sum(1 for c in checks if c["status"] == "FAIL")
+        nw = sum(1 for c in checks if c["status"] == "WARN")
+        out("\n%d PASS, %d WARN, %d FAIL" % (len(checks) - nf - nw, nw, nf))
+        out("本命令只验证文件/schema/时长；mocap、tela、workbench 需要 GPU，未启动。")
+
+    if not target:
+        profs = sorted(gb.PROFILES.glob("*.json")) if gb.PROFILES.exists() else []
+        result["profiles"] = [p.stem for p in profs]
+        result["ok"] = bool(profs)
+        if not JSON_MODE:
+            out("可用 profile: %s" % (", ".join(p.stem for p in profs) or "(无)"))
+        return (RC_OK if profs else RC_FAIL, result)
+
+    try:
+        rt = gb.profile_runtime(target)
+    except Exception as e:  # noqa: BLE001
+        add("profile 解析", "FAIL", str(e),
+            "修 JSON 语法/字段/路径；参考 profiles/baosi_r14.json")
+        _print("== mvpipe profile --check %s ==" % target)
+        return (RC_FAIL, result)
+
+    d = rt["data"]
+    pth = rt["profile_path"]
+    add("schema", "PASS" if d.get("schema") == "mvpipe-profile/1" else "FAIL",
+        "%s -> %s" % (pth.name, d.get("schema")),
+        '写 "schema": "mvpipe-profile/1"')
+    add("name", "PASS" if d.get("name") == pth.stem else "WARN",
+        "name=%s / file=%s" % (d.get("name"), pth.stem),
+        "name 与文件名一致，才能用 --profile 名字解析")
+
+    add("sheet", "PASS" if rt["sheet"].exists() else "FAIL", str(rt["sheet"]),
+        "把三视图角色图放到 profile.sheet 指定路径")
+    if rt["costume_anchor"] is None:
+        add("costume_anchor", "PASS", "null（允许：无 anchor 时 tela 只传 sheet）")
+    elif rt["costume_anchor"].exists():
+        add("costume_anchor", "PASS", str(rt["costume_anchor"]))
+    else:
+        add("costume_anchor", "FAIL", "%s（不存在）" % rt["costume_anchor"],
+            "补文件，或改成 null（允许）")
+
+    plen = len((rt["prompt"] or "").strip())
+    add("prompt", "PASS" if plen >= 40 else "FAIL",
+        "%d 字符%s" % (plen, "（含锁定服装/角色）" if plen >= 40 else "（太短）"),
+        "写完整的锁定角色/服装 prompt")
+    neg = rt["prompt_neg"] or ""
+    need_neg = ["比基尼", "泳装", "裸露", "两件式", "短上衣", "肚兜", "脐", "腰腹裸露"]
+    missing_neg = [t for t in need_neg if t not in neg]
+    add("prompt_neg", "PASS" if neg.strip() and not missing_neg else "FAIL",
+        "%d 字符；缺失: %s" % (len(neg.strip()), "、".join(missing_neg) or "无"),
+        "负向词至少含 比基尼/泳装/裸露/两件式/短上衣/肚兜/脐/腰腹裸露")
+
+    g_ok = (rt["width"] == WIDTH and rt["height"] == HEIGHT and rt["frames"] == FRAMES
+            and abs(rt["fps"] - FPS) < 1e-6)
+    add("geometry", "PASS" if g_ok else "FAIL",
+        "%dx%d / %df / %gfps / cfg=%g / steps=%d / audio=%s" % (
+            rt["width"], rt["height"], rt["frames"], rt["fps"], rt["cfg"], rt["steps"],
+            (d.get("geometry") or {}).get("audio", "?")),
+        "窗口契约固定 %dx%d / %df / %gfps" % (WIDTH, HEIGHT, FRAMES, FPS))
+    add("sampling (cfg/steps)", "PASS" if (abs(rt["cfg"] - 1.0) < 1e-9 and rt["steps"] == 6) else "WARN",
+        "cfg=%g steps=%d（R14/R15 冻结值 1.0/6）" % (rt["cfg"], rt["steps"]),
+        "除非有意偏离 R14，否则保持 cfg 1.0 / steps 6")
+
+    base, step = rt["seed_base"], rt["seed_step"]
+    add("seed_policy", "PASS" if isinstance(base, int) and base > 0 else "FAIL",
+        "seed(idx)=%d+idx*%d -> idx300=%d" % (base, step, gb.seed_for(rt, 300)),
+        "seed_policy.base/step 必须是非负整数")
+
+    src = rt["source"]
+    probe = None
+    if not src.exists():
+        add("source", "FAIL", "%s（不存在）" % src, "修 profile.source（可写绝对路径）")
+    else:
+        try:
+            probe = gb.probe_media(src)
+            add("source", "PASS" if probe["has_audio"] else "WARN",
+                "%s -> %dx%d, %d 帧, %.3fs, %.2ffps, audio=%s" % (
+                    src.name, probe["w"], probe["h"], probe["frames"], probe["dur"],
+                    probe["fps"], probe["has_audio"]),
+                "source 无音轨时 assemble 会失败")
+        except Exception as e:  # noqa: BLE001
+            add("source", "FAIL", "%s 探测失败: %s" % (src, e), "检查文件/ffprobe")
+
+    win_dur = rt["frames"] / rt["fps"]
+    blocks = (d.get("dance_blocks") or rt["guide"].get("dance_blocks") or [])
+    cov = []
+    for i, b in enumerate(blocks):
+        t0 = b.get("suggested_t0", b.get("start"))
+        if t0 is None:
+            continue
+        t0 = float(t0)
+        end = t0 + win_dur
+        ok = probe is not None and end <= probe["dur"] + 1e-6
+        cov.append((i, b.get("name") or ("block%d" % i), t0, end, ok))
+    if cov:
+        bad = [c for c in cov if not c[4]]
+        add("dance_blocks 覆盖", "PASS" if not bad else "FAIL",
+            "；".join("%s t0=%.3f -> %.3f" % (c[1], c[2], c[3]) for c in cov) +
+            ("" if not bad else "；超出 source 时长 %.3fs" % probe["dur"]),
+            "t0 必须在 [0, source_dur-%.6fs] 内（窗口=%.6fs）" % (win_dur, win_dur))
+    else:
+        add("dance_blocks 覆盖", "WARN", "profile 未填 dance_blocks",
+            "填推荐窗口 t0，run --t0 可直接用")
+
+    man = rt["guide"]["mannequin"]
+    man_ok = man["script"].exists() and man["rig_blend"].exists()
+    add("guide.mannequin", "PASS" if man_ok else "FAIL",
+        "script=%s; rig=%s; engine=%s" % (man["script"].name, man["rig_blend"].name, man["engine"]),
+        "恢复 mocap/r14_mannequin_guide.py 与 r09/rigged_fast.blend")
+    glbv = rt["guide"]["glb"]["validator"]
+    add("guide.glb", "PASS" if glbv.exists() else "FAIL",
+        "validator=%s; renderer=%s（null 时会 gate）" % (
+            glbv.name, rt["guide"]["glb"].get("renderer")),
+        "恢复 mvpipe/glb_validate.py；接真渲染器后填 guide.glb.renderer")
+
+    bsrc, bsheet = _batch_hardcoded()
+    if bsrc is None and bsheet is None:
+        add("run 兼容 (batch)", "WARN", "无法解析 r14_window_batch.py 的硬编码 SRC/SHEET",
+            "batch 可能被改动；人工确认 run 参数")
+    else:
+        diffs = []
+        try:
+            if bsrc is not None and Path(str(src)).resolve() != bsrc.resolve():
+                diffs.append("source")
+            if bsheet is not None and rt["sheet"].resolve() != bsheet.resolve():
+                diffs.append("sheet")
+        except Exception:  # noqa: BLE001
+            diffs.append("路径解析失败")
+        if diffs:
+            add("run 兼容 (batch)", "WARN",
+                "与冻结 batch 不同: %s；run 的 guide/tela 仍按 R14 硬编码传参考 "
+                "→ 本 profile 的 run 需 batch 接 profile（GPU 验证，未跑）" % ", ".join(diffs),
+                "给 batch 加 --source/--sheet/--prompt/--anchor（Lead 在改 mocap，勿自行改）")
+        else:
+            add("run 兼容 (batch)", "PASS", "source/sheet 与 batch 硬编码一致（run 仍需 GPU）")
+
+    result["gpu_required"] = [
+        "GVHMR mocap（json 阶段，需 GPU/长时 CPU）",
+        "tela 渲染（h3 serve + GPU；本命令不启动）",
+        "Blender workbench guide（若不用 cycles）",
+    ]
+    nfail = sum(1 for c in checks if c["status"] == "FAIL")
+    nwarn = sum(1 for c in checks if c["status"] == "WARN")
+    result["ok"] = nfail == 0
+    result["counts"] = {"pass": len(checks) - nfail - nwarn, "warn": nwarn, "fail": nfail}
+
+    _print("== mvpipe profile --check %s ==" % rt["name"])
+    return (RC_OK if nfail == 0 else RC_FAIL, result)
+
+
 def cmd_assemble(args) -> tuple[int, dict]:
     tag = args.tag
     frames = int(args.frames)
@@ -618,7 +1331,12 @@ def cmd_assemble(args) -> tuple[int, dict]:
                                       "name": Path(c["clip"]).parent.name, "stages": []})
     else:
         st = load_state(tag)
-        src = Path(args.source).resolve() if args.source else Path(st.get("src", SRC_DEFAULT))
+        if args.source:
+            src = Path(args.source).resolve()
+        elif st.get("src"):
+            src = Path(st["src"])
+        else:
+            src = gb.profile_runtime(getattr(args, "profile", None))["source"]
         wins = st.get("windows") or []
         if not wins:
             raise RuntimeError("state %s 里没有窗口" % state_path(tag))
@@ -904,40 +1622,102 @@ def cmd_all(args) -> tuple[int, dict]:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="mvpipe.py",
-        description="R07 舞蹈窗口 MV 单一入口（doctor / run / assemble / qc / all）。"
-                    "各阶段用 subprocess 调用既有脚本；产物写 rd/mvpipe/runs/<tag>/。",
+        description="R15 舞蹈窗口 MV 单一入口（doctor / guide / run / assemble / qc / all）。"
+                    "角色由 rd/mvpipe/profiles/<name>.json 驱动；各阶段用 subprocess 调用既有脚本；"
+                    "产物写 rd/mvpipe/runs/<tag>/。",
         epilog="典型用法：\n"
                "  python mvpipe.py doctor\n"
-               "  python mvpipe.py run --source <source.mp4> --sheet <ref.jpg> --t0 89.0 --windows 3 --tag w04\n"
+               "  python mvpipe.py guide --motion r14/windows/wA/w301/motion.json --tag probe_301 --engine cycles\n"
+               "  python mvpipe.py guide --backend glb --glb h3d/output/baosi_hull3.glb\n"
+               "  python mvpipe.py run --t0 89.0 --windows 3 --tag w04\n"
+               "  python mvpipe.py run --backend glb --guide-dir <dir> --t0 89.0 --windows 3 --tag w04\n"
                "  python mvpipe.py assemble --tag w04 --out r14/mv_w04.mp4\n"
                "  python mvpipe.py qc --tag w04\n"
-               "  python mvpipe.py all --source <...> --sheet <...> --t0 89.0 --windows 3 --tag w04\n",
+               "  python mvpipe.py all --t0 89.0 --windows 3 --tag w04\n",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("--json", action="store_true", help="输出机器可读 JSON（stdout 只有 JSON）")
-    ap.add_argument("--version", action="version", version="mvpipe 1.0 (R07)")
+    ap.add_argument("--version", action="version", version="mvpipe 1.2 (R15/R11)")
 
-    sub = ap.add_subparsers(dest="command", required=True, metavar="{doctor,run,assemble,qc,all}")
+    sub = ap.add_subparsers(dest="command", required=True,
+                            metavar="{doctor,profile,guide,run,assemble,qc,all}")
 
     def common(sp):
         sp.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                         help="输出机器可读 JSON 摘要")
         return sp
 
-    p = common(sub.add_parser("doctor", help="环境自检（python/blender/ffmpeg/gvhmr/serve/GPU 锁/角色图/manifest）",
-                              description="逐项检查产线依赖，FAIL 时给修法。"))
+    def add_profile(sp, help_txt="角色 profile（名字或路径；默认 profiles/ 下唯一 *.json）"):
+        sp.add_argument("--profile", default=None, help=help_txt)
+        return sp
+
+    p = common(sub.add_parser("doctor", help="环境自检（python/blender/ffmpeg/gvhmr/serve/GPU 锁/profile/guide backend/manifest）",
+                              description="逐项检查产线依赖，FAIL 时给修法。含 profile 解析与两种 guide backend 的可用性。"))
+    add_profile(p)
     p.set_defaults(func=cmd_doctor)
+
+    p = common(sub.add_parser("profile", help="校验 profile（schema/路径/PROMPT/几何/seed/source 时长/guide/run 兼容）",
+                              description="只读校验一个角色 profile：必填字段、sheet/anchor（允许 null）、"
+                                          "prompt/prompt_neg（含锁定服装负向词）、几何（1344x768/124f/24fps）、"
+                                          "seed、source 探测与 dance_blocks 窗口覆盖、两种 guide backend、"
+                                          "以及与冻结 batch 硬编码的 run 兼容性。exit 0 = 无 FAIL（WARN 允许）。",
+                              epilog="示例：\n"
+                                     "  python mvpipe.py profile --check jiuwei_r15\n"
+                                     "  python mvpipe.py profile baosi_r14 --json\n"))
+    p.add_argument("name", nargs="?", help="profile 名字（如 jiuwei_r15）或路径")
+    add_profile(p)
+    p.add_argument("--check", action="store_true", help="校验（默认行为；显式写出便于脚本/文档）")
+    p.set_defaults(func=cmd_profile)
+
+    p = common(sub.add_parser("guide", help="生成 guide：mannequin 现场渲染（fast mode）/ glb 校验+gate",
+                              description="--backend mannequin: 调 Blender 程序化刚性人体渲染 124f/24fps guide；"
+                                          "--backend glb: 先用 glb_validate.py 校验骨架/蒙皮权重，未绑定拒绝、"
+                                          "已绑定但渲染器未接则明确 gate（不静默退化）。"
+                                          "每次写 runs/<tag>/guide_<idx>_<backend>.json（含 sha256/probe/metrics）。",
+                              formatter_class=argparse.RawDescriptionHelpFormatter,
+                              epilog="示例：\n"
+                                     "  python mvpipe.py guide --motion r14/windows/wA/w301/motion.json --tag probe_301 --engine cycles\n"
+                                     "  python mvpipe.py guide --motion ... --engine workbench --tag probe_gpu\n"
+                                     "  python mvpipe.py guide --backend glb --glb h3d/output/baosi_hull3.glb\n"))
+    add_profile(p)
+    p.add_argument("--backend", choices=["mannequin", "glb"], default=None,
+                   help="guide backend（默认取 profile.guide.default_backend=mannequin）")
+    p.add_argument("--motion", help="motion.json（mannequin 必填；默认自动推断 shot 编号）")
+    p.add_argument("--shot", type=int, default=None, help="镜头/窗口编号（默认从 motion 路径推断，如 w301 -> 301）")
+    p.add_argument("--out", help="输出目录（相对 rd；默认 mvpipe/runs/guide/<tag>）")
+    p.add_argument("--tag", default=None, help="命名后缀/清单目录（默认 guide）")
+    p.add_argument("--res", help="分辨率 WxH（默认 profile 几何 1344x768）")
+    p.add_argument("--frames", type=int, default=None, help="帧数（默认 profile 124）")
+    p.add_argument("--engine", choices=["workbench", "cycles"], default=None,
+                   help="Blender 引擎（默认 profile workbench；workbench 用 GPU，纯 CPU 用 cycles）")
+    p.add_argument("--glb", help="glb backend 指定 GLB（默认扫描 profile 候选目录）")
+    p.add_argument("--samples", type=int, default=None,
+                   help="glb backend cycles 采样数（默认 profile guide.glb.samples=12；R07 对比请固定 12）")
+    p.add_argument("--mode", choices=["retarget", "baked"], default=None,
+                   help="glb backend 模式：retarget=用目标 motion 套 GLB rest（默认）；baked=播放 GLB 自带动画")
+    p.add_argument("--only", default=None,
+                   help="glb backend 只渲部分帧（逗号分隔，1-based；如 1,20,40）——调试用，不影响正式 124f")
+    p.add_argument("--reuse", action="store_true",
+                   help="glb backend：目标 mp4 已存在且 probe 符合 124f/尺寸时跳过渲染（省 CPU，便于复验）")
+    p.add_argument("--timeout", type=float, default=3600, help="单次渲染超时秒数（默认 1h）")
+    p.set_defaults(func=cmd_guide)
 
     p = common(sub.add_parser("run", help="按 t0 起连续窗口调用 r14_window_batch.py（124f/24fps/1344x768）",
                               description="调用 mocap/r14_window_batch.py 跑 cut->mocap->json->guide->tela。"
-                                          "窗口 t_k = t0 + k*124/24（精确连续）。失败保留阶段，可 --from-stage 续跑。",
+                                          "窗口 t_k = t0 + k*124/24（精确连续）。失败保留阶段，可 --from-stage 续跑。"
+                                          "--backend glb --guide-dir <dir> 时跳过 guide 渲染：两段式 json -> 注入 -> tela。",
                               formatter_class=argparse.RawDescriptionHelpFormatter,
                               epilog="示例：\n"
-                                     "  python mvpipe.py run --source D:/.../source.mp4 --sheet r11/shots/01_.../ref.jpg "
-                                     "--t0 89.0 --windows 3 --tag w04\n"
-                                     "  python mvpipe.py run ... --from-stage tela   # 只重跑 tela\n"))
-    p.add_argument("--source", help="原版舞蹈影片（默认 %s）" % SRC_DEFAULT)
-    p.add_argument("--sheet", help="三视图角色图（默认 %s）" % SHEET_DEFAULT)
+                                     "  python mvpipe.py run --t0 89.0 --windows 3 --tag w04\n"
+                                     "  python mvpipe.py run ... --from-stage tela   # 只重跑 tela\n"
+                                     "  python mvpipe.py run --backend glb --guide-dir mvpipe/runs/guides_w04 --t0 89.0 --windows 3 --tag w04\n"))
+    add_profile(p)
+    p.add_argument("--source", help="原版舞蹈影片（默认 profile.source；batch 硬编码校验仍生效）")
+    p.add_argument("--sheet", help="三视图角色图（默认 profile.sheet；batch 硬编码校验仍生效）")
+    p.add_argument("--backend", choices=["mannequin", "glb"], default=None,
+                   help="guide 来源（默认 mannequin；glb 必须配 --guide-dir，因 GLB 渲染器待接）")
+    p.add_argument("--guide-dir", default=None,
+                   help="外部已渲染 guide 目录（每窗一个 124f/1344x768/24fps mp4；注入后照常 tela）")
     p.add_argument("--t0", type=float, default=None,
                    help="第一个窗口在原片时间轴上的秒数（如 89.0）；续跑可省略，沿用已有 state 的首窗 t")
     p.add_argument("--windows", type=int, default=3, help="窗口数量（默认 3）")
@@ -964,6 +1744,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="输出 mp4（默认 r14/mv_<tag>.mp4）")
     p.add_argument("--windows", help="可选：直接给 windows json（跳过 state）")
     p.add_argument("--source", help="原片（默认 state.src，即 r14_window_batch 的 SRC）")
+    add_profile(p, "角色 profile（state 里没有 src 时的兜底；一般不需要）")
     p.add_argument("--frames", type=int, default=FRAMES)
     p.add_argument("--fps", type=float, default=FPS)
     p.add_argument("--width", type=int, default=WIDTH)
@@ -990,6 +1771,10 @@ def build_parser() -> argparse.ArgumentParser:
                                           "已完成阶段与 state 保留。"))
     p.add_argument("--source")
     p.add_argument("--sheet")
+    add_profile(p)
+    p.add_argument("--backend", choices=["mannequin", "glb"], default=None,
+                   help="guide 来源（默认 mannequin；glb 必须配 --guide-dir）")
+    p.add_argument("--guide-dir", default=None, help="外部已渲染 guide 目录（glb backend 用）")
     p.add_argument("--t0", type=float, default=None,
                    help="首个窗口秒数；已有 state 的续跑可省略")
     p.add_argument("--windows", type=int, default=3)
