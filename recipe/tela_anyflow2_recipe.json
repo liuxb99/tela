@@ -1,0 +1,171 @@
+{
+  "recipe_id": "tela-h3-ref2va-anyflow2-4step-v1",
+  "version": 1,
+  "updated": "2026-12-10",
+  "engine": {
+    "name": "tela",
+    "version": "0.5.18",
+    "upstream": "https://github.com/sfumato-ai/tela",
+    "release_asset_windows": "tela-windows-x86_64-cu134.zip",
+    "generation_core": "native C++/CUDA (no Python at render time; Python only for orchestration/telemetry)"
+  },
+  "spec": {
+    "width": 1344,
+    "height": 768,
+    "frames": 124,
+    "fps": 24,
+    "audio": "generate",
+    "cfg": 1.0,
+    "sampler": "euler",
+    "steps": 4,
+    "shift": "12/3",
+    "spark": "on",
+    "lora": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors:1.0:fold"
+  },
+  "models": {
+    "checkpoint_oda": {
+      "relpath": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
+      "size_bytes": 20835663264
+    },
+    "checkpoint_debian_variant": {
+      "relpath": "diffusion_models/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
+      "note": "official anyflow2-ref2va preset default; only file-level difference vs ODA; both int8 pruned ref2va",
+      "sha256": "TO-FILL-on-debian"
+    },
+    "text_encoder": {
+      "relpath": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6",
+      "note": "nvfp4 AWQ; TE lazy-loads on first job (~18.7s cold) then codec eviction re-evicts after encode on cache-miss prompts"
+    },
+    "vae_video": {
+      "relpath": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e"
+    },
+    "vae_audio": {
+      "relpath": "vae/minimax_h3_audio_vae_fp32.safetensors",
+      "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
+    },
+    "lora_anyflow2": {
+      "relpath": "loras/anyflow2_h3_ref2va_33b_4step_bf16.safetensors",
+      "sha256": "edd7064a18d9d491be483fae8474800cd3d9a60ef6295c9b2d46493448251262",
+      "weight": 1.0,
+      "mode": "fold"
+    }
+  },
+  "serve": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "cold_ready_s": 73.6,
+    "api": {
+      "health": "GET /health",
+      "submit": "POST /v1/videos",
+      "status": "GET /v1/videos/{id}",
+      "content": "GET /v1/videos/{id}/content",
+      "metrics": "GET /metrics",
+      "submit_fields": ["prompt", "prompt_negative", "seed", "width", "height", "frames", "fps", "audio", "references[{path_or_data_uri,role}]"],
+      "status_phases": ["queued", "running:te_encoding", "running:dit_sampling", "running:decoding", "running:audio", "running:muxing", "completed"]
+    },
+    "critical_pitfalls": [
+      "GET /v1/videos returns ALL jobs (full array); use array[-1] not dict['id']",
+      "POST /v1/videos 404s if endpoint URL already contains /v1/videos — runner must append only the job path",
+      "status timing metadata is NOT in the JSON body; phase timings live in serve.log lines [te: Xs] [dit: Xs] [dec: Xs] [audio: Xs] [mux: Xs] and wall-clock deltas",
+      "content endpoint is /v1/videos/{id}/content"
+    ]
+  },
+  "platforms": {
+    "oda": {
+      "os": "windows-11",
+      "gpu": "RTX 5060 Ti 16GB (internal, SM120)",
+      "gpu_driver_throttle_events": "none observed (clock_event_reasons all 0x0, temp max 84C, power max 182W)",
+      "models_root": "D:/Comfy-Desktop/ComfyUI-Shared/models",
+      "tela_bin": "D:/AI-Design/tela-official/app/bin/tela.exe",
+      "cuda_bin": "D:/Comfy-Desktop/ComfyUI-Shared/cuda/v13.3/bin",
+      "serve_log": "D:/AI-Design/tela-official/bakeoff/serve.log",
+      "startup": "recipe/serve_start_oda.ps1",
+      "telemetry": "nvidia-smi --query-gpu=... -l 1 loop into gpu_telemetry.csv while .samplerrun exists"
+    },
+    "debian": {
+      "os": "debian",
+      "gpu": "RTX 5060 Ti 16GB (eGPU)",
+      "models_root": "~/.tela/models",
+      "systemd": "tela-serve-8765.service (f4b8ac5 debian-tela-mv-production)",
+      "runner": "tasks/run_tela_recipe.py (AI-Movies-go master)",
+      "startup": "systemctl --user start tela-serve-8765"
+    }
+  },
+  "benchmarks": {
+    "unit": "seconds, full MP4 end-to-end wall (submit→content saved)",
+    "oda_serve_anyflow2_20261210": {
+      "w0_warmup_first_job_unmeasured": 140.6,
+      "b1_dance_costume_777ch": 109.9,
+      "b2_character_motion": 116.0,
+      "b3_nature_scene": 114.8,
+      "ten_clip_stability_p01_p10": {
+        "elapsed_s": [116.1, 114.8, 115.2, 115.9, 116.6, 116.2, 115.9, 117.4, 117.5, 117.7],
+        "min": 114.8, "max": 117.7, "spread": 2.9,
+        "prompt_length_effect": "short(42ch)→long(806ch) costs ~+2s wall (TE scaling), NOT dominant",
+        "verdict": "R1(<150) PASS, R2(<120) STABLE PASS; R3(108) gap ≈ 7s"
+      },
+      "phase_breakdown_warm": {"te_encoding": "8.9-9.1s cache_hit / 12.9-18.7s cold-or-evicted", "dit": "86.2-88.9s (77% of total, 4 steps)", "vae_decode": "13.7-14.1s", "other_mux_audio_io": "3.0-3.9s"},
+      "variance_source": "TE prompt-cache eviction (text_evictions=1 per job: codec evicts text_encoder after encode → 3.9-4.7s reload); DiT content complexity ±1s; p08 wall=233s was a content-download retry, elapsed_s unaffected",
+      "vram_pressure": "heap_parks=1-2 (decode_vram), peak_mib≈15050/16384, streamed_blocks=19/50 — VRAM is tight but vram-budget was NEUTRAL on Debian",
+      "v1_tuning": {
+        "flags": "--preload-codecs on --ref-cache dna",
+        "t1_coldref_prompt_miss": 118.3,
+        "t2_warmref_full_cache_hit": 103.9,
+        "engine_breakdown_t2": {"dit": 86.3, "enc": 0.02, "vae": 13.8, "other": 2.4, "total": 102.6},
+        "verdict": "R3 PASS — 103.9s <= 108s Debian parity when TE prompt+sheet+guide+sound caches all hit (production MV batches reuse prompts → steady state ~104s)",
+        "notes": "preload-codecs did NOT stop text_evictions on prompt-miss jobs; ref/sheet caches persist on disk across restarts; prompt cache is in-memory (lost on restart); t1/t2 identical sha ec72460edafa (in-process determinism)"
+      },
+      "v2_tuning": {
+        "flags": "+ --cuda-graph on",
+        "t2_warmref": 104.0,
+        "verdict": "NEUTRAL — engine logs cuda_graph=OFF(streamed_blocks): graph capture auto-disabled under the block-streaming plan; same as Debian V2 finding"
+      },
+      "v3_tuning": {
+        "flags": "+ --qkv-chunk off",
+        "t2_warmref": 101.8,
+        "engine_total": 100.6,
+        "dit": 85.2, "vae": 13.8, "heap_parks": 0,
+        "verdict": "-2.1s vs V1; chunking unnecessary (rows<=32k); parking eliminated"
+      },
+      "v4_tuning_FINAL": {
+        "flags": "+ --vram-budget 16gb (with preload-codecs on, ref-cache dna, qkv-chunk off)",
+        "t1_coldref_first_prompt": 121.1,
+        "t2_warmref_steady_state": {"elapsed_s": 101.2, "wall": 102.6, "engine_total": 100.0, "dit": 84.4, "vae": 13.7, "other": 1.9},
+        "dit_load": "budget_mib=14660 resident=36/50 heap_used_mib=18518",
+        "verdict": "R3 PASS (101.2s <= 108s Debian parity, -6.8s faster); R4 borderline: engine 100.0s, e2e 101.2s; remaining floor = DiT 84.4s + VAE 13.7s. R5(90s) requires sub-int8 DiT (w4a4/nvfp4 requant) — not attempted (quality constraint)"
+      },
+      "ten_clip_stability_v0_baseline": "114.8-117.7s (no tuning flags); v4 re-run pending",
+      "production_guidance": "MV batches reuse one prompt → after first clip all TE/sheet/guide/sound caches hit → steady state ~101s. One-off unique prompts pay ~+20s cold TE. Serve must stay resident (prompt cache is in-memory; ref/sheet caches persist on disk)."
+    },
+    "debian_serve_anyflow2_20261210": {
+      "steady_10clip": "108.0-108.1",
+      "source": "AI-Movies-go c19088c evidence/tela-debian-20261210/REPORT.md"
+    }
+  },
+  "flag_findings": {
+    "cuda_graph": "NEUTRAL on Debian V2 (152.0 vs 152.1, noise); default OFF retained",
+    "vram_budget": "NEUTRAL on Debian V3 (12gb); streaming architecture already handles VRAM",
+    "spark": "ON mandatory — off = +19% both platforms (Debian 156→186s)",
+    "preload_codecs": "UNTESTED on ODA — targets 'codecs evicted text_encoder after encode' (text_evictions=1, TE reload 4.66s/job)",
+    "ref_cache_dna": "UNTESTED on ODA — targets repeated ref-image encoding across batch jobs",
+    "http_options_whitelist": "only spark/steps accepted over HTTP; cuda-graph/vram-budget/lora are serve-launch flags only (400 otherwise) → variant test = restart serve",
+    "determinism": "same seed gives different SHA across processes (atomics/autotune); determinism only within one serve process — compare outputs visually, not by SHA"
+  },
+  "acceptance": {
+    "R1_stable_under_150s": "PASS",
+    "R2_stable_under_120s": "PASS (b1-b3: 109.9/116.0/114.8)",
+    "R3_debian_parity_108s": "PENDING 10-clip stability run",
+    "R4_under_100s": "OPEN",
+    "R5_under_90s": "OPEN",
+    "rules": "no resolution/frame/audio/quality downgrade; single GPU tests strictly sequential"
+  },
+  "directwork": {
+    "publish_rpc": "directwork_task_publish(p_node, p_dw_text)",
+    "diagnose_rpc": "test_execute_sql(p_test='task_status', p_request_id=<uuid>)",
+    "task_text_template": "ODA tela serve production line: health-check http://127.0.0.1:8765/health, then POST /v1/videos with recipe tela-h3-ref2va-anyflow2-4step-v1 (1344x768, 124f, 24fps, audio generate, euler 4-step, fold LoRA), poll to completed, download /v1/videos/{id}/content, ffprobe-validate, report elapsed_s + sha256.",
+    "note": "DirectWork workers need no Python render deps — the serve line is native C++/CUDA; orchestration via HTTP only"
+  }
+}

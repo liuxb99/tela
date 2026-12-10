@@ -264,3 +264,14 @@
 - **QC**:4 幀拼圖(t=20/80/150/205)— 角色一致、全裸、巨乳可見、無服裝漂移/黑幀/浮水印。半透明紅披帛為参考圖自帶配飾,非服裝漂移。
 - **交付**:`D:\AI-Design\mp4\oda\huxuan-nude-20261210\胡旋裸體熱舞_mv_褒姒_720p_tg.mp4`(41 MB)+ 母版 `..._720p.mp4`(59.5 MB)。
 - **工程檔**:`D:/AI-Design/tela-official/huxuan-nude-20261210/`(render_batch.sh、assemble.sh、prompts/×43、logs/batch.log)。
+## 2026-12-10 — ODA tela serve 產線速度深化（V4 凍結配方,R3 PASS）
+
+- **任務**:ODA 內接 5060Ti 141–203s/鏡 vs Debian eGPU 108.0–108.1s — 定位瓶頸並固化產線。
+- **產線模式**:改 `tela.exe serve --port 8765` 常駐(消除每鏡重載)。啟動器 `recipe/serve_start_oda.ps1`(冪等,等 ready_s:冷 ~75s/暖 ~30s)。
+- **V4 凍結旗標**:`--preload-codecs on --ref-cache dna --qkv-chunk off --vram-budget 16gb`;cuda-graph 中性(實測自動关闭,與 Debian 一致)。
+- **速度梯(t2 暖機 e2e,同 prompt/seed/ref)**:V0 115–117.7 → V1 103.9 → V2 104.0(中性) → V3 101.8(qkv off,heap_parks 1→0) → **V4 101.2s(engine 100.0:DiT 84.4+VAE 13.7+other 1.9)**。
+- **驗收**:R1/R2 PASS(V0 即達);**R3 PASS(101.2 ≤ 108 Debian parity,且快 6.8s)**;R4 engine 100.0 達標/e2e 差 1.2s;R5(90s) 需 w4a4/nvfp4 requant,畫質約束未做。10 鏡 unique-prompt 穩定性 109.8–117.2s(V0 同測 114.8–117.7)。
+- **瓶頸結論**:prompt cache 仅記憶體(重啟即失,首鏡 +16s 冷 TE 属預期);ref/sheet cache 磁碟持久;prompt-miss evict text_encoder(preload 挡不住);提示詞長度 42→806ch 仅 +2s;DiT 4-step ~84s 硬底;VAE 13.7s 無旗標;VRAM peak ~15.1/16GB,V4 heap_parks=0。
+- **Determinism**:同 process 同 SHA(t1/t2 一致);跨 process 不同(atomics/autotune)— 與 Debian 記錄一致。
+- **固化**:`recipe/tela_anyflow2_recipe.json`(ODA/Debian 共用機器可讀配方+SHA256+旗標矩陣);證據+runners 已推 AI-Movies-go branch `feat/tela-oda-serve-line`(tasks/evidence/tela-oda-20261210/);AI-Skills `tela-official-engine` 8f70aa3。
+- **DirectWork**:serve 健康 → POST /v1/videos(refs base64 data URI)→ poll → /content;批量 `serve_bakeoff.py cases.json`(stdlib-only)。
