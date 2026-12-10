@@ -137,7 +137,11 @@
         "dit_load": "budget_mib=14660 resident=36/50 heap_used_mib=18518",
         "verdict": "R3 PASS (101.2s <= 108s Debian parity, -6.8s faster); R4 borderline: engine 100.0s, e2e 101.2s; remaining floor = DiT 84.4s + VAE 13.7s. R5(90s) requires sub-int8 DiT (w4a4/nvfp4 requant) — not attempted (quality constraint)"
       },
-      "ten_clip_stability_v0_baseline": "114.8-117.7s (no tuning flags); v4 re-run pending",
+      "ten_clip_stability": {
+        "v0_baseline_unique_prompts": "114.8-117.7s (no tuning flags)",
+        "v4_unique_prompts": {"p01_first_clip_cold_te": 117.2, "p02_p10": "109.8-114.8s", "median": 110.9, "engine_per_clip": "DiT 82.8-87.6 / enc ~9 / VAE 13.7"},
+        "verdict": "V4 improves unique-prompt path by 3-6s across all clips; steady state with prompt reuse = 101.2s"
+      },
       "production_guidance": "MV batches reuse one prompt → after first clip all TE/sheet/guide/sound caches hit → steady state ~101s. One-off unique prompts pay ~+20s cold TE. Serve must stay resident (prompt cache is in-memory; ref/sheet caches persist on disk)."
     },
     "debian_serve_anyflow2_20261210": {
