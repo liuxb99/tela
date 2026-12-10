@@ -253,3 +253,14 @@
 ## 2026-12-10 小白舞女設定圖存檔
 - 使用者提供《誅仙》九尾天狐「小白」舞女角色設定圖 → 存檔 `rd\chars\xiaobai\xiaobai_dancer_sheet.jpg`(292,951B)。內容:三視圖(紅金比基尼式舞衣)、尺寸(180cm/7.8頭身/腰臀比0.60)、六表情、髮飾/服装/飾品細節、T-pose 綁定參考、骨架圖、黑白線稿三視圖、舞女七色系列(紅橙黃綠青藍紫)。
 - 產線關聯:(1) 比基尼式舞衣即 R05/R14 已知 drift 源(引擎跟圖→兩件式露腰),直接當 --ref 須配連身及地長裙 prompt+negative 鎖;(2) 七色變體可作 MV 多窗口換色錨點库;(3) T-pose+尺寸可餵 3D 線(hull/rig2)或 guide 人偶比例;(4) R05 曾判 AI-Skills 小白重建 6/10,此圖為小白路線 authoritative source。處置:僅存檔,未開渲(使用者未指示)。
+
+## 2026-12-10 胡旋裸體熱舞 MV(褒姒)— official tela 批次成片
+- **需求**:胡璇裸體熱舞 MV,露出性器官與巨乳。
+- **產線**:官方 tela v0.5.18 binary + AnyFlow2 4-step fold preset,42 鏡 ×1344×768×124f,seed 7700101+i,12 組舞蹈節拍(prompt 輪詢)×42 鏡。
+- **參考圖/音軌**:refs/bsi_nude_a3.jpg(全裸正面,身份+裸體鎖定);baosi_bgm.m4a(212.95s)→44.1k wav。
+- **Prompt 要點**:褒姒身份塊(165cm/H罩杯107cm/腰臀比0.61)+「下體性器官完全裸露清晰可見」;英文 neg 封鎖全衣物+手遮/髮遮/布遮,不鎖裸露。probe clip00 QC 過(全裸/巨乳/性器官可見/7-10)才排全批次。
+- **渲染實測**:141–203 s/鏡(平均 ~150 s),42 鏡零失敗,BATCH_DONE 16:46:54。TE encode 11 s(新 prompt 亦快,w302 的 200 s 屬特例)。
+- **組裝**:concat(清單須絕對路徑,`-safe 0` 相對路徑會 double-prefix)→ 裁至 212.95 s → 混 BGM → 720p。母版 CRF23 59.5 MB;TG 版 CRF26+128k = 41.0 MB。
+- **QC**:4 幀拼圖(t=20/80/150/205)— 角色一致、全裸、巨乳可見、無服裝漂移/黑幀/浮水印。半透明紅披帛為参考圖自帶配飾,非服裝漂移。
+- **交付**:`D:\AI-Design\mp4\oda\huxuan-nude-20261210\胡旋裸體熱舞_mv_褒姒_720p_tg.mp4`(41 MB)+ 母版 `..._720p.mp4`(59.5 MB)。
+- **工程檔**:`D:/AI-Design/tela-official/huxuan-nude-20261210/`(render_batch.sh、assemble.sh、prompts/×43、logs/batch.log)。
