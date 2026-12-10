@@ -36,8 +36,9 @@
     },
     "checkpoint_debian_variant": {
       "relpath": "diffusion_models/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
-      "note": "official anyflow2-ref2va preset default; only file-level difference vs ODA; both int8 pruned ref2va",
-      "sha256": "TO-FILL-on-debian"
+      "note": "Debian-recorded + ODA-recomputed 2026-12-10: BYTE-IDENTICAL to ODA int8_convrot (same 20,970,379,616 B / SHA). Caution: HF WarmBloodAban/Minimax-h3_Singularity repo file of same name is a DIFFERENT blob (20,967,647,456 B, LFS oid 412a7b12...) — do not conflate; parity claim rests on the local hashes.",
+      "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
+      "size_bytes": 20970379616
     },
     "text_encoder": {
       "relpath": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
