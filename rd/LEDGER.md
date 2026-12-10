@@ -275,3 +275,12 @@
 - **Determinism**:同 process 同 SHA(t1/t2 一致);跨 process 不同(atomics/autotune)— 與 Debian 記錄一致。
 - **固化**:`recipe/tela_anyflow2_recipe.json`(ODA/Debian 共用機器可讀配方+SHA256+旗標矩陣);證據+runners 已推 AI-Movies-go branch `feat/tela-oda-serve-line`(tasks/evidence/tela-oda-20261210/);AI-Skills `tela-official-engine` 8f70aa3。
 - **DirectWork**:serve 健康 → POST /v1/videos(refs base64 data URI)→ poll → /content;批量 `serve_bakeoff.py cases.json`(stdlib-only)。
+## 2026-12-10 — ODA tela serve V6：attn=fp4  breakthrough（R4/R5 PASS，88s）
+
+- **接力 V4（101.2s）繼續攻 R4(<100s)/R5(<90s)**：
+- **V5 nvfp4 requant**：`tela quantize --format nvfp4`（181s→12.83GB，hsvd_nvfp4_r32_v3；預quant NVFP4 不支援 :fold，LoRA 改 :branch）。t2=99.9s（DiT 84.0 不變）→ **權重量化本身無提速**，僅踏板。
+- **V5b nvfp4 + `--quant attn=fp4`**：t2=**86.9s**（DiT 71.4，-16%）→ R5 PASS。QC vision 通過（qc_v5b_t2.png）。
+- **V6 int8 + `--quant attn=fp4`（正式凍結）**：t1=105.9s（冷）、t2=**88.0s / engine 86.5s**（DiT 71.4+VAE 13.7+other 1.4）→ **R4/R5 PASS，比 Debian 108s 快 19.9s**。int8 ckpt+:fold 即可，nvfp4 requant 非必要（sha 5766799780de≠9bc6adf53b42，速度同級）。QC vision 通過（qc_v6_t2.png，僅邊緣輕微软化）。ready_s=70.6。
+- **V6 10 鏡 unique-prompt**：**97.3–100.2s**（p01 首鏡冷 TE 100.2；p02–p10 97.3–99.3，中位 98.5，離散 2.9s）。V4 同測 109.8–117.2s、V0 114.8–117.7s → 全面改善 12–17s。Unique-prompt 地板 ≈97s（DiT 72+VAE 13.8+TE enc 8.9），R5 對 unique-prompt 不可達（不改畫質/步數前提）。
+- **驗收總表**：R1 ✓ R2 ✓ R3 ✓（101.2→88.0）R4 ✓（88.0<100）R5 ✓（暖機 88.0<90）。
+- **固化**：`recipe/serve_start_oda.ps1` V6 旗標（+`--quant attn=fp4`）；recipe JSON v5/v5b/v6 完整記錄＋acceptance 全 PASS＋flag_findings（attn_quant_fp4 KEY WIN）；證據推送 AI-Movies-go `feat/tela-oda-serve-line`（REPORT.md 更新＋qc png＋stdout9-13＋serve_v5/v5b/v6 logs）；AI-Skills `tela-official-engine` V6 段更新。

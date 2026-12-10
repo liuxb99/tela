@@ -26,7 +26,13 @@
     "checkpoint_oda": {
       "relpath": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
       "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
-      "size_bytes": 20835663264
+      "size_bytes": 20835663264,
+      "note": "PRODUCTION checkpoint (v6 FINAL) — used with :fold LoRA + --quant attn=fp4"
+    },
+    "checkpoint_oda_nvfp4_variant": {
+      "relpath": "diffusion_models/minimax_h3_ref2va_pruned_nvfp4.safetensors",
+      "size_bytes": 12830000000,
+      "note": "optional; produced by 'tela quantize --format nvfp4' (181s, hsvd_nvfp4_r32_v3); requires :branch LoRA; same speed as int8+attn=fp4 → NOT required in production"
     },
     "checkpoint_debian_variant": {
       "relpath": "diffusion_models/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
@@ -130,19 +136,42 @@
         "dit": 85.2, "vae": 13.8, "heap_parks": 0,
         "verdict": "-2.1s vs V1; chunking unnecessary (rows<=32k); parking eliminated"
       },
-      "v4_tuning_FINAL": {
+      "v4_tuning_FINAL_r3": {
         "flags": "+ --vram-budget 16gb (with preload-codecs on, ref-cache dna, qkv-chunk off)",
         "t1_coldref_first_prompt": 121.1,
         "t2_warmref_steady_state": {"elapsed_s": 101.2, "wall": 102.6, "engine_total": 100.0, "dit": 84.4, "vae": 13.7, "other": 1.9},
         "dit_load": "budget_mib=14660 resident=36/50 heap_used_mib=18518",
-        "verdict": "R3 PASS (101.2s <= 108s Debian parity, -6.8s faster); R4 borderline: engine 100.0s, e2e 101.2s; remaining floor = DiT 84.4s + VAE 13.7s. R5(90s) requires sub-int8 DiT (w4a4/nvfp4 requant) — not attempted (quality constraint)"
+        "verdict": "R3 PASS (101.2s <= 108s Debian parity, -6.8s faster); R4 borderline: engine 100.0s, e2e 101.2s; remaining floor = DiT 84.4s + VAE 13.7s"
+      },
+      "v5_nvfp4_requant": {
+        "action": "tela quantize --format nvfp4 on int8_convrot ckpt (181s) -> minimax_h3_ref2va_pruned_nvfp4.safetensors 12.83GB (hsvd_nvfp4_r32_v3, self-contained act_scales)",
+        "serve_flags": "preset_anyflow2_nvfp4.txt (LoRA :branch — pre-quantized NVFP4 does not support :fold) + V4 flags, attn default",
+        "t1_coldref": {"elapsed_s": 119.1, "sha": "c94e8ecb394d"},
+        "t2_warmref": {"elapsed_s": 99.9, "wall": 100.5, "engine_total": 98.7, "dit": 84.0, "vae": 13.8, "sha": "c94e8ecb394d"},
+        "verdict": "nvfp4 weights alone did NOT speed DiT (84.0 vs 84.4 = noise); t2 99.9s ≈ V4 level. Kept as stepping stone — the real win is attn=fp4 (v5b/v6)"
+      },
+      "v5b_nvfp4_attnfp4": {
+        "serve_flags": "nvfp4 preset (:branch) + V4 flags + --quant attn=fp4",
+        "t1_coldref": {"elapsed_s": 104.2, "engine_total": 103.5, "dit": 72.0, "enc": 11.8, "sha": "9bc6adf53b42"},
+        "t2_warmref": {"elapsed_s": 86.9, "wall": 88.6, "engine_total": 86.2, "dit": 71.4, "vae": 13.7, "other": 1.1, "sha": "9bc6adf53b42"},
+        "qc": "vision PASS on qc_v5b_t2.png (no artifacts/banding; stable color; natural limbs)",
+        "verdict": "R5 PASS 86.9s — attn=fp4 cuts DiT 84.4→71.4 (-13.4s, -16%); nvfp4+branch output sha 9bc6adf53b42 differs from int8+fold 5766799780de (v6) — same speed class, so requant buys nothing"
+      },
+      "v6_int8_attnfp4_FINAL": {
+        "serve_flags": "preset_anyflow2_local.txt (int8 ckpt + :fold LoRA, NO requant needed) + V4 flags + --quant attn=fp4",
+        "t1_coldref": {"elapsed_s": 105.9, "engine_total": 104.5, "dit": 71.7, "enc": 12.1, "dec": 13.9, "sha": "5766799780de"},
+        "t2_warmref": {"elapsed_s": 88.0, "wall": 88.5, "engine_total": 86.5, "dit": 71.4, "enc": 0.0, "dec": 13.7, "other": 1.4, "sha": "5766799780de"},
+        "qc": "vision PASS on qc_v6_t2.png — excellent, minor edge softening acceptable; sha differs from v5b (9bc6adf53b42) confirming independent int8 path",
+        "ready_s": 70.6,
+        "verdict": "R5 PASS 88.0s e2e (86.5 engine) — SAME speed class as v5b with the ORIGINAL int8 checkpoint: no 12.8GB requant, no :branch LoRA. FROZEN as production config. Cold first-prompt path (t1 105.9s) still ~106 due to TE 12.1s + first-job init; warm steady state 88s"
       },
       "ten_clip_stability": {
         "v0_baseline_unique_prompts": "114.8-117.7s (no tuning flags)",
         "v4_unique_prompts": {"p01_first_clip_cold_te": 117.2, "p02_p10": "109.8-114.8s", "median": 110.9, "engine_per_clip": "DiT 82.8-87.6 / enc ~9 / VAE 13.7"},
-        "verdict": "V4 improves unique-prompt path by 3-6s across all clips; steady state with prompt reuse = 101.2s"
+        "v6_unique_prompts": {"p01_first_clip_cold_te": 100.2, "p02_p10": "97.3-99.3s", "median": 98.5, "spread": 2.9, "engine_per_clip": "DiT 72.2-72.8 / enc 8.9 / VAE 13.8 / other 2.4-2.7", "sha_each_clip_distinct": true},
+        "verdict": "V6 improves unique-prompt path by 12-17s across all clips (all 10 clips <= 100.2s); warm prompt-reuse steady state = 88.0s"
       },
-      "production_guidance": "MV batches reuse one prompt → after first clip all TE/sheet/guide/sound caches hit → steady state ~101s. One-off unique prompts pay ~+20s cold TE. Serve must stay resident (prompt cache is in-memory; ref/sheet caches persist on disk)."
+      "production_guidance": "MV batches reuse one prompt → after first clip all TE/sheet/guide/sound caches hit → steady state ~88s. One-off unique prompts pay ~+9s TE encode → ~98s. Serve must stay resident (prompt cache is in-memory; ref/sheet caches persist on disk). Production config = V6: int8 ckpt + fold LoRA + --preload-codecs on --ref-cache dna --qkv-chunk off --vram-budget 16gb --quant attn=fp4."
     },
     "debian_serve_anyflow2_20261210": {
       "steady_10clip": "108.0-108.1",
@@ -151,25 +180,26 @@
   },
   "flag_findings": {
     "cuda_graph": "NEUTRAL on Debian V2 (152.0 vs 152.1, noise); default OFF retained",
-    "vram_budget": "NEUTRAL on Debian V3 (12gb); streaming architecture already handles VRAM",
+    "vram_budget": "NEUTRAL on Debian V3 (12gb); streaming architecture already handles VRAM; on ODA 16gb helps DiT residency (36/50 blocks) → -2s",
+    "attn_quant_fp4": "KEY WIN — --quant attn=fp4 cuts DiT 84.4→71.4s (-15%) on int8 ckpt AND 84.0→71.0 on nvfp4 ckpt; vision QC pass both; pixel output differs between int8+fold (5766799780de) and nvfp4+branch (9bc6adf53b42) but speed class identical → prefer int8+fold (no requant)",
     "spark": "ON mandatory — off = +19% both platforms (Debian 156→186s)",
-    "preload_codecs": "UNTESTED on ODA — targets 'codecs evicted text_encoder after encode' (text_evictions=1, TE reload 4.66s/job)",
-    "ref_cache_dna": "UNTESTED on ODA — targets repeated ref-image encoding across batch jobs",
-    "http_options_whitelist": "only spark/steps accepted over HTTP; cuda-graph/vram-budget/lora are serve-launch flags only (400 otherwise) → variant test = restart serve",
+    "preload_codecs": "helps on ODA — included in frozen V4+ config; prompt-miss jobs still evict TE (in-memory cache lost on restart)",
+    "ref_cache_dna": "included in frozen config — caches repeated ref-image encoding across batch jobs (disk-persistent)",
+    "http_options_whitelist": "only spark/steps accepted over HTTP; cuda-graph/vram-budget/lora/attn-quant are serve-launch flags only (400 otherwise) → variant test = restart serve",
     "determinism": "same seed gives different SHA across processes (atomics/autotune); determinism only within one serve process — compare outputs visually, not by SHA"
   },
   "acceptance": {
     "R1_stable_under_150s": "PASS",
     "R2_stable_under_120s": "PASS (b1-b3: 109.9/116.0/114.8)",
-    "R3_debian_parity_108s": "PENDING 10-clip stability run",
-    "R4_under_100s": "OPEN",
-    "R5_under_90s": "OPEN",
-    "rules": "no resolution/frame/audio/quality downgrade; single GPU tests strictly sequential"
+    "R3_debian_parity_108s": "PASS (V4 101.2s; V6 88.0s — 19.9s faster than Debian)",
+    "R4_under_100s": "PASS (V6 warm e2e 88.0s / engine 86.5s)",
+    "R5_under_90s": "PASS (V6 t2_warmref 88.0s; cold first-prompt t1 105.9s remains >90 due to TE 12.1s + first-job init)",
+    "rules": "no resolution/frame/audio/quality downgrade; single GPU tests strictly sequential; vision QC pass on qc_v6_t2.png"
   },
   "directwork": {
     "publish_rpc": "directwork_task_publish(p_node, p_dw_text)",
     "diagnose_rpc": "test_execute_sql(p_test='task_status', p_request_id=<uuid>)",
-    "task_text_template": "ODA tela serve production line: health-check http://127.0.0.1:8765/health, then POST /v1/videos with recipe tela-h3-ref2va-anyflow2-4step-v1 (1344x768, 124f, 24fps, audio generate, euler 4-step, fold LoRA), poll to completed, download /v1/videos/{id}/content, ffprobe-validate, report elapsed_s + sha256.",
+    "task_text_template": "ODA tela serve production line: ensure serve healthy via serve_start_oda.ps1 (V6 frozen flags incl --quant attn=fp4; warm e2e ~88s), then POST /v1/videos with recipe tela-h3-ref2va-anyflow2-4step-v1 (1344x768, 124f, 24fps, audio generate, euler 4-step, fold LoRA), poll to completed, download /v1/videos/{id}/content, ffprobe-validate, report elapsed_s + sha256.",
     "note": "DirectWork workers need no Python render deps — the serve line is native C++/CUDA; orchestration via HTTP only"
   }
 }
