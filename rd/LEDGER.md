@@ -249,3 +249,7 @@
 - 實測(5060Ti 16GB,1344×768×124f): Pika6 wall 553s(DiT 200.3s/enc 194.3s 首次/VAE 14.0s,peak VRAM 14892MiB);AnyFlow2 wall 212s(DiT 125.8s=Pika6 的 63%、enc 19.5s TE prefix cache 命中、VAE 13.7s)。輸出雙片 h264 1344×768@24 124幀+aac 32k stereo 5.1667s,ffprobe 全過。
 - QC(首/末幀 vision): 雙片服裝鎖定維持(紅金 one-piece 及地長裙、腰覆蓋、無 bikini drift)、全身入鏡;Pika6 末幀手指與衣袖輕微融合、AnyFlow2 輕微 soft glow(4-step 正常)。**結論:官方引擎品質與自研相当,AnyFlow2 4-step DiT 快 1.59×,TE 快取對同 prompt+ref 重渲省 ~175s。**
 - 交付:Hermes skill `tela-official-engine`(含 upstream SKILL/ref2v/minimax-h3 三份 references)→ AI-Skills `skills/hermes/media/tela-official-engine`(commit 2c579da 已 push);DirectWork 回寫 request cf112232-b099-45d9-8d51-4825a3f073ed(succeeded,含 timings+QC+artifact 路徑);成片 `tela-official\runs\pika6_w302_official.mp4`、`anyflow2_w302_official.mp4`。
+
+## 2026-12-10 小白舞女設定圖存檔
+- 使用者提供《誅仙》九尾天狐「小白」舞女角色設定圖 → 存檔 `rd\chars\xiaobai\xiaobai_dancer_sheet.jpg`(292,951B)。內容:三視圖(紅金比基尼式舞衣)、尺寸(180cm/7.8頭身/腰臀比0.60)、六表情、髮飾/服装/飾品細節、T-pose 綁定參考、骨架圖、黑白線稿三視圖、舞女七色系列(紅橙黃綠青藍紫)。
+- 產線關聯:(1) 比基尼式舞衣即 R05/R14 已知 drift 源(引擎跟圖→兩件式露腰),直接當 --ref 須配連身及地長裙 prompt+negative 鎖;(2) 七色變體可作 MV 多窗口換色錨點库;(3) T-pose+尺寸可餵 3D 線(hull/rig2)或 guide 人偶比例;(4) R05 曾判 AI-Skills 小白重建 6/10,此圖為小白路線 authoritative source。處置:僅存檔,未開渲(使用者未指示)。
