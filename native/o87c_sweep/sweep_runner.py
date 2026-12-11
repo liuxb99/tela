@@ -12,7 +12,7 @@ results.jsonl. Usage:
 Fixed baseline: preset anyflow2-ref2va, dit=int8, ref smoke_ref.png,
 --audio generate, seed 42124, standard fox prompt (o87c_prompt.txt).
 """
-import argparse, csv, json, os, re, subprocess, sys, threading, time
+import argparse, csv, json, os, re, shlex, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TELA = r"D:/AI-Work/tela-wt-c/native/build-o87c/tela.exe"
@@ -120,9 +120,9 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--setenv", action="append", default=[])
     ap.add_argument("--no-ref", action="store_true")
-    ap.add_argument("--", dest="extra", nargs=argparse.REMAINDER, default=[])
+    ap.add_argument("--extra", default="")
     a = ap.parse_args()
-    extra = [x for x in a.extra if x != "--"]
+    extra = shlex.split(a.extra) if a.extra else []
 
     env = dict(os.environ)
     env["TELA_MODELS"] = MODELS
