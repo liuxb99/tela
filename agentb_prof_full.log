@@ -1,0 +1,7 @@
+WARNING: CPU context switches trace requires administrative privileges, disabling.
+WARNING: CPU sampling requires administrative privileges, disabling.
+Collecting data...
+Generating 'C:\Users\cyliu99\AppData\Local\Temp\nsys-report-0b2a.qdstrm'
+[1/1] [0%                          ] agentb_prof_full.nsys-rep[1/1] [0%                          ] agentb_prof_full.nsys-rep[1/1] [6%                          ] agentb_prof_full.nsys-rep[1/1] [13%                         ] agentb_prof_full.nsys-rep[1/1] [==20%                       ] agentb_prof_full.nsys-rep[1/1] [====27%                     ] agentb_prof_full.nsys-rep[1/1] [======34%                   ] agentb_prof_full.nsys-rep[1/1] [========41%                 ] agentb_prof_full.nsys-rep[1/1] [==========48%               ] agentb_prof_full.nsys-rep[1/1] [==========49%               ] agentb_prof_full.nsys-rep[1/1] [===========50%              ] agentb_prof_full.nsys-rep[1/1] [========================100%] agentb_prof_full.nsys-rep[1/1] [========================100%] agentb_prof_full.nsys-rep
+Generated:
+	D:/AI-Work/tela-wt-b/agentb_prof_full.nsys-rep
