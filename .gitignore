@@ -7,3 +7,17 @@ build*/
 __pycache__/
 
 .env
+
+# O87 agent-b profiling artifacts (regenerable; big reports committed explicitly)
+*.sqlite
+*.raw
+build.log
+configure.log
+agentb_ff*.nsys-rep
+agentb_pipe?.nsys-rep
+agentb_pipeA.nsys-rep
+agentb_pipeB.nsys-rep
+agentb_ft1o.nsys-rep
+agentb_prof_baseline.nsys-rep
+agentb_prof_t2.nsys-rep
+agentb_prof_full.nsys-rep
