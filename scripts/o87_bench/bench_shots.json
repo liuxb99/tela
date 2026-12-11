@@ -1,0 +1,40 @@
+{
+  "batch": "o87-qa-bench",
+  "notes": "Agent D QA harness shot definitions. T1/T2/T3 per BENCH_SPEC v1 (D:/AI-Work/h3-speed-o87/BENCH_SPEC.md): standard prompt + seed 42124, AnyFlow2 4-step Ref2VA INT8 fixed spec. T3 = final speed-target tier (1344x768x124f audio MP4). Engine binary borrowed read-only from wt-e build (BUILD_EXIT=0).",
+  "engine": {
+    "tela_bin": "D:/AI-Work/tela-wt-e/native/build/sm89/tela.exe",
+    "models_dir": "D:/AI-Work/tela/models",
+    "env": {"TELA_MODELS": "D:/AI-Work/tela/models"}
+  },
+  "defaults": {
+    "preset": "anyflow2-ref2va",
+    "quant": ["dit=int8", "text=int8"],
+    "spark": "on",
+    "audio": "generate",
+    "vram_budget": "auto",
+    "timeout_s": 3600
+  },
+  "gpu": {
+    "lock_file": "D:/AI-Work/tela/.gpu.lock",
+    "strata_urls": ["http://127.0.0.1:8080/health"],
+    "busy_util_pct": 20,
+    "busy_vram_mb": 1500,
+    "poll_s": 10,
+    "stale_lock_s": 7200
+  },
+  "prompts": {
+    "standard": "Nature documentary shot: a red fox trotting along a forest trail in golden morning light, dappled sunlight through leaves, gentle handheld camera following the fox, leaves drifting down, ambient forest sounds, birdsong, cinematic shallow depth of field, 24fps."
+  },
+  "shots": [
+    {"id": "t1", "tier": "T1", "size": "768x448", "frames": 49, "seed": 42124, "prompt": "standard", "ref": null,
+     "note": "BENCH_SPEC T1: community-benchmark reproduction tier. frames=49 is 4n+1 but not 17k+5 cadence; engine may round - record actual."},
+    {"id": "t2", "tier": "T2", "size": "960x544", "frames": 124, "seed": 42124, "prompt": "standard", "ref": null,
+     "note": "BENCH_SPEC T2: cross-engine comparison tier, standard prompt seed=42124."},
+    {"id": "t3", "tier": "T3", "size": "1344x768", "frames": 124, "seed": 42124, "prompt": "standard", "ref": null,
+     "note": "BENCH_SPEC T3: final speed-target tier, audio MP4 (AAC 32kHz stereo or equivalent). Fixed spec: AnyFlow2 4-step ref2va, dit=int8 text=int8."},
+    {"id": "t3-ref2va", "tier": "T3", "size": "1344x768", "frames": 124, "seed": 42125, "prompt": "standard",
+     "ref": "D:/AI-Work/h3-speed-o87/agent-d/batch_runs/o87-10shot-fullspec/s01_tail.png",
+     "ref_optional": true,
+     "note": "AnyFlow2 ref2va shot with image ref (previous-shot tail). Skipped-with-note if ref file absent."}
+  ]
+}
