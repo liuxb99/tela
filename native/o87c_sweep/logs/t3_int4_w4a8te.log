@@ -1,9 +1,34 @@
 model preset=D:\AI-Work\tela-wt-c\native\presets\anyflow2-ref2va.txt
-tela: GPU 0 (RTX 4060 Laptop GPU) out of memory: 1.2 / 8.0 GiB free (6.6 GiB used) [preflight]
-
-  top processes holding VRAM on GPU 0:
-    PID              VRAM  PROCESS
-    25640             n/a  ChatGPT.exe
-    46524             n/a  tela.exe
-
-  lower --vram-budget (e.g. 6gb/12gb) or pass --device <n>
+model checkpoint=D:/AI-Work/tela/models\diffusion_models\minimax-h3-ref2va-int4.safetensors [path]
+model text_encoder=D:/AI-Work/tela/models\text_encoders\qwen3vl_32b_minimax_h3_int4.safetensors [tela]
+model video_vae_decode=D:/AI-Work/tela/models\vae\minimax_h3_video_vae_int8_convrot.safetensors [tela]
+model audio_vae=D:/AI-Work/tela/models\vae\minimax_h3_audio_vae_fp32.safetensors [tela]
+model lora=D:/AI-Work/tela/models\loras\anyflow2_h3_ref2va_33b_4step_bf16.safetensors [tela]
+model lora=D:/AI-Work/tela/models\loras\anyflow2_h3_ref2va_33b_4step_bf16.safetensors [tela]
+warning: duplicate LoRA 'anyflow2_h3_ref2va_33b_4step_bf16.safetensors' skipped (already loaded); to increase strength use --lora anyflow2_h3_ref2va_33b_4step_bf16.safetensors:<strength>, e.g. :2.0
+w4a4 self-contained (11.8 GB · loaded in 5.37 s · minimax-h3-ref2va-int4.safetensors)
+dit_load budget_mib=6662 refiner=pinned resident=30/50 heap_mapped_mib=5884.0 heap_used_mib=9804.0 checkpoint_tail_bytes=3853516800
+anyflow2 loaded horizon basis head: basis=128 rank=256 v_scale=1.000 a_scale=1.000 heap=branch (13.25 MiB)
+lora_branch attached 312 factor pairs + 0 shadow-folded linears (2639.0 MiB, mapped=740.0 MiB)
+schedule source=anyflow2 steps=4 shift=12/3 s0=(1.0000,1.0000) s1=(0.9689,0.8864)
+anyflow2 active config: steps=4 sampler=euler cfg=1.0 shift=12/3 final_step=0.6
+  . : = +###   sfumato - tela v0.5.19  ready in 8.6 s
+   : = +####   gpu        RTX 4060 Laptop GPU (sm_89, 8.6 GB) | int4.w4a8.mma_fp8.mma_fp8
+  . : = +###   preset     anyflow2-ref2va.txt
+   : = +####   weights    minimax-h3-ref2va-int4 | 10.3 GB streamed (30/50)
+  . : = +###   LoRAs      anyflow2_h3_ref2va_33b_4step_bf16 1.0 branch
+               attention  Spark fidelity | top-k 20 % | 1 dense steps
+               memory     6.9 GB of 8.6 GB in use | arena 0.0 GB
+               license    BUSL-1.1 (free < $1M) | enterprise@scrapegraphai.com
+text_encoder prefix=miss
+text_w4a8 host=mmap g=256 r=32 smooth=on gb=13.95 slot_mb=243.3 load_s=0.01
+cache prompt=miss sheet=miss guide=miss sound=miss
+codecs evicted text_encoder after encode
+dit_stream resident=15/50 streamed=35 ring=block ring_mib=490.0 arena_mib=2590.3 heap_mib=2944.0 branch_mib=896.0
+video_vae loaded ViT3DDecoder file=minimax_h3_video_vae_int8_convrot.safetensors prec=int8
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=13495.4 sheet_ms=472.8 keyframe_ms=0.0 guide_ms=0.0 sound_ms=0.0 pack_ms=217.8 restore_ms=1023.4 sample_ms=156046.7 decode_ms=24177.3
+render · render · 5.2 s at 0.98 MP · 200.1 s (DiT 155.4 · encode 16.0 · decode 24.2 · other 4.5) · 38.7 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=ON quant_norm=ON attn_gate=ON swiglu_quant=ON mlp_gate=ON cuda_graph=OFF(disabled) ref_cache=OFF text_evictions=1 heap_parks=1 streamed_blocks=35/50 overlap_encode=OFF enc=16.01s dit=155.44s vae=24.18s total=200.08s vram_plan=resident=15/50,ring=block,qkv_chunk=2048,head_groups=1,branch_stream=on,peak_mib=6880
+[tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt); heap_parks=1 (ensure_vram)
+clip i=1/1 guide=none out=D:\AI-Work\tela-wt-c\native\o87c_sweep\out\t3_int4_w4a8te.mp4 hit=0 encode_ms=16012.131800 sample_ms=156046.669400 decode_ms=24177.348600 s=201.299265
