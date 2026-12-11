@@ -11,8 +11,18 @@ if errorlevel 1 (
   echo [build] vcvars64 FAILED
   exit /b 1
 )
+rem Pin the MSVC compiler explicitly (a stale cache from a non-vcvars run
+rem would otherwise pin msys64 g++ and break the configure).
+set "CL_EXE="
+for /f "delims=" %%i in ('where cl.exe 2^>nul') do if not defined CL_EXE set "CL_EXE=%%i"
+if not defined CL_EXE (
+  echo [build] cl.exe not found after vcvars64
+  exit /b 1
+)
+rem Drop stale configure dir so the pinned compiler is re-detected cleanly.
+if exist "D:\AI-Work\tela-wt-e\native\build\sm89" rmdir /s /q "D:\AI-Work\tela-wt-e\native\build\sm89"
 cd /d D:\AI-Work\tela-wt-e\native
-cmake --preset sm89 -DTELA_TESTS=OFF
+cmake --preset sm89 -DTELA_TESTS=OFF -DCMAKE_CXX_COMPILER="%CL_EXE%" -DCMAKE_CUDA_HOST_COMPILER="%CL_EXE%"
 if errorlevel 1 (
   echo [build] configure FAILED
   exit /b 1
