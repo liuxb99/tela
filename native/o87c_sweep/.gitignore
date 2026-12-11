@@ -1,0 +1,6 @@
+out/
+spill/
+driver.log
+failures.txt
+t3_run.log
+SWEEP_DONE
