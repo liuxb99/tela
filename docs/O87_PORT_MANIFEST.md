@@ -128,6 +128,23 @@ ffprobe -v error -show_entries stream=codec_type,codec_name -of csv /abs/smoke_o
 - 結果登記：一行 JSON append 至 `D:/AI-Work/h3-speed-o87/RESULTS/<agent>.jsonl`（格式見 BENCH_SPEC.md）。
 - 環境紀律：Strata 8080 全程不停/不重啟/不改設定；heavy 工作前後各做一次 health check。
 
-## 8. O87 煙霧測試結果（本輪實測）
+## 8. O87 煙霧測試結果（2026-12-12 實測，PASS）
 
-（建置與模型就緒後填寫：解析度/幀數/音訊/MP4/各階段耗時/EXIT code。）
+- **Build**：源碼建置成功（非 portable release）。MSVC (VS18 Community, cl 19.51) + CUDA 13.3 + preset `sm89`
+  （`CMAKE_CUDA_ARCHITECTURES=89`、Release、Ninja、`TELA_TESTS=OFF`）。
+  需显式 `-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_CUDA_HOST_COMPILER=cl`
+  （否则 CMake 抓到 PATH 上壞掉的 MSYS g++ 而失敗）。產物 `native/build/sm89/tela.exe`。
+  `tela doctor`：GPU RTX 4060 Laptop (sm_89) supported、6.9/8.0 GB free VRAM、ffmpeg/ffprobe ok、
+  presets 全識別（anyflow2-ref2va/t2va/default/viggle-remake）。
+- **煙霧渲染**（480×256、33 frames、`--audio generate`、seed 42、AnyFlow2 4-step ref2va preset）：
+  - EXIT=0；輸出 `smoke_out.mp4`（ffprobe 驗證：H.264 480×256 24fps + **AAC 32kHz stereo 音訊串流存在**，1.625s）。
+  - 各階段耗時（`[tela:perf]` log 原文）：text encode 18.89s、DiT 4-step 17.66s、video VAE decode 1.53s、
+    **total 40.57s**；peak VRAM 6930 MiB；DiT 串流 resident=15/50 blocks（8GB VRAM roofline streaming 如設計作動）。
+  - 排程驗證：`schedule source=anyflow2 steps=4 shift=12/3 s0=(1.0000,1.0000) s1=(0.9689,0.8864)` —
+    與官方 ref2va knots（0.968944…）一致；LoRA `anyflow2_h3_ref2va_33b_4step_bf16 1.0 fold` 載入成功。
+  - 注意：`--frames 33` 輸出 39 frames（音訊驅動之幀數对齐）；`weight_spill reason=tight_host_ram`
+    觸發 NVMe 串流（32GB RAM 下 TE 27GB 所致）— 正式 T3 渲染若 RAM 吃緊可加 `--ram-budget`/`--spill-dir` 或
+    改用 INT4 TE，但不得降 size/frames/音訊。
+- **Strata 8080**：渲染前後 health check 均無回應（HTTP 000，本輪 Strata 未運行）；未觸停/重啟任何服務。
+- **模型下載**：`[dl] done` 前已齊 smoke 所需全部（comfy INT8 堆疊 + Singularity + AnyFlow2 LoRAs）；
+  INT4 备选堆疊仍在下載（不影響本產線）。
