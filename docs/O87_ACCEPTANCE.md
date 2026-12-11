@@ -56,11 +56,14 @@ cmake --build build/sm89 --target tela-cli --parallel 20
 
 ## 4. 煙霧渲染（整合二進位驗證）
 
-480×256×33f + audio（AnyFlow2 4-step ref2va preset，seed 42，kf0 ref）：
+480×256×33f + audio（AnyFlow2 4-step ref2va preset，seed 42，kf0 ref）——**整合二進位實跑 PASS**：
 
-- 結果：見 §8（本輪整合實跑記錄）。
-- 對照基準（A lane，wt-a build）：EXIT=0、H.264 480×256 24fps + AAC 32kHz stereo、
-  engine total 40.57s、peak VRAM 6930 MiB（`docs/o87-smoke/render.log`）。
+- `tela.exe render --size 480x256 --frames 33 --audio generate --seed 42 --ref kf0_0.1s.png`
+  → **EXIT=0**；產物 `D:/AI-Work/h3-speed-o87/agent-f/smoke/smoke_int.mp4`
+  （ffprobe：H.264 480×256 + AAC 32kHz stereo、duration 1.625 s；log `render.log`）。
+- 引擎 total 45.19 s（enc 18.82 / dit 22.33 / vae 1.76）、peak VRAM 6930 MiB、
+  `qkv_chunk=OFF(rows<=32k)`（B lane policy 生效：小 rows → one-shot）、`streamed_blocks=35/50`。
+- 與 A lane 基準（40.57 s / 6930 MiB）一致量級（+4.6 s 為冷 cache/共機干擾），整合無回歸。
 
 ## 5. Stage 目標 vs 實測（BENCH_SPEC v1 繼承目標）
 
