@@ -1,0 +1,98 @@
+{
+  "batch": "o87-10shot-continuity",
+  "notes": "10-shot tail-frame continuity protocol: shot 1 seeds the scene, every later shot renders with --ref <previous tail>:960x544. AnyFlow2 4-step Ref2VA INT8, 960x544x124f, audio on, deterministic seeds. | 2026-12-12: engine->wt-e own build (BUILD_EXIT=0); defaults.size fixed-spec 1344x768 for official acceptance re-run",
+  "engine": {
+    "tela_bin": "D:/AI-Work/tela-wt-e/native/build/sm89/tela.exe",
+    "models_dir": "D:/AI-Work/tela/models",
+    "env": {
+      "TELA_MODELS": "D:/AI-Work/tela/models"
+    }
+  },
+  "defaults": {
+    "size": "1344x768",
+    "frames": 124,
+    "seed_base": 42124,
+    "preset": "anyflow2-ref2va",
+    "quant": [
+      "dit=int8",
+      "text=int8"
+    ],
+    "audio": "generate",
+    "vram_budget": "auto",
+    "timeout_s": 3600,
+    "spill_dir": "D:/AI-Work/tela/spill"
+  },
+  "gpu": {
+    "lock_file": "D:/AI-Work/tela/.gpu.lock",
+    "strata_urls": [
+      "http://127.0.0.1:8080/health"
+    ],
+    "busy_util_pct": 20,
+    "busy_vram_mb": 1500,
+    "poll_s": 10,
+    "stale_lock_s": 7200
+  },
+  "shots": [
+    {
+      "id": "s01",
+      "prompt": "Cinematic wildlife documentary shot. A red fox walks through a forest clearing in golden morning light, low camera tracking alongside it, shallow depth of field, natural color grade, photorealistic fur detail, soft ambient forest sound.",
+      "seed": 42124,
+      "ref": null,
+      "note": "scene seed (text-only ref2va)"
+    },
+    {
+      "id": "s02",
+      "prompt": "Continuation: the same red fox keeps trotting through the forest clearing in golden morning light. Low tracking camera keeps pace alongside it, shallow depth of field, natural color grade, photorealistic fur detail, soft ambient forest sound.",
+      "seed": 42125,
+      "chain": true
+    },
+    {
+      "id": "s03",
+      "prompt": "Continuation: the same red fox slows to a stop in the clearing and lifts its head, ears twitching, looking alertly toward camera. Golden morning light, shallow depth of field, photorealistic fur detail, soft ambient forest sound.",
+      "seed": 42126,
+      "chain": true
+    },
+    {
+      "id": "s04",
+      "prompt": "Continuation: close-up of the same red fox's face, golden rim light on its fur; it blinks slowly and breathes calmly. Shallow depth of field, photorealistic fur detail, quiet forest ambience.",
+      "seed": 42127,
+      "chain": true
+    },
+    {
+      "id": "s05",
+      "prompt": "Continuation: the same red fox lowers its head, sniffs the ground, then starts trotting forward again. Golden morning light, low tracking camera, photorealistic fur detail, soft ambient forest sound.",
+      "seed": 42128,
+      "chain": true
+    },
+    {
+      "id": "s06",
+      "prompt": "Continuation: the same red fox weaves between tree trunks at the edge of the clearing while the camera tracks smoothly after it. Dappled golden morning light, shallow depth of field, photorealistic fur detail, soft ambient forest sound.",
+      "seed": 42129,
+      "chain": true
+    },
+    {
+      "id": "s07",
+      "prompt": "Continuation: the same red fox steps through a shallow forest stream, water droplets flicking off its fur in golden light. Slow-motion feel, shallow depth of field, photorealistic fur detail, gentle water and forest sounds.",
+      "seed": 42130,
+      "chain": true
+    },
+    {
+      "id": "s08",
+      "prompt": "Continuation: the same red fox climbs a small grassy embankment, briefly silhouetted against the golden morning sun, then steps onto flat ground. Backlit rim light, shallow depth of field, photorealistic fur detail, soft ambient forest sound.",
+      "seed": 42131,
+      "chain": true
+    },
+    {
+      "id": "s09",
+      "prompt": "Continuation: the same red fox pauses at the edge of the clearing and looks back over its shoulder one last time. Golden morning light, shallow depth of field, photorealistic fur detail, soft ambient forest sound.",
+      "seed": 42132,
+      "chain": true
+    },
+    {
+      "id": "s10",
+      "prompt": "Continuation: the same red fox trots away along a forest path into the distance while the camera holds on the empty sunlit clearing. Golden morning light, natural color grade, photorealistic detail, fading forest ambience.",
+      "seed": 42133,
+      "chain": true
+    }
+  ]
+}
