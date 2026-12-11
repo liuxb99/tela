@@ -20,8 +20,9 @@ if not defined CL_EXE (
   exit /b 1
 )
 rem Drop stale configure dir so the pinned compiler is re-detected cleanly.
-if exist "D:\AI-Work\tela-wt-e\native\build\sm89" rmdir /s /q "D:\AI-Work\tela-wt-e\native\build\sm89"
-cd /d D:\AI-Work\tela-wt-e\native
+set "ROOT=%~dp0.."
+if exist "%ROOT%\native\build\sm89" rmdir /s /q "%ROOT%\native\build\sm89"
+cd /d "%ROOT%\native"
 cmake --preset sm89 -DTELA_TESTS=OFF -DCMAKE_CXX_COMPILER="%CL_EXE%" -DCMAKE_CUDA_HOST_COMPILER="%CL_EXE%"
 if errorlevel 1 (
   echo [build] configure FAILED

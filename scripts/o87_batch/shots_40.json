@@ -2,7 +2,7 @@
   "batch": "o87-40shot-stress",
   "notes": "40-shot stress test: same continuity chain extended to 4 acts (40 x 5.2 s). Exercises retry/resume/mutex under sustained GPU load.",
   "engine": {
-    "tela_bin": "D:/AI-Work/tela-wt-e/native/build/sm89/tela.exe",
+    "tela_bin": "D:/AI-Work/tela-wt-int/native/build/sm89/tela.exe",
     "models_dir": "D:/AI-Work/tela/models",
     "env": {
       "TELA_MODELS": "D:/AI-Work/tela/models"
@@ -19,7 +19,8 @@
     ],
     "audio": "generate",
     "vram_budget": "auto",
-    "timeout_s": 3600
+    "timeout_s": 3600,
+    "spill_dir": "D:/AI-Work/tela/spill"
   },
   "gpu": {
     "lock_file": "D:/AI-Work/tela/.gpu.lock",
