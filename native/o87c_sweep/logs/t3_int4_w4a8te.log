@@ -1,0 +1,9 @@
+model preset=D:\AI-Work\tela-wt-c\native\presets\anyflow2-ref2va.txt
+tela: GPU 0 (RTX 4060 Laptop GPU) out of memory: 1.2 / 8.0 GiB free (6.6 GiB used) [preflight]
+
+  top processes holding VRAM on GPU 0:
+    PID              VRAM  PROCESS
+    25640             n/a  ChatGPT.exe
+    46524             n/a  tela.exe
+
+  lower --vram-budget (e.g. 6gb/12gb) or pass --device <n>
