@@ -554,6 +554,7 @@ def main(argv=None) -> int:
                            "verify": metric["verify"], "error": metric["error"]})
 
                 if metric["status"] == "ok":
+                    st["out"] = out_path
                     # tail frame for the next shot
                     if extract_tail(out_path, tail_path):
                         st["tail"] = tail_path
