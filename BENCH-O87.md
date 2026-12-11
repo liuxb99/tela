@@ -15,8 +15,8 @@ Lane: `o87/agent-b-sm89`（Agent B2 續做 B1）· 日期：2026-12-12 · 工具
 - **已實作並量測：`--qkv-chunk off` / `8192`** → DiT 124.8→**121.5–121.6 s（−2.6%）**、
   端到端 151.5→**147.7 s（−2.5%）**；輸出與 baseline 同 seed 同設定（PSNR 差異落在
   run-to-run 變異帶內，§5.4）。**8192 為最佳平衡**（resident 9/50、peak VRAM 最低）。
-- **已 baking 進源碼**：`resolve_qkv_chunk()` 小 L2 policy（§5.3）——預設設定即享有改善，
-  驗證 run 見 §6。
+- **已 baking 進源碼並驗證**：`resolve_qkv_chunk()` 小 L2 policy（§5.3）——預設設定（無 CLI flag）
+  實測 resolved `qkv_chunk=0`、**DiT 121.49 s（−2.6%）、端到端 148.30 s（−2.1%）**（§6）。
 - CUDA graph 在此機型被 `streamed_blocks` _gate 關閉；實測 launch gap 預算僅 ~50 ms（0.04%），投報率低（§4.4）。
 
 ## 1. 環境與建置
@@ -24,7 +24,7 @@ Lane: `o87/agent-b-sm89`（Agent B2 續做 B1）· 日期：2026-12-12 · 工具
 | 項目 | 值 |
 |---|---|
 | 機器 | O87 · Windows 11 · git-bash MSYS |
-| GPU | NVIDIA GeForce RTX 4060 Laptop GPU · **sm_89 · 24 SMs**（nsys `TARGET_INFO_CUDA_DEVICE.numMultiprocessors=24`）· 8188 MiB · L2 24 MB（<32 MB → 引擎 `small_l2` 路徑） |
+| GPU | NVIDIA GeForce RTX 4060 Laptop GPU · **sm_89 · 24 SMs**（nsys `TARGET_INFO_CUDA_DEVICE.numMultiprocessors=24`）· 8188 MiB · L2 **32 MiB**（實測 `l2CacheSize=33554432`；kernel `small_l2` 判斷為 `<32MB` → 本機為 false，走 large-L2 路徑） |
 | 工具鏈 | CUDA 13.3 · VS18 Community（vcvars64.bat）· cmake/ninja · nsys 2026.1.3 |
 | 建置 | `vcvars64.bat` + `cmake --preset sm89 -DTELA_TESTS=OFF` + 顯式 `-DCMAKE_C/CXX/CUDA_HOST_COMPILER=cl`（否則抓到 MSYS g++ 失敗）；build 目錄 `native/build/sm89/`；參考 `tela-wt-e/scripts/o87_build.bat` |
 | 模型 | `TELA_MODELS=D:/AI-Work/tela/models`：DiT `Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors`（19.4 GB, int8, 50 blocks）、text encoder qwen3vl_32b int8、video VAE int8（ViT3DDecoder）、audio VAE fp32、LoRA `anyflow2_h3_ref2va_33b_4step_bf16` |
@@ -150,11 +150,21 @@ resident blocks（9 vs 6）且 peak VRAM 最低——**8192 為本鏡最佳平�
 
 ### 5.3 【已實作・源碼變更】將量測結果 baking 進 planner policy（resolve_qkv_chunk）
 
-`native/src/plan/make.cpp` `resolve_qkv_chunk()`：原 auto policy 為 `rows > 32768 ? 4096 : 0`，
-本鏡 rows≈36.5k 落入 4096 chunk。變更：小 L2（<32 MB，RTX 4060 Laptop class）且
-rows ≤ 40960（QKV buffer ≤ ~1.8 GB）時回傳 0（不 chunk），讓單次 GEMM 走 Swizzle<4> 路徑。
-此為 compile-layer 變更，不改產線規格/CLI；大 L2 GPU 與超大 rows 行為不變。
-**驗證量測**：重 build 後以預設設定（無 CLI flag）重跑標準鏡 → 見 §6 表 `auto-policy` 列。
+`native/src/plan/make.cpp` `resolve_qkv_chunk()`：原 auto policy 為 `rows > 32768 ? 4096 : 0`。
+實測（新增 `[qkv-policy]` stderr 除錯輸出）：本鏡 **rows=38854/37984**（>32768 → 落 4096 chunk），
+O87 **L2=33554432 B（恰 32 MiB）**。變更：L2 ≤ 32 MB（RTX 4060 Laptop class）且
+rows ≤ 40960（QKV buffer ~1.7 GB）時回傳 0（不 chunk），單次 GEMM 省下 per-chunk
+launch + requant 開銷。compile-layer 變更，不改產線規格/CLI；大 L2 GPU 與超大 rows 行為不變。
+注意：初版門檻誤寫 `<32 MB`，恰好漏掉本機（L2 恰 32 MiB）→ 已改 `<=` 並重 build 驗證。
+kernel 層 `small_l2` 判斷（int8.cu `<32MB`）對本機同為 false——改善機制是
+one-shot vs chunking，而非 Swizzle<4> 路徑切換。
+
+**驗證量測**（重 build 後預設設定、無 CLI flag，`agentb_qkvauto.log`）：
+- resolved `qkv_chunk=0`（vram_plan 行）、顯示字串 `OFF(rows<=32k)` —— 與 `--qkv-chunk off` 相同
+- arena 4228.5 MiB / resident 6/50 —— 與 off 實驗一致，確認 policy 生效
+- **DiT 121.49 s（vs default 124.8 → −2.6%）· 端到端 148.30 s（−2.1%）· peak 6916 MiB**
+- PSNR vs probe：avg=28.9（變異帶內，§5.4）
+- 第一次驗證 run 與他 agent 渲染撞車（dit=1139 s、heap  contention）→ 作廢重測
 
 ### 5.4 輸出等價性（同 seed 同設定）
 
@@ -162,6 +172,7 @@ rows ≤ 40960（QKV buffer ≤ ~1.8 GB）時回傳 0（不 chunk），讓單次
 - probe(default,暖) vs baseline(default,冷)：PSNR y=27.1 / avg=28.8
 - qkvoff vs probe：PSNR y=26.8 / avg=28.5 ← **與重跑變異同帶，未超出**
 - qkvoff vs baseline：PSNR y=26.1 / avg=27.7
+- qkvauto（預設 policy，§5.3）vs probe：PSNR avg=28.9 ← 變異帶內
 
 結論：qkv-chunk off 的輸出差異無法與正常重跑變異區分（pipeline 非位元確定性）；無系統性品質偏移。
 （ffmpeg psnr filter，124 幀全量。）
@@ -185,10 +196,11 @@ rows ≤ 40960（QKV buffer ≤ ~1.8 GB）時回傳 0（不 chunk），讓單次
 | default（暖） | 124.8 | 151.5 | 47.4/27.0/25.6/26.9 | y=27.1（互跑） | agentb_probe.log |
 | **`--qkv-chunk off`** | **121.6** | **148.7** | 未 profiling | y=26.8（變異帶內） | agentb_qkvoff.log |
 | **`--qkv-chunk 8192`** | **121.5** | **147.7** | 未 profiling | y=27.6 vs probe（變異帶內） | **最佳平衡**：agentb_qkv8192.log |
-| auto-policy（源碼變更後，預設） | 見下 | 見下 | — | — | §5.3 驗證 run |
+| **auto-policy（源碼變更後，預設）** | **121.5** | **148.3** | 未 profiling | avg=28.9 vs probe（變異帶內） | **baked-in 已驗證**：agentb_qkvauto.log |
 
-auto-policy 驗證：重 build 後預設設定重跑，預期 log 顯示 `qkv_chunk=OFF(rows<=32k)` 或
-`qkv_chunk=0`、DiT ≈121.5 s（與 8192/off 同帶）。結果填入後即為 baked-in 改善的 after 量測。
+auto-policy 驗證（完成）：`[tela:perf]` 顯示字串 `OFF(rows<=32k)` + vram_plan `qkv_chunk=0`
+（與 off 相同）；DiT 121.49 s 與 8192/off 同帶 → baked-in 改善成立。log：`agentb_qkvauto.log`
+（重試腳本 `agentb_qkvauto_run.sh`，GPU 共用；撞車 run 作廢重測，見 §5.3）。
 
 ## 7. 重現方式與產物清单
 
@@ -196,7 +208,7 @@ auto-policy 驗證：重 build 後預設設定重跑，預期 log 顯示 `qkv_ch
 |---|---|---|
 | `agentb_baseline.log` / `agentb_baseline.mp4` | 冷啟動 baseline | log 已 commit；mp4 入 .gitignore（*.mp4） |
 | `agentb_probe.log` / `agentb_probe.mp4` | 暖啟動 baseline | 同上 |
-| `agentb_prof_full.nsys-rep` / `.sqlite` | 全渲染 nsys profile | nsys-rep 已 commit；sqlite 入 .gitignore |
+| `agentb_prof_full.nsys-rep` / `.sqlite` | 全渲染 nsys profile | .gitignore（nsys-rep 含 Supabase PAT；sqlite 為大檔）；本機保留，可用 `nsys export` 再生 |
 | `agentb_prof_baseline.nsys-rep` / `agentb_prof_t2.nsys-rep` | 前任 B1 的 stage profiles | .gitignore（push protection：內含 Supabase PAT，GitHub secret scanning 阻擋） |
 | `agentb_ff9.nsys-rep` 等 ff*/pipe* | 前任 B1 的中間 profiles | .gitignore（agentb_ff*.nsys-rep 等） |
 | `agentb_nsys_analysis.py` | sqlite 解析腳本（top kernels/NVTX/launch/busy-span） | 已 commit |
@@ -204,6 +216,7 @@ auto-policy 驗證：重 build 後預設設定重跑，預期 log 顯示 `qkv_ch
 | `agentb_qkv8192.log` / `.mp4` | qkv-chunk 8192 量測 | 本輪 commit（log）；mp4 入 .gitignore |
 | `agentb_prompt.txt` | harbor prompt | 已 commit |
 | `native/src/plan/make.cpp` | resolve_qkv_chunk 小 L2 policy（§5.3） | 本輪 commit |
+| `agentb_qkvauto.log` / `agentb_qkvauto_run.sh` | auto-policy 驗證 run（重試腳本） | 本輪 commit（log+腳本） |
 
 重現量測：直接跑 §2 指令 + `--qkv-chunk off`；解析：`python agentb_nsys_analysis.py`（需先 nsys export sqlite）。
 
