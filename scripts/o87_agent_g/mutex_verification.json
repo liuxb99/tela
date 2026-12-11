@@ -1,0 +1,47 @@
+[
+ {
+  "check": "A strata-live-probe",
+  "pass": true,
+  "detail": "status=200 body_keys=['api_key', 'api_monitor', 'image_generation', 'images', 'loaded', 'max_context', 'model', 'service', 'status'] busy_field_present=False"
+ },
+ {
+  "check": "B1 strata-busy-detected",
+  "pass": true,
+  "detail": "probe with busy=true health -> strata_busy=True"
+ },
+ {
+  "check": "B2 acquire-blocked-while-busy",
+  "pass": true,
+  "detail": "acquire(timeout=4s) while Strata busy returned False after 4.3s"
+ },
+ {
+  "check": "B3 acquire-succeeds-when-idle",
+  "pass": true,
+  "detail": "acquire after busy->idle returned True after 0.1s"
+ },
+ {
+  "check": "C1 lock-blocks-second-acquirer",
+  "pass": true,
+  "detail": "second acquire while holder pid alive returned False after 4.3s"
+ },
+ {
+  "check": "C2 lock-owner-visible",
+  "pass": true,
+  "detail": "probe lock owner pid=45648 vs holder's actual os.getpid()=45648 (Popen.pid=43712 differs: venv launcher wrapper)"
+ },
+ {
+  "check": "C3 dead-pid-lock-broken",
+  "pass": true,
+  "detail": "acquire after holder exit (dead pid) returned True — stale broken"
+ },
+ {
+  "check": "D stale-by-age-broken",
+  "pass": true,
+  "detail": "lock age>stale_lock_s broken, acquire=True after 0.1s"
+ },
+ {
+  "check": "E nvidia-smi-gating",
+  "pass": true,
+  "detail": "gpu={'vram_used_mb': 6267, 'vram_total_mb': 8188, 'util_gpu_pct': 0} gpu_busy=True (expected True from thresholds)"
+ }
+]

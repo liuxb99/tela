@@ -1,0 +1,162 @@
+[
+ {
+  "endpoint": "/livez",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"alive\": true, \"status\": \"ok\"}",
+  "note": "20ms",
+  "ts": "07:31:10"
+ },
+ {
+  "endpoint": "/readyz",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"ready\": true, \"status\": \"ok\"}",
+  "note": "26ms",
+  "ts": "07:31:10"
+ },
+ {
+  "endpoint": "/health",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"abi_version\": 5, \"gpu\": \"RTX 4060 Laptop GPU\", \"jobs_in_progress\": 0, \"jobs_queued\": 0, \"ok\": true, \"preload_codecs\": false, \"ready\": true, \"renders\": 1, \"residency\": {\"aux_evictions\": 1, \"aux_resident\": false, \"aux_tier\": \"disk\", \"degraded_reason\": \"host_ram_insufficient\", \"has_aux_stages\": true,",
+  "note": "4ms",
+  "ts": "07:31:10"
+ },
+ {
+  "endpoint": "/metrics",
+  "method": "GET",
+  "http": 200,
+  "summary": "# TYPE tela_ready gauge\ntela_ready 1\n# TYPE tela_jobs_queued gauge\ntela_jobs_queued 0\n# TYPE tela_jobs_active gauge\ntela_jobs_active 0\n# TYPE tela_requests_total counter\ntela_requests_total 33\n# TYPE tela_renders_total counter\ntela_renders_total 1\n# TYPE tela_vram_free_bytes gauge\ntela_vram_free_byt",
+  "note": "12ms",
+  "ts": "07:31:10"
+ },
+ {
+  "endpoint": "/v1/models",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"data\": [{\"bytes\": 20967647456, \"capabilities\": {\"audio\": true, \"controlnet\": true, \"image\": true, \"video\": true}, \"created\": 1797015145, \"default_fps\": 24.0, \"family\": \"h3\", \"format\": \"INT8\", \"id\": \"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors\", \"object\": \"model\", \"owned_by\": \"tela\",",
+  "note": "16ms",
+  "ts": "07:31:10"
+ },
+ {
+  "endpoint": "/v1/videos",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"data\": [{\"completed_at\": 1797030623, \"created_at\": 1797030570, \"elapsed_s\": 52.979, \"error\": null, \"expires_at\": 1797034223, \"frames\": 39, \"height\": 256, \"id\": \"vid_00000009_bbb2c055\", \"model\": \"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors\", \"object\": \"video\", \"progress\": 100, \"remix",
+  "note": "",
+  "ts": "07:31:10"
+ },
+ {
+  "endpoint": "/v1/videos",
+  "method": "POST",
+  "http": 202,
+  "summary": "{\"completed_at\": null, \"created_at\": 1797031870, \"elapsed_s\": 0.0, \"error\": null, \"expires_at\": null, \"frames\": 33, \"id\": \"vid_00000038_41d4f430\", \"model\": \"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors\", \"object\": \"video\", \"progress\": 0, \"remixed_from_video_id\": null, \"seconds\": \"1.38\", \"size\": \"480x256\", \"status\": \"queued\"}",
+  "note": "submit 480x256x33f+audio",
+  "ts": "07:31:10"
+ },
+ {
+  "endpoint": "/v1/videos/{id}",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"completed_at\": 1797031891, \"created_at\": 1797031870, \"elapsed_s\": 21.507, \"error\": null, \"expires_at\": 1797035491, \"frames\": 39, \"height\": 256, \"id\": \"vid_00000038_41d4f430\", \"model\": \"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors\", \"object\": \"video\", \"progress\": 100, \"remixed_from_video_id\": null, \"seconds\": \"1.62\", \"size\": \"480x256\", \"status\": \"completed\", \"tela\": {\"cache_hit\": tr",
+  "note": "poll 9 samples: [(0.0, 'in_progress', 15), (3.0, 'in_progress', 18), (6.1, 'in_progress', 18), (9.1, 'in_progress', 31), (12.1, 'in_progress', 48), (15.1, 'in_progress', 63), (18.1, 'in_progress', 81), (21.1, 'in_progress', 95), (24.1, 'completed', 100)]",
+  "ts": "07:31:34"
+ },
+ {
+  "endpoint": "/v1/videos/{id}/content",
+  "method": "GET",
+  "http": 200,
+  "summary": "562770 bytes, content-type=video/mp4",
+  "note": "0.0s, saved g_serve_job1.mp4",
+  "ts": "07:31:34"
+ },
+ {
+  "endpoint": "/v1/videos (multipart)",
+  "method": "POST",
+  "http": -1,
+  "summary": "EXCEPTION: FileNotFoundError: [Errno 2] No such file or directory: 'preset=anyflow2-ref2va'",
+  "note": "input_reference=job1 tail frame; preset applied server-side (--preset at launch); options[]=preset rejected over HTTP (docs stale)",
+  "ts": "07:31:34"
+ },
+ {
+  "endpoint": "/v1/videos",
+  "method": "POST",
+  "http": 202,
+  "summary": "{\"completed_at\": null, \"created_at\": 1797031894, \"elapsed_s\": 0.0, \"error\": null, \"expires_at\": null, \"frames\": 65, \"id\": \"vid_00000050_fd64f37f\", \"model\": \"Minimax-h3_Singularity_ref2va_Pruned_v1.3_i",
+  "note": "cancel-test job",
+  "ts": "07:31:34"
+ },
+ {
+  "endpoint": "/v1/videos/{id}",
+  "method": "DELETE",
+  "http": 200,
+  "summary": "{\"deleted\": true, \"id\": \"vid_00000050_fd64f37f\", \"object\": \"video.deleted\"}",
+  "note": "cancel",
+  "ts": "07:31:36"
+ },
+ {
+  "endpoint": "/v1/videos/{id} (post-cancel)",
+  "method": "GET",
+  "http": 404,
+  "summary": "{\"error\": {\"code\": \"not_found\", \"message\": \"video job not found: vid_00000050_fd64f37f\", \"param\": \"id\", \"type\": \"invalid_request_error\"}}",
+  "note": "",
+  "ts": "07:31:38"
+ },
+ {
+  "endpoint": "/v1/videos/{id}/events",
+  "method": "GET(SSE)",
+  "http": 200,
+  "summary": "event: progress | data: {\"completed_at\":null,\"created_at\":1797031898,\"elapsed_s\":0.0,\"error\":null,\"expires_at\":null,\"frames\":65,\"id\":\"vid_00000054_1e22fefe\",\"model\":\"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safet | event: progress | data: {\"completed_at\":null,\"created_at\":1797031898,\"elapsed_s\":0.0,\"error\":null,\"expires_at\":null,\"frames\":65,\"id\":\"vid_00000054_1e22fefe\",\"model\":\"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safet | event: progress | data: {\"completed_at\":null,\"created_at\":1797031898,\"elapsed_s\":0.001,\"error\":null,\"expires_at\":null,\"frames\":65,\"id\":\"vid_00000054_1e22fefe\",\"model\":\"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.saf | event: progress | data: {\"completed_at\":null,\"created_at\":1797031898,\"elapsed_s\":5.632,\"error\":null,\"expires_at\":null,\"frames\":65,\"id\":\"vid_00000054_1e22fefe\",\"model\":\"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.saf",
+  "note": "8 events in 20s",
+  "ts": "07:31:48"
+ },
+ {
+  "endpoint": "/free",
+  "method": "POST",
+  "http": 200,
+  "summary": "{\"ok\":true,\"status\":\"ok\",\"vram_free_mb\":7094,\"vram_total_mb\":8187}",
+  "note": "",
+  "ts": "07:32:06"
+ },
+ {
+  "endpoint": "/health (post-free)",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"abi_version\": 5, \"gpu\": \"RTX 4060 Laptop GPU\", \"jobs_in_progress\": 0, \"jobs_queued\": 0, \"ok\": true, \"preload_codecs\": false, \"ready\": true, \"renders\": 3, \"residency\": {\"aux_evictions\": 0, \"aux_resident\": false, \"aux_tier\": \"disk\", \"degraded_reason\": \"\", \"has_aux_stages\": true, \"heap_parks\": 5, \"ho",
+  "note": "vram_free_mb=7094",
+  "ts": "07:32:06"
+ },
+ {
+  "endpoint": "/v1/videos (multipart ref chaining)",
+  "method": "POST",
+  "http": 400,
+  "summary": "{\"error\":{\"code\":\"invalid_value\",\"message\":\"option 'preset' is not allowed over HTTP\",\"param\":\"options\",\"type\":\"invalid_request_error\"}}",
+  "note": "input_reference=job1 tail frame; preset applied server-side (--preset at launch); options[]=preset rejected over HTTP (docs stale)",
+  "ts": "07:35:39"
+ },
+ {
+  "endpoint": "/v1/videos (multipart ref chaining)",
+  "method": "POST",
+  "http": 202,
+  "summary": "{\"completed_at\": null, \"created_at\": 1797032185, \"elapsed_s\": 0.0, \"error\": null, \"expires_at\": null, \"frames\": 33, \"id\": \"vid_00000063_949f1382\", \"model\": \"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors\", \"object\": \"video\", \"progress\": 0, \"remixed_from_video_id\": null, \"seconds\": \"1.38\", \"size\": \"480x256\", \"status\": \"queued\"}",
+  "note": "input_reference=job1 tail frame; preset applied server-side (--preset at launch); options[]=preset rejected over HTTP (docs stale)",
+  "ts": "07:36:25"
+ },
+ {
+  "endpoint": "/v1/videos/{id2}",
+  "method": "GET",
+  "http": 200,
+  "summary": "{\"completed_at\": 1797032220, \"created_at\": 1797032185, \"elapsed_s\": 35.156, \"error\": null, \"expires_at\": 1797035820, \"frames\": 39, \"height\": 256, \"id\": \"vid_00000063_949f1382\", \"model\": \"Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors\", \"object\": \"video\", \"progress\": 100, \"remixed_from_vi",
+  "note": "poll: [(0.1, 'in_progress', 1), (6.1, 'in_progress', 5), (12.1, 'in_progress', 15), (18.1, 'in_progress', 18), (24.2, 'in_progress', 41), (30.2, 'in_progress', 73), (36.2, 'completed', 100)]",
+  "ts": "07:37:01"
+ },
+ {
+  "endpoint": "/v1/videos/{id2}/content",
+  "method": "GET",
+  "http": 200,
+  "summary": "349162 bytes",
+  "note": "saved g_serve_job2.mp4",
+  "ts": "07:37:01"
+ }
+]
