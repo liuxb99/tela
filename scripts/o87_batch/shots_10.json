@@ -19,7 +19,8 @@
     ],
     "audio": "generate",
     "vram_budget": "auto",
-    "timeout_s": 3600
+    "timeout_s": 3600,
+    "spill_dir": "D:/AI-Work/tela/spill"
   },
   "gpu": {
     "lock_file": "D:/AI-Work/tela/.gpu.lock",

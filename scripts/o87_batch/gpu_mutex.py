@@ -158,6 +158,13 @@ class LockFile:
                 return True
             except FileExistsError:
                 st = self.state()
+                if st.get("owner", {}).get("pid") == self.pid:
+                    # re-entrant: we already hold this lock (retry path re-acquires)
+                    try:
+                        os.unlink(self.path)
+                        continue
+                    except OSError:
+                        pass
                 if st.get("stale"):
                     _log("breaking stale lock: %s" % json.dumps(st.get("owner", {})))
                     try:
