@@ -1,0 +1,30 @@
+model preset=D:\AI-Work\tela-wt-b\native\presets\anyflow2-ref2va.txt
+model checkpoint=D:/AI-Work/tela/models\diffusion_models\Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors [path]
+model text_encoder=D:/AI-Work/tela/models\text_encoders\qwen3vl_32b_minimax_h3_int8_convrot.safetensors [tela]
+model video_vae_decode=D:/AI-Work/tela/models\vae\minimax_h3_video_vae_int8_convrot.safetensors [tela]
+model audio_vae=D:/AI-Work/tela/models\vae\minimax_h3_audio_vae_fp32.safetensors [tela]
+model lora=D:/AI-Work/tela/models\loras\anyflow2_h3_ref2va_33b_4step_bf16.safetensors [tela]
+anyflow2 loaded horizon basis head: basis=128 rank=256 v_scale=1.000 a_scale=1.000 heap=main (13.25 MiB)
+[tela:perf] event=weight_spill reason=tight_host_ram impact=nvme_stream
+dit_load budget_mib=6662 refiner=pinned resident=15/50 heap_mapped_mib=5568.0 heap_used_mib=18518.0 checkpoint_tail_bytes=13564346880
+schedule source=anyflow2 steps=4 shift=12/3 s0=(1.0000,1.0000) s1=(0.9689,0.8864)
+anyflow2 active config: steps=4 sampler=euler cfg=1.0 shift=12/3 final_step=0.6
+  . : = +###   sfumato - tela v0.5.19  ready in 28.1 s
+   : = +####   gpu        RTX 4060 Laptop GPU (sm_89, 8.6 GB) | int8.base.mma_fp8.mma_fp8
+  . : = +###   preset     anyflow2-ref2va.txt
+   : = +####   weights    Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8 | 19.4 GB streamed (15/50)
+  . : = +###   LoRAs      anyflow2_h3_ref2va_33b_4step_bf16 1.0 fold
+               attention  Spark fidelity | top-k 20 % | 1 dense steps
+               memory     5.8 GB of 8.6 GB in use | arena 0.0 GB
+               license    BUSL-1.1 (free < $1M) | enterprise@scrapegraphai.com
+text_encoder prompt_cache=hit
+cache prompt=miss sheet=miss guide=miss sound=miss
+dit_stream resident=9/50 streamed=41 ring=block ring_mib=739.2 arena_mib=3087.0 heap_mib=3348.0 branch_mib=0.0
+video_vae loaded ViT3DDecoder file=minimax_h3_video_vae_int8_convrot.safetensors prec=int8
+decode video_vae: minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+stages prompt_ms=11.6 sheet_ms=67.2 keyframe_ms=0.0 guide_ms=0.0 sound_ms=0.0 pack_ms=230.3 restore_ms=167.4 sample_ms=121800.9 decode_ms=23194.9
+render · render · 5.2 s at 0.98 MP · 147.7 s (DiT 121.5 · encode 1.3 · decode 23.2 · other 1.7) · 28.6 s per output second · vae minimax_h3_video_vae_int8_convrot.safetensors (ViT3DDecoder int8)
+[tela:perf] qkv_chunk=ON quant_norm=ON attn_gate=ON swiglu_quant=ON mlp_gate=ON cuda_graph=OFF(disabled) ref_cache=OFF text_evictions=0 heap_parks=1 streamed_blocks=41/50 overlap_encode=OFF enc=1.34s dit=121.52s vae=23.19s total=147.74s vram_plan=resident=9/50,ring=block,qkv_chunk=8192,head_groups=1,branch_stream=off,peak_mib=6885
+[tela:perf:warn] heap_parks=1 (ensure_vram)
+clip i=1/1 guide=none out=D:/AI-Work/tela-wt-b\agentb_qkv8192.mp4 hit=0 encode_ms=1342.471600 sample_ms=121800.949600 decode_ms=23194.901500 s=149.638626
+EXIT=0

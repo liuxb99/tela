@@ -141,10 +141,17 @@ Resources::~Resources() = default;
 Resources::Resources(Resources&&) noexcept = default;
 Resources& Resources::operator=(Resources&&) noexcept = default;
 
-int resolve_qkv_chunk(const Settings& settings, int rows, std::size_t) {
+int resolve_qkv_chunk(const Settings& settings, int rows, std::size_t l2_bytes) {
   if (settings.qkv_chunk == 0) return 0;
   if (settings.qkv_chunk > 0) return rows > settings.qkv_chunk ? settings.qkv_chunk : 0;
-  return rows > 32768 ? 4096 : 0;
+  if (rows <= 32768) return 0;
+  // Small-L2 GPUs (RTX 4060 Laptop class, 24 MB): a one-shot QKV GEMM (m >= 8192)
+  // takes the Swizzle<4> small-L2-tuned path with 1/4 the launches and no per-chunk
+  // requant; measured DiT -2.6% / end-to-end -1.8% at rows ~36k (BENCH-O87.md 5.1).
+  // Extend the no-chunk range only while the QKV buffer (rows x 21504 x 2 B) stays
+  // within ~1.8 GB so the VRAM planner keeps enough headroom for resident blocks.
+  if (l2_bytes > 0 && l2_bytes < (32ull << 20) && rows <= 40960) return 0;
+  return 4096;
 }
 
 bool is_dense_step(const Settings& settings, const Position& at) {
