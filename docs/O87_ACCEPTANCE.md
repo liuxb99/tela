@@ -118,15 +118,46 @@ RAM 30.3→25.2 GB）為 8GB 機上最佳價效比設定 —— 但注意其品�
 - Doctor：見 §3 — PASS（EXIT=0）。
 
 ### 8.2 煙霧渲染（480×256×33f + audio，整合二進位）
-- （待填）
+- **PASS**（EXIT=0）：`D:/AI-Work/h3-speed-o87/agent-f/smoke/smoke_int.mp4`
+  （H.264 480×256 + AAC 32kHz stereo，1.625 s）。引擎 total 45.19 s、peak 6930 MiB；
+  `qkv_chunk=OFF(rows<=32k)` 確認 B lane policy 在整合二進位生效。明細見 §4 與
+  `D:/AI-Work/h3-speed-o87/agent-f/smoke/render.log`。
 
 ### 8.3 40 鏡壓力測試（o87-40shot-stress）
 - 設定：`scripts/o87_batch/shots_40.json`（40 鏡、1344×768×124f、AnyFlow2 4-step、
   int8 dit+text、spark on、audio generate、seed_base 42124、tail-chaining、
   engine=整合 build、spill=D:/AI-Work/tela/spill）。
-- 指令：`python scripts/o87_batch/o87_batch.py --shots scripts/o87_batch/shots_40.json --out-dir D:/AI-Work/h3-speed-o87/agent-f/stress-40`
-- （待填：成功數、e2e/VRAM 統計、retry/failure、REPORT 路徑）
+- 指令：`python scripts/o87_batch/o87_batch.py --shots scripts/o87_batch/shots_40.json --out-dir D:/AI-Work/h3-speed-o87/agent-f/stress-40 --keep-going`
+- 起訖：2026-12-12 07:36 → 09:53 CST（含 GPU mutex 等待 agent G 讓出 ~2 min；實跑 ~2h17m）。**BATCH_EXIT=0**。
+
+**結果：40/40 全數通過，零 retry、零 timeout、零 failure。**
+
+| 指標 | 實測 |
+|---|---|
+| 成功數 | **40 / 40**（attempts 全部 =1，無重試） |
+| e2e/鏡 | mean **202.2 s** / median 199.4 s / p90 212.1 s / min 178.9 s / max 220.1 s / stdev 7.3 s |
+| VRAM peak | mean 6736 MiB / **max 6741 MiB**（≤8192，餘裕 ~1.4 GB） |
+| verify | 40/40 `1344x768 124f+a`（抽樣 s01/s20/s40 独立 ffprobe 復核：H.264 1344×768 124f + AAC 32kHz ✓） |
+| 尾幀接續 | 40 個 `sNN_tail.png` 全產出；s02–s40 每鏡 `ref=前一鏡 tail`（batch.log 逐鏡記錄） |
+| Retry/resume | 本輪零觸發（retry 路徑已於 D lane 驗證：s05 resume 案例，QA-O87 §4） |
+| Strata 協定 | 每鏡 `strata_before/after` 記錄：:8080 up、busy=false（本輪 Strata 運行中，非 down） |
+| GPU mutex | lock file + nvidia-smi busy 準則生效：開場等待 agent G（6267 MiB hold）讓出後才起跑 |
+| 產物 | `D:/AI-Work/h3-speed-o87/agent-f/stress-40/`（40 mp4 + 40 tail png + REPORT.md + state.json + metrics.jsonl + logs/，共 209 MB） |
+| REPORT | `D:/AI-Work/h3-speed-o87/agent-f/stress-40/REPORT.md` |
+
+**產線判定**：INT8 全精度 stack 於 O87 可連續 40 鏡全 spec（1344×768×124f 有聲）量產，
+e2e 分佈緊湊（σ=7.3 s）、VRAM 無漂移（6625–6741 MiB）、尾幀鏈式接續穩定。
+第一階段目標（≤180 s）以暖機單鏡達成（s01 178.9 s）；40 鏡中位 199.4 s 屬
+「含 tail-chaining + verify + 取样的量產基準」，與 D lane 10 鏡基準（189–213 s）一致。
 
 ## 9. 驗收結論
 
-- （待填：綜合判定）
+- **整合（merge）**：五 lane 全部併入 `o87/integration`，零衝突，lane 檔案全保留 — **PASS**。
+- **自建**：pin-cl recipe 整合 build 成功（177/177，BUILD_EXIT=0）；`tela doctor` EXIT=0 — **PASS**。
+- **煙霧渲染**：整合二進位 480×256×33f+audio EXIT=0，效能與 A lane 基準同量級、B lane qkv policy 生效 — **PASS**。
+- **40 鏡壓力測試**：40/40 PASS、0 retry、e2e mean 202.2 s、VRAM max 6741 MiB、尾幀接續全數驗證 — **PASS**。
+- **速度 stage 目標**：第一階段（暖機 ≤180 s）**達成**（s01 178.9 s；量產基準 ~200 s 略超但 ≤240 s）；
+  第二/三/四階段（120/90/60 s）**未達**（DiT 4-step 本體 121–138 s 為地板；INT4-DiT 設定可至 181 s total，見 §5/§7.2）。
+- **殘留事項（非 blocking）**：INT4 品質肉眼驗收、bit-exact determinism follow-up（§7.1–7.2）、
+  C: 磁盤監控（spill 已固定 D:）。
+- **總判定：O87 整合驗收通過（production-ready，INT8 stack；速度第二階段以下目标留待後續優化）。**
