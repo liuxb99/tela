@@ -27,13 +27,16 @@ def framemd5(mp4):
         parts = line.split(",")
         if len(parts) >= 6 and parts[0].strip().isdigit() or (len(parts) >= 5 and "Frame" in line):
             pass
-    # robust: framemd5 lines look like:
-    # 3,0,1,0,0,0,<md5>  or with "Frame" header lines
+    # robust: framemd5 data lines look like:
+    # 0,          0,          0,        1,   184320, 2fc7149da1a78474656856be828a10d5
+    # (stream#, dts, pts, duration, size, hash) = 6 fields; header lines start with '#'
+    import re
+    hex32 = re.compile(r"^[0-9a-f]{32}$")
     for line in out.stdout.splitlines():
         if line.strip().startswith("#") or not line.strip():
             continue
         fields = line.split(",")
-        if len(fields) >= 7:
+        if len(fields) >= 6 and hex32.match(fields[-1].strip()):
             hashes.append(fields[-1].strip())
     return hashes
 

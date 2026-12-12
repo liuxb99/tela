@@ -1,0 +1,48 @@
+{
+ "test": "determinism-vram5gb-exclusive",
+ "date": "2026-12-12",
+ "binary": "D:/AI-Work/tela-wt-b/native/build/sm89/tela.exe",
+ "cmd": "render --preset anyflow2-ref2va --quant dit=int8 --quant text=int8 --spark on --size 480x256 --frames 33 --seed 42124 --audio generate --vram-budget 5gb",
+ "env": {
+  "TELA_MODELS": "D:/AI-Work/tela/models",
+  "TELA_SPILL_DIR": "D:/AI-Work/tela/spill"
+ },
+ "exclusivity": {
+  "method": "gpu_mutex.py lock via live holder process (lock_holder.py, pid 4628)",
+  "gpu_before": "0 MiB / 0% (Agent F 40-shot batch BATCH_EXIT=0 at ~09:53)",
+  "lock_held_during_both_runs": true,
+  "note": "first attempt 09:49 failed OOM preflight (F s40 still rendering); re-run after F batch end + holder acquire 09:53:19"
+ },
+ "runs": [
+  {
+   "tag": "run1",
+   "rc": 0,
+   "e2e_s": 64.0,
+   "frames_hashed": 39,
+   "overall_md5": "19a3961abf69eb2a882fcae9108c813c",
+   "file_md5": "38cf149d30b8d71b9ba4c90c73cf3d72",
+   "per_frame_first3": [
+    "2fc7149da1a78474656856be828a10d5",
+    "b127383118442347a6a0c06d6fddb8f7",
+    "86db40c7bfef35fa878378c6423c7ad7"
+   ]
+  },
+  {
+   "tag": "run2",
+   "rc": 0,
+   "e2e_s": 48.3,
+   "frames_hashed": 39,
+   "overall_md5": "19a3961abf69eb2a882fcae9108c813c",
+   "file_md5": "38cf149d30b8d71b9ba4c90c73cf3d72",
+   "per_frame_first3": [
+    "2fc7149da1a78474656856be828a10d5",
+    "b127383118442347a6a0c06d6fddb8f7",
+    "86db40c7bfef35fa878378c6423c7ad7"
+   ]
+  }
+ ],
+ "bit_exact": true,
+ "file_byte_identical": true,
+ "verdict": "PASS — fixed --vram-budget 5gb + exclusive GPU => bit-exact (39/39 frame hashes equal; mp4 byte-identical). Agent D's FAIL root causes (auto-budget VRAM plan variance + GPU sharing) eliminated; int8 kernel non-determinism NOT observed at this size/budget.",
+ "parser_fix": "framemd5 lines are 6-field (stream#,dts,pts,dur,size,hash); original >=7-field check yielded 0 frames — fixed in determinism_test.py"
+}

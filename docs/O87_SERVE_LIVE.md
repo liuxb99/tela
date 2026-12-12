@@ -28,7 +28,7 @@
 | `/v1/models` | GET | 200 | 列出 `Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors`（20.97 GB，INT8，capabilities: video/image/audio/controlnet，default_fps=24） |
 | `/v1/videos` | GET | 200 | 列出歷史 job（含 completed job 的 elapsed_s、expires_at 等欄位） |
 | `/v1/videos` | POST | **202** | 提交 480×256×33f+audio（seed 42124）→ 回 `id=vid_00000038_41d4f430, status=queued, progress=0` |
-| `/v1/videos/{id}` | GET | 200 | poll 9 次取樣：`in_progress` 15→18→31→48→63→81→95→**completed 100**；elapsed 21.5 s（暖機後）；輸出幀數回報 39（請求 33，引擎補幀至最近合法幀數 39） |
+| `/v1/videos/{id}` | GET | 200 | poll 9 次取樣：`in_progress` 15→18→31→48→63→81→95→**completed 100**；elapsed 21.5 s（暖機後）；輸出幀數回報 39（請求 33；VAE temporal chunk 決定輸出具幀數） |
 | `/v1/videos/{id}/content` | GET | 200 | `video/mp4`，562,770 bytes，下載耗時 <1 s |
 | `/v1/videos` | POST (multipart) | 400 | `options[]=preset=anyflow2-ref2va` 被拒：`"option 'preset' is not allowed over HTTP"`（見 §3 gotcha #1） |
 | `/v1/videos` | POST (multipart) | **202** | ref chaining：job1 尾幀 `input_reference=@tail.png` → 新 job（seed 42125）→ completed（elapsed 35.2 s）→ content 349,162 bytes |
@@ -45,7 +45,8 @@
 
 - 480×256×33f+audio：冷啟動後首個 job 52.9 s；暖機後 21.5 s（DiT ~34 s 為首 job；暖機後大幅縮短）。
 - multipart ref-chaining job（含 ref 解析）：35.2 s。
-- 33f 請求 → 輸出 39 幀（引擎合法幀數集合 {5,22,39,56,73,90,107,124,...} 補幀），下游取尾�fram需留意。
+- 33f 請求 → 輸出 39 幀（job 物件 `frames` 欄位）：輸出具幀數由 VAE temporal chunk 決定
+  （`vae::Decoder::output_frames(latent_t)`，video_vae.cpp:992），非請求幀數；下游取尾幀/對時需留意。
 
 ## 3. HTTP gotchas（實測確認＋新發現）
 
@@ -73,10 +74,29 @@ tela.exe render --preset anyflow2-ref2va --quant dit=int8 --quant text=int8 --sp
   （同 seed 同設定跑兩次；ffmpeg framemd5 逐幀哈希比對；FAIL 時加測 PSNR）
 ```
 
-獨佔方式：`gpu_mutex.py` lock（live holder process，避免 CLI lock 的 dead-pid stale 問題）；
-本輪獨佔空窗＝Agent F 40 鏡 stress batch 完成後（F 於 07:38 取得 lock，batch-mode 全程持有）。
+獨佔方式：`gpu_mutex.py` lock 由 live holder process（`lock_holder.py`）持有，避免 CLI lock 的 dead-pid stale 問題；
+空窗＝Agent F 40 鏡 stress batch 結束（BATCH_EXIT=0，GPU 0 MiB）後 holder 於 09:53:19 取得 lock，兩個 run 期間全程持有。
 
-**結果：（待 F batch 結束、獨佔空窗執行後填入）**
+**結果：PASS — bit-exact ✅**
+
+| 項目 | run1 | run2 |
+|---|---|---|
+| rc / e2e | 0 / 64.0 s | 0 / 48.3 s |
+| 影格數（framemd5） | 39 | 39 |
+| 逐幀哈希 | 39/39 | 39/39 — **全部相同** |
+| overall md5 | `19a3961abf69eb2a882fcae9108c813c` | `19a3961abf69eb2a882fcae9108c813c` |
+| mp4 檔案 md5 | `38cf149d30b8d71b9ba4c90c73cf3d72` | `38cf149d30b8d71b9ba4c90c73cf3d72` — **位元組級相同** |
+
+結論：**固定 `--vram-budget 5gb` ＋ 獨佔 GPU ⇒ 同 seed 同設定 bit-exact**（甚至輸出 mp4 位元組級相同，強於逐幀哈希比對）。
+Agent D FAIL 的三個根因中，「auto budget 導致兩次 run VRAM plan 不同」與「GPU 共用」被本設定消除；
+此 size/budget 下未觀察到 int8 非確定性 kernel 的位元差異。記錄為**已知可行設定**：
+`480×256×33f + --vram-budget 5gb + 獨佔 GPU + 同 seed` → bit-exact。
+（D 的 1344×768×124f 大尺寸是否仍受 int8 kernel 影響，需另行以大尺寸＋固定 budget＋獨佔重測。）
+
+備註：
+- 第一次嘗試（09:49）因 F 的 s40 仍在渲染、preflight OOM（1.3 GiB free）失敗；F batch 結束後的第二次嘗試為有效結果。
+- 測試腳本 bug 修正：ffmpeg framemd5 資料行為 6 欄（stream#,dts,pts,dur,size,hash），原腳本要求 ≥7 欄導致 0 幀；已修（`determinism_test.py`）。
+- 完整結果：`scripts/o87_agent_g/determinism_results.json`。
 
 ## 5. Strata / GPU 互斥驗證
 
