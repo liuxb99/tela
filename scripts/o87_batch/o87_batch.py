@@ -373,7 +373,23 @@ def run_shot(cmd: list[str], log_path: str, timeout_s: float, env: dict) -> dict
             "error": ("timeout after %.0fs" % timeout_s) if timed_out else None}
 
 
+def _ensure_ffmpeg_path() -> None:
+    """R06: DirectWork service sessions may not carry ffmpeg on PATH.
+    Guarantee the known-good ffmpeg dir is resolvable so tela (mux) and
+    ffprobe/ffmpeg (verify + tail extraction) all work. Additive only."""
+    cand = os.environ.get("TELA_FFMPEG_DIR") or \
+        r"C:\Users\cyliu99\AppData\Local\hermes\tools\ffmpeg-9.0.1-win32-x64\bin"
+    if not os.path.isdir(cand):
+        return
+    parts = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    if any(p.rstrip("\\").lower() == cand.rstrip("\\").lower() for p in parts):
+        return
+    os.environ["PATH"] = cand + os.pathsep + os.environ.get("PATH", "")
+    log("[o87_batch] prepended ffmpeg dir to PATH: %s" % cand)
+
+
 def main(argv=None) -> int:
+    _ensure_ffmpeg_path()
     ap = argparse.ArgumentParser(description="O87 batch production orchestrator")
     ap.add_argument("--shots", required=True, help="shot-list JSON path")
     ap.add_argument("--out-dir", default=None)

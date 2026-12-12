@@ -26,14 +26,14 @@ set "TELA_SPILL_DIR=D:\AI-Work\tela\spill"
 set "PY=C:\Python314\python.exe"
 if not exist "%PY%" set "PY=python"
 echo [dw] rid=%RID% task=%TASK% out=%OUT%
-rem fail-fast: ffmpeg must be resolvable before burning a render cycle
-where ffmpeg >nul 2>&1
-if errorlevel 1 (
-  echo [dw] ERROR: ffmpeg not on PATH after prepend
+rem fail-fast: ffmpeg binary must exist before burning a render cycle
+rem (pure cmd builtins only — service env may lack PATH tools like where/find)
+if not exist "C:\Users\cyliu99\AppData\Local\hermes\tools\ffmpeg-9.0.1-win32-x64\bin\ffmpeg.exe" (
+  echo [dw] ERROR: ffmpeg.exe not found at known-good path
   echo ffmpeg-missing rid=%RID% > "%OUT%\RESULT.txt"
   exit /b 3
 )
-echo [dw] ffmpeg OK
+echo [dw] ffmpeg binary OK
 echo [dw] start %DATE% %TIME%
 "%PY%" "D:\AI-Work\tela-wt-int\scripts\o87_batch\o87_batch.py" --shots "%TASK%" --out-dir "%OUT%" > "%OUT%\batch_stdout.log" 2>&1
 set "RC=%ERRORLEVEL%"
