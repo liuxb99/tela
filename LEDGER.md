@@ -12,8 +12,8 @@
 | 階段 | 輪次 | 主題 | 狀態 |
 |---|---|---|---|
 | 一 | R01 | 核對程式碼/分支/模型/配置/證據 | ✅ PASS |
-| 一 | R02 | 正式 tag + Release + SHA256 + 部署套件 | ⏳ |
-| 一 | R03 | Windows 原生執行檔與配置完善 | ⏳ |
+| 一 | R02 | 正式 tag + Release + SHA256 + 部署套件 | ✅ PASS |
+| 一 | R03 | Windows 原生執行檔與配置完善 | ✅ PASS |
 | 一 | R04 | 開機自啟 + HTTP API + 佇列 + 斷點續跑 | ⏳ |
 | 一 | R05 | 產線/研發分支隔離 + 回退機制 | ⏳ |
 | 二 | R06–R10 | DirectWork 與 Hermes 整合（實機驗證） | ⏳ |
@@ -34,11 +34,22 @@
 - 工具：gh CLI 可用（auth 狀態待 R02 確認）。
 - 發現缺口：無阻塞性缺口。C: 磁碟僅 ~24GB（部署套件放 D:）。
 
-### R02 — 正式 tag + Release + SHA256 + 部署套件（進行中）
-- 計劃：tag `o87-production-v1.0` @ f1d6a38；SHA256SUMS.txt（tela.exe+腳本+配置）；部署套件 zip（exe+config+scripts+docs+models-manifest，不放 98GB 模型，附下載清單）；GitHub Release 附 zip；驗證 release 可讀回。
+### R02 — 正式 tag + Release + SHA256 + 部署套件 ✅ PASS（2026-12-12）
+- Tag `o87-production-v1.0` @ f1d6a38，已 push fork。
+- 部署套件 `D:/AI-Work/o87-release/o87-tela-v1.0-win64/`（30 檔：bin/tela.exe、config/o87.env.example、scripts/o87_batch+o87_bench、docs×8 含 BENCH/LOWVRAM、DEPLOY.md、MODELS.md 9 檔實測清單、SHA256SUMS.txt 22 條）。
+- zip 17,443,898 B；GitHub Release 已建立並驗證讀回：https://github.com/liuxb99/tela/releases/tag/o87-production-v1.0（asset o87-tela-v1.0-win64.zip）。
+- tela.exe SHA256 `25b391189793ab89f6f4ca88e6abd9e65151a1d74725c7c13cf08abbef466515`。
+- 帳本 commit c1f85b6 已 push。
+
+### R03 — Windows 原生執行檔與配置完善 ✅ PASS（2026-12-12）
+- 精簡環境實測（僅 System32+CUDA bin/bin\x64+WinGet Links，cwd=C:/）：raw exe doctor exit 0。依賴盤點（dumpbin）：WS2_32/SHELL32/KERNEL32/MSVCP140/VCRUNTIME140(System32)+cublasLt64_13(CUDA bin\x64)。缺口教訓：CUDA `bin\x64` 必須在 PATH。
+- `scripts/o87_batch/o87.cmd` wrapper（CRLF+goto 流程；LF-only 導致 cmd exit 2 無輸出——教訓）：自動設 TELA_MODELS/TELA_SPILL_DIR、repo/套件雙路徑探测、轉傳參數、回傳 exit code。精簡環境實測 exit 0，spill 自動指 D: 可寫。
+- DEPLOY.md 更新（前置需求+wrapper 章節）；套件重打包+release asset clobber。
+- 副發現：無 TELA_SPILL_DIR 時 spill 預設 C:\Windows\... read-only（free 19.8GB）——wrapper/批次務必指定 D: spill。
 
 ## Checkpoint（中斷後接續點）
-- 當前：第二輪 R02 進行中
-- 下一步：建 tag → SHA256 → 部署套件 → GitHub Release → 驗證
+- 當前：R03 進行中（tag/release 已完成）
+- 下一步：乾淨環境 doctor 實測 → o87.cmd wrapper → 重打包 → R04 開機自啟+斷點續跑實測
 - 工作目錄：D:/AI-Work/tela-wt-int（branch o87/integration）
+- Release：https://github.com/liuxb99/tela/releases/tag/o87-production-v1.0
 - _gpu 狀態_：空闲（無 render 執行中）
