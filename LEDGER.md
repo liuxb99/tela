@@ -1,0 +1,44 @@
+# O87 tela AnyFlow2 自主研發帳本（LEDGER）
+
+> 持久化任務帳本 + checkpoint。每輪更新：測試→證據→commit/push→帳本→下一輪。
+> 原則：單智能體單線；不中斷等待指示（除非權限/硬體/憑證阻塞）；不以計畫/模擬代替實測；不破壞既有成果。
+
+## 基準（不可破坏）
+- 正式驗收基準：`o87/integration` @ `f1d6a38`（fork=liuxb99/tela）
+- 成果：INT8 AnyFlow2 4-step、1344×768×124f+audio+MP4、40/40 鏡零 retry、VRAM peak ≤6741 MiB、median 199.4s / p90 212.1s、尾幀接續、CLI/HTTP API/佇列/故障恢復、GPU 互斥、INT4 備援 ~181s（品質未驗收）
+- 環境：Windows 11、RTX 4060 Laptop 8GB (SM89)、CUDA 13.3、VS18、RAM 32GB、TELA_MODELS=D:/AI-Work/tela/models、spill=D:/AI-Work/tela/spill
+
+## 階段總表
+| 階段 | 輪次 | 主題 | 狀態 |
+|---|---|---|---|
+| 一 | R01 | 核對程式碼/分支/模型/配置/證據 | ✅ PASS |
+| 一 | R02 | 正式 tag + Release + SHA256 + 部署套件 | ⏳ |
+| 一 | R03 | Windows 原生執行檔與配置完善 | ⏳ |
+| 一 | R04 | 開機自啟 + HTTP API + 佇列 + 斷點續跑 | ⏳ |
+| 一 | R05 | 產線/研發分支隔離 + 回退機制 | ⏳ |
+| 二 | R06–R10 | DirectWork 與 Hermes 整合（實機驗證） | ⏳ |
+| 三 | R11–R15 | INT4 產線驗收（10鏡→40鏡） | ⏳ |
+| 四 | R16–R25 | CUDA 核心效能攻堅（SM89） | ⏳ |
+| 五 | R26–R30 | AnyFlow2 少步數研發（獨立分支） | ⏳ |
+| 六 | R31–R35 | 完整原生產線最佳化（去 Python 依賴） | ⏳ |
+| 七 | R36–R40 | 最終產線驗收（10鏡/40鏡/確定性/互斥） | ⏳ |
+
+## 輪次記錄
+
+### R01 — 核對既有成果 ✅ PASS（2026-12-12）
+- Git：integration HEAD `f1d6a38` 與本地一致；working tree 僅 untracked build_int.log；14 個 o87/* 分支存在；無 o87 tag（待 R02 建）。
+- 模型：98GB 全 8 檔就位（diffusion_models×3、loras×2、text_encoders×2、vae×2）。
+- 配置：shots_40.json engine→整合 build、size 1344x768、spill_dir=D:/AI-Work/tela/spill ✓；o87_batch.py/gpu_mutex.py/o87_bench.py 在庫；docs O87 系列（MANIFEST/ACCEPTANCE/QA/LOWVRAM/BENCH/SERVE_LIVE）在庫；presets anyflow2-ref2va.txt 在庫。
+- 二進位：native/build/sm89/tela.exe 46,075,392 B（2026-12-12 07:12，整合 build 177/177）。
+- 證據：h3-speed-o87/agent-{b..g}/ + RESULTS/ + BENCH_SPEC.md 齊全。
+- 工具：gh CLI 可用（auth 狀態待 R02 確認）。
+- 發現缺口：無阻塞性缺口。C: 磁碟僅 ~24GB（部署套件放 D:）。
+
+### R02 — 正式 tag + Release + SHA256 + 部署套件（進行中）
+- 計劃：tag `o87-production-v1.0` @ f1d6a38；SHA256SUMS.txt（tela.exe+腳本+配置）；部署套件 zip（exe+config+scripts+docs+models-manifest，不放 98GB 模型，附下載清單）；GitHub Release 附 zip；驗證 release 可讀回。
+
+## Checkpoint（中斷後接續點）
+- 當前：第二輪 R02 進行中
+- 下一步：建 tag → SHA256 → 部署套件 → GitHub Release → 驗證
+- 工作目錄：D:/AI-Work/tela-wt-int（branch o87/integration）
+- _gpu 狀態_：空闲（無 render 執行中）
