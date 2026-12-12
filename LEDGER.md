@@ -15,7 +15,7 @@
 | 一 | R02 | 正式 tag + Release + SHA256 + 部署套件 | ✅ PASS |
 | 一 | R03 | Windows 原生執行檔與配置完善 | ✅ PASS |
 | 一 | R04 | 開機自啟、HTTP API、佇列、斷點續跑 | ✅ PASS |
-| 一 | R05 | 產線/研發分支隔離 + 回退機制 | ⏳ |
+| 一 | R05 | 產線/研發分支隔離 + 回退機制 | ✅ PASS |
 | 二 | R06–R10 | DirectWork 與 Hermes 整合（實機驗證） | ⏳ |
 | 三 | R11–R15 | INT4 產線驗收（10鏡→40鏡） | ⏳ |
 | 四 | R16–R25 | CUDA 核心效能攻堅（SM89） | ⏳ |
@@ -52,6 +52,11 @@
 - HTTP API 實機：POST /v1/videos（480×256×33f seed 42124）→ 202 `vid_00000004_b8062d40` → completed 25.9s wall（dit 16.7s/encode 5.7s/decode 1.1s）；/content 下載 562,770 B；ffprobe 480×256、39f（VAE chunk 33→39 如預期）、audio ✓。證據 r04_api_result.json、r04_api_test.mp4。
 - 斷點續跑實機（全規格 1344×768×124f、integration build）：Pass1 r04a(s01) done 180.4s VRAM 6625MiB → Pass2 r04b(s01+s02) 同 out-dir：`SKIP s01 (already done, resume)` + s02 ref=s01_tail.png chain done 200.9s VRAM 6739MiB；state.json 雙 done+verify ✓；產物 r04out/（s01/s02.mp4+tail.png+metrics.jsonl+REPORT.md）。
 - 教訓：terminal 前景上限 600s，長批次拆段執行；MSYS 下 `taskkill //F` 原樣傳遞失敗 → python subprocess `/F`。
+
+### R05 — 產線/研發分支隔離 + 回退機制 ✅ PASS（2026-12-12）
+- 隔離：`o87/production` 分支建立@f1d6a38（=tag o87-production-v1.0）並 push fork；研發持续於 `o87/integration`（HEAD 92e896f）。升版程序寫入 DEPLOY.md。
+- SHA256 鏈驗證：Release zip `bin/tela.exe` = worktree build = `25b39118…ef466515`（MATCH True）；`D:/AI-Work/o87-release/good/tela.exe` 備援+SHA256.txt。
+- 一鍵回退 `scripts/o87_batch/o87_rollback.cmd`：good/ 還原+certutil skip=1 雜湊比對。實測：corrupt 目標 → exit 0、sha256 一致。教訓：目標路徑須反斜線（正斜線路徑下 if exist 失效）；python -c 內嵌 Windows 路徑易被 escaping 搞壞 → 一律寫腳本檔。
 
 ## Checkpoint（中斷後接續點）
 - 當前：R04 ✅ PASS；進行 R05（產線/研發分支隔離+回退）

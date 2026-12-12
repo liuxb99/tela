@@ -56,6 +56,12 @@ scripts\o87_batch\o87.cmd serve --port 18765
 - 手動停止：`taskkill /F /IM tela.exe`。serve 常駐約 5.8GB VRAM；批次任務由 GPU mutex 自動讓路。
 - 實測：cold ready 24.2s；POST /v1/videos 480×256×33f → 202 queued → completed 25.9s（DiT 16.7s）→ /content 下載 562,770 B，ffprobe 驗證 39f+audio。
 
+## 回退機制（R05）
+- **產線/研發隔離**：`o87/production` 分支钉死在 `o87-production-v1.0`（f1d6a38）；研發一律在 `o87/integration`。升版程序：integration 驗收 → merge 入 o87/production → 新 tag `o87-production-vX` → 重打包 → release。
+- **SHA256 鏈已驗證**：Release zip `bin/tela.exe` = worktree build = tag 產物 `25b39118…ef466515`；`D:\AI-Work\o87-release\good\` 存放同值備援二進位+SHA256.txt。
+- **一鍵回退**：`scripts\o87_batch\o87_rollback.cmd [目標tela.exe路徑]` — 從 good/ 還原並 certutil 雜湊比對（實測： corrupt 目標還原後 exit 0、雜湅一致）。
+- **程式碼回退**：`git checkout o87/production`（或 `git reset --hard o87-production-v1.0`）；套件回退＝重新解壓 release zip。
+
 ## 批次 / HTTP API
 - 批次：`python scripts\o87_batch\o87_batch.py --shots scripts\o87_batch\shots_10.json`
 - HTTP：`bin\tela.exe serve`（慣例 port 18765；preset 採 server-side 指定，HTTP options[] 白名單不含 preset）
