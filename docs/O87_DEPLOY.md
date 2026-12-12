@@ -50,6 +50,12 @@ scripts\o87_batch\o87.cmd serve --port 18765
 ```
 已實測：精簡環境（僅 System32+CUDA bin/bin\x64+WinGet Links）、任意 cwd 下 doctor exit 0；wrapper 自動將 spill 指向 D:（避免 C: 唯讀預設路徑）。
 
+## 開機自動啟動（R04 已驗證）
+- Startup 資料夾 wrapper：`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\O87TelaServe.cmd` → 最小化啟動 `scripts\o87_batch\o87_serve.cmd`（TELA_MODELS/TELA_SPILL_DIR 預設、log 至 `h3-speed-o87\serve_logs\serve.log`、port 18765、preset anyflow2-ref2va.txt）。
+- 排程工作 `O87TelaServe`（ONSTART/ONLOGON 版本）需系統管理員建立；本機帳號非 admin → 以 Startup 資料夾替代（實測可用）。
+- 手動停止：`taskkill /F /IM tela.exe`。serve 常駐約 5.8GB VRAM；批次任務由 GPU mutex 自動讓路。
+- 實測：cold ready 24.2s；POST /v1/videos 480×256×33f → 202 queued → completed 25.9s（DiT 16.7s）→ /content 下載 562,770 B，ffprobe 驗證 39f+audio。
+
 ## 批次 / HTTP API
 - 批次：`python scripts\o87_batch\o87_batch.py --shots scripts\o87_batch\shots_10.json`
 - HTTP：`bin\tela.exe serve`（慣例 port 18765；preset 採 server-side 指定，HTTP options[] 白名單不含 preset）

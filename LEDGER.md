@@ -14,7 +14,7 @@
 | 一 | R01 | 核對程式碼/分支/模型/配置/證據 | ✅ PASS |
 | 一 | R02 | 正式 tag + Release + SHA256 + 部署套件 | ✅ PASS |
 | 一 | R03 | Windows 原生執行檔與配置完善 | ✅ PASS |
-| 一 | R04 | 開機自啟 + HTTP API + 佇列 + 斷點續跑 | ⏳ |
+| 一 | R04 | 開機自啟、HTTP API、佇列、斷點續跑 | ✅ PASS |
 | 一 | R05 | 產線/研發分支隔離 + 回退機制 | ⏳ |
 | 二 | R06–R10 | DirectWork 與 Hermes 整合（實機驗證） | ⏳ |
 | 三 | R11–R15 | INT4 產線驗收（10鏡→40鏡） | ⏳ |
@@ -47,9 +47,17 @@
 - DEPLOY.md 更新（前置需求+wrapper 章節）；套件重打包+release asset clobber。
 - 副發現：無 TELA_SPILL_DIR 時 spill 預設 C:\Windows\... read-only（free 19.8GB）——wrapper/批次務必指定 D: spill。
 
+### R04 — 開機自啟、HTTP API、佇列、斷點續跑 ✅ PASS（2026-12-12）
+- 自啟：`scripts/o87_batch/o87_serve.cmd`（goto 风格、env 預設、log 至 serve_logs）+ Startup 資料夾 wrapper（實測啟動成功，cold ready 24.2s）。排程工作 ONSTART/ONLOGON 需 admin；本機帳號非 admin（S-1-5-32-544 不在 groups）→ 以 Startup 機制替代並如實記載。
+- HTTP API 實機：POST /v1/videos（480×256×33f seed 42124）→ 202 `vid_00000004_b8062d40` → completed 25.9s wall（dit 16.7s/encode 5.7s/decode 1.1s）；/content 下載 562,770 B；ffprobe 480×256、39f（VAE chunk 33→39 如預期）、audio ✓。證據 r04_api_result.json、r04_api_test.mp4。
+- 斷點續跑實機（全規格 1344×768×124f、integration build）：Pass1 r04a(s01) done 180.4s VRAM 6625MiB → Pass2 r04b(s01+s02) 同 out-dir：`SKIP s01 (already done, resume)` + s02 ref=s01_tail.png chain done 200.9s VRAM 6739MiB；state.json 雙 done+verify ✓；產物 r04out/（s01/s02.mp4+tail.png+metrics.jsonl+REPORT.md）。
+- 教訓：terminal 前景上限 600s，長批次拆段執行；MSYS 下 `taskkill //F` 原樣傳遞失敗 → python subprocess `/F`。
+
 ## Checkpoint（中斷後接續點）
-- 當前：R03 進行中（tag/release 已完成）
-- 下一步：乾淨環境 doctor 實測 → o87.cmd wrapper → 重打包 → R04 開機自啟+斷點續跑實測
+- 當前：R04 ✅ PASS；進行 R05（產線/研發分支隔離+回退）
+- R05 計劃：建 o87/production 分支@tag、驗證 tag↔Release 產物 SHA256 鏈、回退程序寫入 DEPLOY、必要時重打包
+- 下一步：R05 → R06–R10 DirectWork 整合（實機）
 - 工作目錄：D:/AI-Work/tela-wt-int（branch o87/integration）
 - Release：https://github.com/liuxb99/tela/releases/tag/o87-production-v1.0
-- _gpu 狀態_：空闲（無 render 執行中）
+- serve 已停（taskkill）；Startup wrapper 留在 startup 資料夾（登入時自動啟動）
+- _gpu 狀態_：空闲
