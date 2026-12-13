@@ -245,6 +245,32 @@ def extract_tail(mp4: str, png: str) -> bool:
     return ok
 
 
+def concat_shots(out_dir: str, batch: str, state: dict, shots: list[dict]) -> str | None:
+    """Concat all done shots (video+audio copy) into final_<batch>.mp4."""
+    done = []
+    for s in shots:
+        sid = str(s.get("id"))
+        stt = state.get("shots", {}).get(sid, {})
+        if stt.get("status") == "done" and stt.get("out") and os.path.exists(stt["out"]):
+            done.append(stt["out"])
+    if len(done) < 2:
+        return None
+    list_path = os.path.join(out_dir, "concat_list.txt")
+    with open(list_path, "w", encoding="utf-8") as fh:
+        for p in done:
+            fh.write("file '%s'\n" % p.replace("'", "'\\''"))
+    final_path = os.path.join(out_dir, "final_%s.mp4" % batch)
+    cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path,
+           "-c", "copy", final_path]
+    log("CONCAT %d shots -> %s" % (len(done), final_path))
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if res.returncode != 0 or not os.path.exists(final_path):
+        log("concat failed rc=%s: %s" % (res.returncode, res.stderr[-300:]))
+        return None
+    log("concat done: %s (%d bytes)" % (final_path, os.path.getsize(final_path)))
+    return final_path
+
+
 # --------------------------------------------------------------------------
 # VRAM sampler
 # --------------------------------------------------------------------------
@@ -329,6 +355,8 @@ def write_report(out_dir: str, batch: str, spec: dict, state: dict, metrics: lis
         lines.append("- VRAM peak (max over shots): %d MiB" % max(peaks))
     retries = sum(max(0, s.get("attempts", 1) - 1) for s in shots.values())
     lines.append("- retry attempts total: %d" % retries)
+    if state.get("final"):
+        lines.append("- final concat: `%s`" % state["final"])
     lines.append("")
     lines.append("## Shots")
     lines.append("")
@@ -624,6 +652,10 @@ def main(argv=None) -> int:
             mutex.release()
             log("GPU mutex released")
 
+    final_mp4 = concat_shots(out_dir, batch, state, shots)
+    if final_mp4:
+        state["final"] = final_mp4
+        save_state(state_path, state)
     write_report(out_dir, batch, spec, state, all_metrics)
     log("batch %s finished — report: %s" % (batch, os.path.join(out_dir, "REPORT.md")))
     return exit_code
