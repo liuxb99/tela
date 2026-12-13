@@ -67,6 +67,7 @@ std::string find_codec_ffmpeg(const fs::path& override_path) {
     if (usable(cand)) return parse::utf8_from_path(cand);
   }
   if (const fs::path dir = os::executable_dir(); !dir.empty()) {
+    if (usable(dir / "ffmpeg.exe")) return (dir / "ffmpeg.exe").string();
     for (const char* rel : {"tools/ffmpeg-7.0.2", "../tools/ffmpeg-7.0.2", "../../tools/ffmpeg-7.0.2"}) {
       if (usable(dir / rel)) return (dir / rel).string();
     }

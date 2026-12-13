@@ -153,7 +153,19 @@ Process::Process(const std::vector<std::string>& args, bool pipe_stdin, bool pip
   si.hStdError = (pipe_stdout && merge_stderr) ? out_wr : GetStdHandle(STD_ERROR_HANDLE);
 
   PROCESS_INFORMATION pi{};
-  const BOOL ok = CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi);
+  // When args[0] is an existing file path, pass it explicitly as
+  // lpApplicationName so program resolution no longer depends on the caller's
+  // PATH (the DirectWork service ships a minimal PATH, where a bare "ffmpeg"
+  // name fails with win32 error 2 even though the binary is installed).
+  std::wstring app_name;
+  {
+    const std::wstring first = utf8_to_wide(args[0]);
+    if (first.find_first_of(L"/\\:") != std::wstring::npos) {
+      const DWORD attr = GetFileAttributesW(first.c_str());
+      if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0) app_name = first;
+    }
+  }
+  const BOOL ok = CreateProcessW(app_name.empty() ? nullptr : app_name.c_str(), cmdline.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi);
   if (in_rd) CloseHandle(in_rd), in_rd = nullptr;
   if (out_wr) CloseHandle(out_wr), out_wr = nullptr;
   if (!ok) {

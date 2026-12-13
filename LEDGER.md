@@ -66,3 +66,14 @@
 - Release：https://github.com/liuxb99/tela/releases/tag/o87-production-v1.0
 - serve 已停（taskkill）；Startup wrapper 留在 startup 資料夾（登入時自動啟動）
 - _gpu 狀態_：空闲
+
+### R07 — FFmpeg 封裝根治（C++ 來源級）✅ 最小環境實測 PASS（2026-12-13）
+- 診斷收斂：12:03 重跑 render 成功（142.0s/1344×768×124f）但 mux 仍 `CreateProcessW failed (win32 error 2)`——DirectWork 服務環境 PATH 無 ffmpeg，runner 的 PATH prepend 未達 C++ spawn 層。另查明：SYSTEM PATH 其實含 CUDA bin\x64（先前「CUDA 缺失」診斷有誤）；10:51 最小環境測試卡死真因是 TEMP 等 REG_EXPAND_SZ 變數未展開（`%SystemRoot%\TEMP` 字面值）——Popen 自訂 env 不會展開，需 expandvars。
+- 根治（3 檔）：
+  1. `media.cpp`：新增 `resolve_tool(env_var, name)`——優先序 TELA_FFMPEG/TELA_FFPROBE 環境變數 → tela.exe 所在目錄 `<name>.exe` → `<exe_dir>/tools/ffmpeg-7.0.2/<name>.exe` → 裸名（PATH 備援）。全部 6 處 ffmpeg/ffprobe 呼叫點（ffmpeg()、probe_size、probe、write_movie、write_image、concat）改用絕對路徑。
+  2. `proc.cpp`：Process constructor 於 args[0] 為存在檔案路徑時 Explicit 傳 lpApplicationName（不再依賴 caller PATH 搜尋）；run_subprocess_stdin 走同一 constructor，單點覆蓋。
+  3. `codecopsd.cpp`：exe 目錄子 ffmpeg.exe 優先於 tools/ 搜尋。
+- 部署：ffmpeg.exe+ffprobe.exe（9.0.1）已置於 `native/build/sm89/` 與 `o87-release/good/`（tela.exe 同目錄）。
+- 實測（純 SYSTEM 環境：HKLM Environment、展開、無 ffmpeg、無 User PATH）：480×256×33f seed 42124 → **rc=0、98.8s wall（DiT 33.5s、encode 26.1s、decode 2.8s、VRAM peak 6905 MiB）**；MP4 507,703 B：h264 480×256 39f + AAC 音軌、1.625s 音畫同步、blackdetect 無黑段（YAVG 80.8）。**mux 在無 PATH ffmpeg 下成功——根治驗證 PASS**。
+- 教訓：lnK1104「無法開啟 tela.exe」= serve 製程鎖定二進位，重建前先停 serve；`--target tela` 只建 DLL，exe 目標是 `tela-cli`。
+- 待辦（NOT_TESTED）：DirectWork API 正式派工 smoke-02/全規格、多鏡頭串接、效能四階段（150/120/100/90s）、FFmpeg libs+NVENC 直接整合（長期）。

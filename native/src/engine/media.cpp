@@ -32,6 +32,29 @@ using Args = std::vector<std::string>;
 
 [[noreturn]] void fail(const std::string& what) { throw std::runtime_error("media: " + what); }
 
+// Resolve an external tool (ffmpeg/ffprobe) without depending on the caller's
+// PATH: the DirectWork service environment ships a minimal PATH, so a bare
+// program name can fail with CreateProcessW win32 error 2 even when the
+// binary is installed. Priority:
+//   1. environment override (TELA_FFMPEG / TELA_FFPROBE)
+//   2. <dir of tela.exe>/<name>.exe  (bundled beside the binary)
+//   3. <dir of tela.exe>/tools/ffmpeg-7.0.2/<name>.exe (upstream layout)
+//   4. bare name — CreateProcessW falls back to a PATH search.
+std::string resolve_tool(const char* env_var, const char* name) {
+  if (const char* env = std::getenv(env_var)) {
+    if (*env != '\0') return env;
+  }
+  std::error_code ec;
+  const fs::path exe_dir = os::executable_dir();
+  if (!exe_dir.empty()) {
+    const std::string exe_name = std::string(name) + ".exe";
+    for (const fs::path cand : {exe_dir / exe_name, exe_dir / "tools/ffmpeg-7.0.2" / exe_name}) {
+      if (fs::exists(cand, ec) && !ec) return cand.string();
+    }
+  }
+  return name;
+}
+
 std::vector<std::uint8_t> capture(const Args& args) {
   os::Process process(args, false, true);
   std::vector<std::uint8_t> out = process.read_all();
@@ -41,7 +64,7 @@ std::vector<std::uint8_t> capture(const Args& args) {
 }
 
 Args ffmpeg(const fs::path& input, const Args& output_options) {
-  Args args = {"ffmpeg", "-v", "error", "-nostdin", "-i", input.string()};
+  Args args = {resolve_tool("TELA_FFMPEG", "ffmpeg"), "-v", "error", "-nostdin", "-i", input.string()};
   args.insert(args.end(), output_options.begin(), output_options.end());
   args.push_back("-");
   return args;
@@ -49,14 +72,14 @@ Args ffmpeg(const fs::path& input, const Args& output_options) {
 
 std::pair<int, int> probe_size(const fs::path& file) {
   if (!fs::exists(file)) fail("no such file " + file.string());
-  const auto text = capture({"ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file.string()});
+  const auto text = capture({resolve_tool("TELA_FFPROBE", "ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file.string()});
   int w = 0, h = 0;
   if (std::sscanf(std::string(text.begin(), text.end()).c_str(), "%d,%d", &w, &h) != 2 || w <= 0 || h <= 0) fail(file.string() + " has no video or picture stream");
   return {w, h};
 }
 
 std::string probe(const fs::path& file, const char* stream, const char* entry) {
-  const auto text = capture({"ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", std::string("stream=") + entry, "-of", "csv=p=0", file.string()});
+  const auto text = capture({resolve_tool("TELA_FFPROBE", "ffprobe"), "-v", "error", "-select_streams", stream, "-show_entries", std::string("stream=") + entry, "-of", "csv=p=0", file.string()});
   return std::string(text.begin(), text.end());
 }
 
@@ -621,7 +644,7 @@ void write_clip(const tela_outputs& out, const fs::path& mp4, const VideoEncodeO
   fs::path sound = mp4;
   sound.concat(".f32");
   const bool is_sound = out.audio_samples > 0;
-  Args args = {"ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", std::to_string(out.width) + "x" + std::to_string(out.height), "-r", fps_str, "-i", "-"};
+  Args args = {resolve_tool("TELA_FFMPEG", "ffmpeg"), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", std::to_string(out.width) + "x" + std::to_string(out.height), "-r", fps_str, "-i", "-"};
   if (is_sound) {
     const std::size_t audio_bytes = std::size_t(out.audio_samples) * 2 * sizeof(float);
     std::FILE* file = os::open_file_write(sound);
@@ -653,7 +676,7 @@ void write_image(const tela_outputs& out, const fs::path& image) {
     write_png_fast(out.frames, out.width, out.height, image);
     return;
   }
-  Args args = {"ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+  Args args = {resolve_tool("TELA_FFMPEG", "ffmpeg"), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                "-s", std::to_string(out.width) + "x" + std::to_string(out.height),
                "-i", "-", "-frames:v", "1"};
   if (ext == ".jpg" || ext == ".jpeg") {
@@ -690,7 +713,7 @@ void concat_clips(std::span<const fs::path> inputs, const fs::path& mp4, const V
     fs::remove(list_file, ec);
     fail("cannot write " + list_file.string());
   }
-  const Args copy_args = {"ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list_file.string(),
+  const Args copy_args = {resolve_tool("TELA_FFMPEG", "ffmpeg"), "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list_file.string(),
                           "-c", "copy", "-movflags", "+faststart", mp4.string()};
   int rc = 1;
   try {
