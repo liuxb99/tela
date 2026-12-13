@@ -164,7 +164,7 @@ def build_cmd(engine: dict, defaults: dict, shot: dict, ref: str | None,
 def ffprobe_video(path: str) -> dict:
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "stream=codec_type,codec_name,width,height,nb_frames,sample_rate:format=duration",
+         "stream=codec_type,codec_name,width,height,nb_frames,sample_rate,duration:format=duration",
          "-of", "json", path],
         capture_output=True, text=True, timeout=120)
     if out.returncode != 0:
@@ -180,10 +180,12 @@ def ffprobe_video(path: str) -> dict:
         if st.get("codec_type") == "video" and info["video"] is None:
             info["video"] = {"codec": st.get("codec_name"),
                              "width": st.get("width"), "height": st.get("height"),
-                             "nb_frames": st.get("nb_frames")}
+                             "nb_frames": st.get("nb_frames"),
+                             "duration": st.get("duration")}
         if st.get("codec_type") == "audio" and info["audio"] is None:
             info["audio"] = {"codec": st.get("codec_name"),
-                             "sample_rate": st.get("sample_rate")}
+                             "sample_rate": st.get("sample_rate"),
+                             "duration": st.get("duration")}
     if info["video"] and not info["video"].get("nb_frames"):
         # count packets when nb_frames metadata is missing
         cnt = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
@@ -208,8 +210,23 @@ def verify_shot(out_path: str, expect: dict) -> tuple[bool, list[str], dict]:
         if v["width"] != w or v["height"] != h:
             problems.append("size %sx%s != expected %dx%d" % (v["width"], v["height"], w, h))
         nf = v.get("nb_frames")
-        if nf is not None and abs(int(nf) - expect["frames"]) > 2:
-            problems.append("frames %s != expected %d" % (nf, expect["frames"]))
+        if nf is not None:
+            exp = expect["frames"]
+            # Audio alignment: generated audio can extend the video beyond the
+            # requested frame count (tela pads to the audio duration). Accept
+            # frames >= expected-2 and video duration close to audio duration.
+            if int(nf) < exp - 2:
+                problems.append("frames %s < expected %d" % (nf, exp))
+            elif expect.get("audio") and probe.get("audio"):
+                vd = v.get("duration")
+                ad = probe["audio"].get("duration")
+                try:
+                    if vd and ad and abs(float(vd) - float(ad)) > 0.35:
+                        problems.append("av duration mismatch video=%ss audio=%ss" % (vd, ad))
+                except ValueError:
+                    pass
+            elif abs(int(nf) - exp) > 2:
+                problems.append("frames %s != expected %d" % (nf, exp))
     if expect["audio"] and not probe.get("audio"):
         problems.append("audio stream missing (expected %s)" % expect["audio"])
     return (not problems), problems, probe
