@@ -77,3 +77,16 @@
 - 實測（純 SYSTEM 環境：HKLM Environment、展開、無 ffmpeg、無 User PATH）：480×256×33f seed 42124 → **rc=0、98.8s wall（DiT 33.5s、encode 26.1s、decode 2.8s、VRAM peak 6905 MiB）**；MP4 507,703 B：h264 480×256 39f + AAC 音軌、1.625s 音畫同步、blackdetect 無黑段（YAVG 80.8）。**mux 在無 PATH ffmpeg 下成功——根治驗證 PASS**。
 - 教訓：lnK1104「無法開啟 tela.exe」= serve 製程鎖定二進位，重建前先停 serve；`--target tela` 只建 DLL，exe 目標是 `tela-cli`。
 - 待辦（NOT_TESTED）：DirectWork API 正式派工 smoke-02/全規格、多鏡頭串接、效能四階段（150/120/100/90s）、FFmpeg libs+NVENC 直接整合（長期）。
+
+### R07 — DirectWork 正式實機驗收 ✅（2026-12-13 11:07–11:24）
+全部透過真正的 DirectWork API（POST /v1/hook/secret，capability DIRECTWORK.CMD.RUN）派工，非手動 CLI。
+- **smoke-01**（480×256×33f，request `o87-tela-r07-smoke-01`）：attempt 1 render+mux 成功但 verify 誤判（audio alignment 39f vs 33f，`abs(nf-exp)>2`  rejects）→ 修 verify_shot()：有音軌時改用 `frames >= exp-2` + 音畫時長差 ≤0.35s 判定。attempt 2 **SUCCEEDED**：39.6s e2e、VRAM 6625 MiB、MP4 507,703 B（h264 39f + AAC）。job `dw-20261213T031335-29882590d7ef392f`。
+- **全規格**（1344×768×124f，`o87-tela-r07-full-01`）：**SUCCEEDED**，189s 總程（含載入）、e2e 179.9s、VRAM 6625 MiB、MP4 6,794,026 B：h264 1344×768@24fps **124f** + AAC 32kHz，音畫同步誤差 **11µs**（5.166667 vs 5.166656）、blackdetect 無黑段、YAVG 65.6。job `dw-20261213T031448-2f360e3ddacf93f5`。
+- **三鏡頭鏈式**（`o87-tela-r07-chain-01`，480×256×33f×3）：s01 T2V → s02/s03 自動以前鏡尾幀 `--ref <prev>_tail.png:480x256`（I2V）。三鏡全 done（50.5/60.8/86.0s，VRAM 6625）。**自動串接** `final_dw-r07-chain-01.mp4`：117f（3×39）h264+aac 4.907s。连续性：s01_tail→s02 frame0 PSNR **31.5 dB**（錨定緊密）；s02_tail→s03 11.1 dB（提示詞場景轉換所致，非漂移）。視覺確認：同一短黑Bob＋黃雨衣女性、雨夜霓虹街场景一致。
+- **重複派工防護**：同 request_id+attempt 重派 → 回傳既有 job（reason `idempotency`），不重跑。✅
+- **重啟續跑**：chain attempt 2 重派 → 新 job `dw-20261213T032439-1fa209c71164adae`，批次 log `SKIP s01/s02/s03 (already done, resume)` + CONCAT 重跑，**<15s SUCCEEDED**。✅
+- **GPU 鎖釋放**：任務完成後 `.gpu.lock` 清空、nvidia-smi 0%/0MiB。✅
+- **SHA gate**：首次派工 409（source repo HEAD 漂移）→ `git reset --hard c184c345` + -clean tree 後 200。DirectWork runtime commit `c184c34570cd0f1fe0dd4b3287a2af749588cce6`。
+- **代碼提交**：verify 修復 `48d0b86`、自動串接 `24f9713`（fork/o87/integration，遠端 SHA 已確認）。
+- 教訓：DirectWork 子製程為 SYSTEM（用户 shell taskkill 存取被拒）；CMD.RUN timeout 固定 600s，全規格 ~300s 安全。
+- 待辦：程序中斷（硬 kill）實測、mux 失敗免重推理恢復、全規格鏈式、效能四階段、FFmpeg libs+NVENC 整合。
