@@ -23,6 +23,10 @@ set "TELA_MODELS=D:\AI-Work\tela\models"
 rem DirectWork service env lacks ffmpeg; prepend known-good ffmpeg dirs
 set "PATH=C:\Users\cyliu99\AppData\Local\hermes\tools\ffmpeg-9.0.1-win32-x64\bin;C:\Users\cyliu99\AppData\Local\Microsoft\WinGet\Links;%PATH%"
 set "TELA_SPILL_DIR=D:\AI-Work\tela\spill"
+rem kill-switch convention: DirectWork cancel creates kill\<RID>.kill to
+rem interrupt the batch gracefully (batch consumes it and exits rc=1)
+if not exist "D:\AI-Work\o87-dw\kill" mkdir "D:\AI-Work\o87-dw\kill"
+set "O87_KILL_SWITCH=D:\AI-Work\o87-dw\kill\%RID%.kill"
 set "PY=C:\Python314\python.exe"
 if not exist "%PY%" set "PY=python"
 echo [dw] rid=%RID% task=%TASK% out=%OUT%

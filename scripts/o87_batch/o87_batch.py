@@ -388,11 +388,16 @@ def write_report(out_dir: str, batch: str, spec: dict, state: dict, metrics: lis
 # --------------------------------------------------------------------------
 # main
 # --------------------------------------------------------------------------
-def run_shot(cmd: list[str], log_path: str, timeout_s: float, env: dict) -> dict:
-    """Run one render; return {rc, e2e_s, vram_peak_mb, vram_start_mb, log}."""
+def run_shot(cmd: list[str], log_path: str, timeout_s: float, env: dict,
+             kill_switch: str | None = None) -> dict:
+    """Run one render; return {rc, e2e_s, vram_peak_mb, vram_start_mb, log}.
+
+    kill_switch: optional file path; when it appears while tela is running,
+    the batch terminates the child (external interruption signal)."""
     sampler = VramSampler()
     sampler.start()
     t0 = time.time()
+    killed = False
     with open(log_path, "w", encoding="utf-8", errors="replace") as lf:
         lf.write("$ %s\n\n" % " ".join(cmd))
         lf.flush()
@@ -403,19 +408,42 @@ def run_shot(cmd: list[str], log_path: str, timeout_s: float, env: dict) -> dict
             sampler.stop()
             return {"rc": -1, "e2e_s": time.time() - t0, "vram_peak_mb": 0,
                     "vram_start_mb": None, "error": "spawn failed: %s" % exc}
+        timed_out = False
+        deadline = time.time() + timeout_s
         try:
-            rc = proc.wait(timeout=timeout_s)
-            timed_out = False
+            while True:
+                rc = proc.poll()
+                if rc is not None:
+                    break
+                if kill_switch and os.path.exists(kill_switch):
+                    log("KILL SWITCH present — terminating tela pid=%s" % proc.pid)
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                                   capture_output=True, timeout=60)
+                    rc = proc.wait(timeout=120)
+                    killed = True
+                    break
+                if time.time() > deadline:
+                    timed_out = True
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                                   capture_output=True, timeout=30)
+                    rc = proc.wait(timeout=60)
+                    break
+                time.sleep(2)
         except subprocess.TimeoutExpired:
-            timed_out = True
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
                            capture_output=True, timeout=30)
             rc = proc.wait(timeout=60)
+            timed_out = True
     e2e = time.time() - t0
     sampler.stop()
+    err = None
+    if killed:
+        err = "killed by kill-switch file: %s" % kill_switch
+    elif timed_out:
+        err = "timeout after %.0fs" % timeout_s
     return {"rc": rc, "e2e_s": e2e, "vram_peak_mb": sampler.peak_mb,
             "vram_start_mb": sampler.start_mb, "timed_out": timed_out,
-            "error": ("timeout after %.0fs" % timeout_s) if timed_out else None}
+            "killed": killed, "error": err}
 
 
 def _ensure_ffmpeg_path() -> None:
@@ -450,6 +478,10 @@ def main(argv=None) -> int:
     ap.add_argument("--keep-going", action="store_true",
                     help="run downstream chained shots text-only instead of blocking them")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--kill-switch", default=None,
+                    help="file path; when it appears while a shot runs, the batch "
+                         "terminates the child, consumes the file and aborts the "
+                         "batch (exit 1) so a re-dispatch resumes cleanly")
     args = ap.parse_args(argv)
 
     shots_path = os.path.abspath(args.shots)
@@ -462,6 +494,7 @@ def main(argv=None) -> int:
     defaults = spec.get("defaults", {})
     shots = spec.get("shots", [])
     gpu_cfg = spec.get("gpu", {})
+    kill_switch = args.kill_switch or os.environ.get("O87_KILL_SWITCH") or None
 
     if not engine.get("tela_bin"):
         log("FATAL: engine.tela_bin missing in shot list")
@@ -517,6 +550,7 @@ def main(argv=None) -> int:
     retries = max(0, args.max_retries)
     backoff = float(args.backoff_base_s)
     chain_broken = False
+    killed_abort = False
     exit_code = 0
     all_metrics = []
     try:
@@ -541,6 +575,14 @@ def main(argv=None) -> int:
                 write_report(out_dir, batch, spec, state, all_metrics)
                 log("BLOCKED %s (chain broken)" % sid)
                 exit_code = 1
+                continue
+            # kill-switch abort: mark remaining shots failed so a re-dispatch retries them
+            if killed_abort:
+                st.update({"status": "failed",
+                           "error": "batch aborted by kill-switch"})
+                save_state(state_path, state)
+                write_report(out_dir, batch, spec, state, all_metrics)
+                log("ABORTED %s (kill-switch)" % sid)
                 continue
 
             size_re = re.fullmatch(
@@ -581,7 +623,8 @@ def main(argv=None) -> int:
                 cmd = build_cmd(engine, defaults, shot, ref, out_path)
                 log_path = os.path.join(out_dir, "logs", "%s.attempt%d.log" % (sid, attempt))
                 timeout_s = float(shot.get("timeout_s", defaults.get("timeout_s", 3600)))
-                res = run_shot(cmd, log_path, timeout_s, env)
+                res = run_shot(cmd, log_path, timeout_s, env,
+                               kill_switch=kill_switch)
                 strata_after = strata_probe(mutex.strata_urls) if mutex else []
 
                 ok, problems, probe = (False, ["process not run"], {})
@@ -626,6 +669,18 @@ def main(argv=None) -> int:
                     break
 
                 last_err = metric["error"]
+                if res.get("killed"):
+                    # one-shot semantics: consume the kill file so a re-dispatch
+                    # (resume) is not killed again immediately
+                    if kill_switch:
+                        try:
+                            os.remove(kill_switch)
+                            log("kill-switch consumed: %s" % kill_switch)
+                        except OSError:
+                            pass
+                    killed_abort = True
+                    log("SHOT %s killed by external signal — no retry, aborting batch" % sid)
+                    break
                 if attempt <= retries:
                     wait = backoff * (2 ** (attempt - 1))
                     log("SHOT %s failed (%s) — retry in %.0fs" % (sid, last_err, wait))
