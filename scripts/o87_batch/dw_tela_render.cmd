@@ -27,6 +27,9 @@ rem kill-switch convention: DirectWork cancel creates kill\<RID>.kill to
 rem interrupt the batch gracefully (batch consumes it and exits rc=1)
 if not exist "D:\AI-Work\o87-dw\kill" mkdir "D:\AI-Work\o87-dw\kill"
 set "O87_KILL_SWITCH=D:\AI-Work\o87-dw\kill\%RID%.kill"
+rem stale kill file from a previous attempt must not abort this attempt:
+rem a Job-Object cancel kills the tree without consuming the kill file
+if exist "%O87_KILL_SWITCH%" del "%O87_KILL_SWITCH%"
 set "PY=C:\Python314\python.exe"
 if not exist "%PY%" set "PY=python"
 echo [dw] rid=%RID% task=%TASK% out=%OUT%
