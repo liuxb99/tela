@@ -213,3 +213,36 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 - **R05 結論：單發渲染的 sm89 地板 ≈ 164s**（DiT 117 + VAE 23 + 開銷 24）。所有量化/attention/cache/graph 旋鈕均無法突破。
 - 107.7s 目標的唯一現實路線 = **變更配方**：R06 兩階段生成（低解析度渲染 + RelayVSR ×2 上採樣至 1344x768）或 SelfLift latent 兩段取樣。
 - R06 權重下載中：relayvsr_x2_lightx2v_int8_convrot (5.16GB) ✓、relayvsr_flash_vae_x2_fp32 (0.13GB) ✓、codecopsd LoRA (2.62GB)、selflift 3d_conv bf16 (0.69GB)。
+
+## R06 兩階段生成 — 第一個效能目標達成（2026-12-14 22:05）
+
+### 配方 A：RelayVSR pixel 兩階段（✅ 目標達成）
+`--size 672x384 --upscaler relayvsr`（672×384 DiT 4步 → RelayVSR ×2 → 1344×768）
+- **e2e median 67.9s（min 67.6s, n=3, hot）— ≤107.7s ✓ 且 ≤90s ✓**
+- 3/3 sha256 相同（672a3d992bdb2cdf）→ bit-determinism（--vram-budget auto 即可）
+- VRAM peak 6625 MiB ✓；輸出 1344×768×124f + AAC ✓（ffprobe 驗證 ×3）
+- 分解：低-res DiT 27.2s + VAE 6.5s + RelayVSR 9.4s + 開銷 ~25s
+- 品質（vision 兩幀評估）：t=2s 可接受（輕微蠟感）；t=4s 技術面優異（無 blocking/ringing，比 direct 更銳利）。**生產可用**。
+- 權重：relayvsr_x2_lightx2v_int8_convrot (5.16GB) + relayvsr_flash_vae_x2_fp32 (0.13GB) 已入 models/
+
+### 配方 B：SelfLift latent 兩階段（❌ 否決）
+`--size 672x384 --latent-upscaler minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors:2+2`
+- clip 117.1s（DiT 85.7s = 2步@0.25MP + 2步@1MP；latent upscale 3.1s；VAE 24.7s）→ e2e ~140s
+- peak 7059 MiB ✓；輸出規格 ✓
+- 品質：比 RelayVSR 更軟、煙塵/地面有 smearing（2 步高-res 對 4-step 蒸餾模型不足以恢復高頻）→ **速度慢且品質次優，否決**
+- 注意：--size 語義 = stage1 尺寸，最終輸出 = size×2（文件所述「final output is --size」與此 build 不符）；--latent-upscaler 需含 .safetensors 副檔名（bare_model_id 不自動補）
+
+### 配方 C：直接 1344×768（基準，品質優先選項）
+- 166.1s median（R04 upm_main）；品質最佳
+
+### 决策矩陣
+| 配方 | e2e | 目標 | 品質 | 用途 |
+|---|---|---|---|---|
+| A RelayVSR 兩階段 | **67.9s** | ≤107.7 ✓ ≤90 ✓ | 生產可用 | **新預設（批量/MV）** |
+| B SelfLift 2+2 | ~140s | ✗ | 軟 | 否決 |
+| C 直接 | 166.1s | ✗ | 最佳 | hero shot / 品質優先 |
+
+### 待辦（R07）
+- o87_batch.py 支援 --recipe {two-stage,direct} 切換 + 兩階段驗證（1344×768/124f/audio）
+- CodecOPSD LoRA（2.62GB 已下載）ref-tokens 品質測試（需 --ref 圖，production path 才有感）
+- ≤60s 目標：配方 A 已 67.9s，差距小；可試 2 步低-res（:2+0 語義不適用，relayvsr 無 step 切分）或 serve 模式攤提開銷
