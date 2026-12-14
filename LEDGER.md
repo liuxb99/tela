@@ -246,3 +246,24 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 - o87_batch.py 支援 --recipe {two-stage,direct} 切換 + 兩階段驗證（1344×768/124f/audio）
 - CodecOPSD LoRA（2.62GB 已下載）ref-tokens 品質測試（需 --ref 圖，production path 才有感）
 - ≤60s 目標：配方 A 已 67.9s，差距小；可試 2 步低-res（:2+0 語義不適用，relayvsr 無 step 切分）或 serve 模式攤提開銷
+
+
+## R07 — 正式產線整合：two-stage recipe 入 o87_batch.py（2026-12-14）
+
+**Commit `b97752d`**（fork/o87/integration，已推送核對）。
+
+### 實作
+- `build_cmd()` 新增 `recipe` 欄位（shot 層可覆蓋 defaults）：`direct`（預設，保留高品質備援）| `two-stage`。
+- two-stage：W,H 需 %64 → 半尺寸 DiT（672×384）+ `--upscaler relayvsr`（可經 `upscaler` 欄位覆蓋）；輸出檔仍為完整目標尺寸 1344×768，`verify_shot()` 無需變更。
+- `--ref` 自動以 stage-1 基準尺寸加 `:WxH` 後綴（原有行為，two-stage 下為 672×384）。
+- 失敗續跑/鏈式/concat/SHA256 稽核全部沿用（R08 機制）。
+
+### 驗收
+- 單元測試 7/7 PASS：direct 不变、two-stage 半尺寸+upscaler、ref 基準尺寸、shot 覆蓋、%64 驗證錯誤、未知 recipe 錯誤、自訂 upscaler。
+- 實際批次 `o87-tela-r07-2stage-01`（2 鏡鏈）：**PASS** — s01 100.1s / s02 98.2s e2e（含模型載入；純繪製 67.9s 基線不變），輸出 1344×768×124f+AAC ×2，鏈式稽核 1/1 ok，concat 248f/10.37s，VRAM peak 6625 MiB，0 retry。
+- 10/10 驗收批次（胡璇舞 MV `o87-tela-mv-nangong-huxuan-01`）執行中 — 同時為使用者交付物。
+
+### 基線狀態
+- 正式預設配方（batch/MV）：two-stage 67.9s 純繪製 / ~100s 含載入 e2e。
+- 高品質備援：direct 166.1s（hero shot）。
+- 67.9s 穩定基線未被覆蓋（新配方未通過驗收前維持）。
