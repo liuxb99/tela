@@ -261,9 +261,33 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 ### 驗收
 - 單元測試 7/7 PASS：direct 不变、two-stage 半尺寸+upscaler、ref 基準尺寸、shot 覆蓋、%64 驗證錯誤、未知 recipe 錯誤、自訂 upscaler。
 - 實際批次 `o87-tela-r07-2stage-01`（2 鏡鏈）：**PASS** — s01 100.1s / s02 98.2s e2e（含模型載入；純繪製 67.9s 基線不變），輸出 1344×768×124f+AAC ×2，鏈式稽核 1/1 ok，concat 248f/10.37s，VRAM peak 6625 MiB，0 retry。
-- 10/10 驗收批次（胡璇舞 MV `o87-tela-mv-nangong-huxuan-01`）執行中 — 同時為使用者交付物。
+- 10/10 驗收批次（胡璇舞 MV `o87-tela-mv-nangong-huxuan-01`）：**PASS**（2026-12-14）
+  - 10/10 鏡 complete、每鏡 1 attempt、0 retry；全部驗證 1344×768×124f + AAC。
+  - e2e avg 94.1s / median 94.1s / min 92.1s / max 98.1s（含每鏡程序載入；純繪製 67.9s 基線不變）。
+  - SHA256 尾幀鏈稽核 9/9 ok、0 broken；VRAM peak 6625 MiB。
+  - concat 最終 MV：76.4 MB，`D:/AI-Work/o87-dw/out/o87-tela-mv-nangong-huxuan-01/final_o87-tela-mv-nangong-huxuan-01.mp4`。
+  - s01 使用 ref_nangong_672x384.png（收緊裁切移除 banner 滲色），s02–s10 尾幀鏈式 I2V。
 
 ### 基線狀態
 - 正式預設配方（batch/MV）：two-stage 67.9s 純繪製 / ~100s 含載入 e2e。
 - 高品質備援：direct 166.1s（hero shot）。
 - 67.9s 穩定基線未被覆蓋（新配方未通過驗收前維持）。
+
+## R08 — 常駐 Serve 模式：≤60s 目標達成（2026-12-14 22:40）
+
+### Serve 模式調查（source 級）
+- `tela serve --port <n> --api-key <k> --models-dir <d>`；startup flags 全域套用，per-job 經 POST /v1/videos JSON（prompt/size/frames/seed/ref/audio/options[]/quant）。
+- 模型常駐 ServeState；job queue 非同步（/v1/videos 回 job_id，/v1/videos/<id> 輪詢）。
+- 不支援的 startup flag 會報錯而非忽略 → 僅用已驗證旗標。
+
+### 實測（r08_serve_test.py，port 8765，two-stage ref 配方，n=6 hot + 2 det + 1 legacy）
+- **hot median 59.9s（min 57.9s）— ≤60s 挑戰目標达成**（含熱機 hot01 64.1s；hot02–06 median 59.85s）。
+- 內部分解（hot02）：DiT 27.7s + 音訊 10.9s + VAE decode 10.8s + 其餘 ~8s（TE/mux/輪詢）。
+- **Determinism：det1/det2 sha256 一致（8bd135276a339ff6）✓** — serve 模式位元确定性成立。
+- 伺服器就绪 21.7s（模型載入一次）；VRAM peak 6601 MiB ✓。
+- /free 不卸載模型（101→101 MiB）→ 模型常駐為 serve 預設行為。
+- 同請求重複送（hot03 vs det）47.5s < 57.9s → 存在結果/前緩衝加速路径（cache_hit=False 仍較快，待查）。
+
+### 结论與下一步
+- **≤60s 在 serve 模式可達**（59.9s median，壓線）。CLI 每鏡 ~94s e2e（含 24s 載入）為批量預設；serve 路徑需批次整合（daemon 送單）後才能取代 → R10/R12 評估。
+- 67.9s CLI 基線維持不變（serve 未通過批量驗收前不覆蓋）。
