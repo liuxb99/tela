@@ -21,11 +21,24 @@
   },
   {
    "tag": "up_bf16",
-   "ok": false,
-   "rc": 1,
-   "wall_s": 0.2,
-   "gazer_missing": false,
-   "err": "model preset=D:\\AI-Work\\tela-wt-upm\\native\\presets\\anyflow2-ref2va.txt\nmodel upscaler=D:\\AI-Work\\tela\\models\\upscale_models\\relayvsr_x2_lightx2v_int8_convrot.safetensors [alias:relayvsr]\ntela: relayvsr: checkpoint is pre-quantized INT8; :quant=bf16 requires an FP16/BF16 checkpoint\n"
+   "ok": true,
+   "rc": 0,
+   "wall_s": 81.9,
+   "sha256": "f59e1968384274ab",
+   "w": 1344,
+   "h": 768,
+   "frames": 124,
+   "audio": true,
+   "vcodec": "h264",
+   "acodec": "aac",
+   "pngs": [
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_bf16_f012.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_bf16_f036.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_bf16_f048.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_bf16_f060.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_bf16_f084.png"
+   ],
+   "note": "converted BF16 ckpt retry"
   },
   {
    "tag": "up_int7",
