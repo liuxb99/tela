@@ -134,3 +134,22 @@
 - Worktrees 已建：`D:/AI-Work/tela-wt-v20`（o87/v0520）、`D:/AI-Work/tela-wt-upm`（o87/upstream-main）；o87_build.bat 已複製（vcvars64 + CUDA 13.3 + Ninja + sm89 preset，TELA_TESTS=OFF）。
 - 兩個建置已背景啟動（build_v20.log / build_upm.log）。
 - 待辦：建置完成 → 模型相容性驗證（同模型同 preset 單鏡 smoke）→ R04 對拍。
+
+## R03 新版獨立測試環境（2026-12-14）— BUILD PASS
+
+| 候選 | worktree | 版本 | SHA256(前16) | 大小 |
+|---|---|---|---|---|
+| baseline 正式 | tela-wt-int | 0.5.19 | 5b3c38ada130daed | 46,077,440 |
+| v0.5.20 | tela-wt-v20 | 0.5.20 | 8d9daabe91b94199 | 45,428,224 |
+| upstream main | tela-wt-upm | 0.5.20 (2ec10aa) | 9b5cf54d3da43360 | 47,239,680 |
+
+- 三者皆 abi v5 → 現有模型直接相容，無需重下載。建置皆 exit 0（sm89 preset，VS18 + CUDA 13.3）。
+- CLI 差異盘点：v0.5.20 新增 `--upscaler`(x<scale>/vae/quant/detail/tile) `--dial` `--ref-cache dna` `--refmod`；main 另新增 `--first-frame/--last-frame` `--extend` `--guidance` `--slg` `--facefix` `--dub` `--canvas/--mask/--denoise`；RelayVSR 模組僅存在於 main（native/src/models/relayvsr/）。
+- R05/R06 線索：--ref-cache dna（文字編碼快取）、--upscaler（兩階段 SuperLift 類）、main 的 PvFp8/CudaGraph::auto（#316）。
+
+## R04 新舊對拍（2026-12-14 19:30 啟動）— IN PROGRESS
+
+- 腳本：D:/AI-Work/o87-dw/bench_r04.py（鏡像 R07 full-01 正式指令：anyflow2-ref2va INT8 T2V、1344x768x124f、seed 42201、--audio generate、--vram-budget auto、spill D:/AI-Work/tela/spill）。
+- 每 binary 5 次連續執行（run1=冷啟動）；記錄 e2e、stages、VRAM 峰值、mp4 sha256、ffprobe。
+- 結果：D:/AI-Work/o87-dw/bench/r04_results.json；日誌 bench_r04.log。GPU mutex 共用 .gpu.lock。
+- 目標判定：≤107.7s（第一）→ ≤90s（第二）→ ≤60s（挑戰），以中位數為準。
