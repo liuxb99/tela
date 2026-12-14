@@ -153,3 +153,22 @@
 - 每 binary 5 次連續執行（run1=冷啟動）；記錄 e2e、stages、VRAM 峰值、mp4 sha256、ffprobe。
 - 結果：D:/AI-Work/o87-dw/bench/r04_results.json；日誌 bench_r04.log。GPU mutex 共用 .gpu.lock。
 - 目標判定：≤107.7s（第一）→ ≤90s（第二）→ ≤60s（挑戰），以中位數為準。
+
+## R04 新舊對拍結果（2026-12-14 20:13 完成）— 15/15 PASS
+
+同 seed(42201)/prompt/參數，每 binary 5 次連續全規格渲染（1344x768x124f、INT8、有聲、--vram-budget auto）：
+
+| binary | 版本 | median | min | max(冷) | VRAM峰值 | 影像sha | 音訊sha |
+|---|---|---|---|---|---|---|---|
+| base_int8 | 0.5.19 | 168.2s | 166.2s | 192.2s | 6625 MiB | 04cdd452… | 72c02df8… |
+| v0520 | 0.5.20 | 172.2s | 168.1s | 182.4s | 6709 MiB | a8b40e85… | df8974eb… |
+| **upm_main** | main@2ec10aa | **166.1s** | **164.1s** | 178.4s | 6711 MiB | 99eacac0… | ba242d05… |
+
+- 每個 binary 5 次執行 mp4 sha256 完全一致 → 三者各自位元確定性 ✓。
+- v0520 與 upm_main 影像幀 bit-identical（t=2s PSNR=inf），僅音訊不同（#316 fused AudioVAE 路徑差異）。
+- 品質目視檢查（qcmp_side.png）：V0520/MAIN 較 BASE 更锐利、動態範圍更好、背包/布料紋理清楚；BASE 偏軟帶塗抹感。→ 新版品質 ≥ 舊版。
+- sample_ms(DiT)：upm ~117.0s < base ~119.4s < v0520 ~120.6s，五-run 區間不重疊 → upm 一致最快（~2% vs base）。
+- **目標判定**：≤107.7s 第一目標未達（hot e2e 166.1s）；≤90s、≤60s 未達。DiT sample ~117s 為瓶頸。
+- **正式候選決定：upm_main（最快+品質最佳+確定性）**，v0520 為備援。切換待 R05–R09 完成後執行。
+- 產物：D:/AI-Work/o87-dw/bench/{base_int8,v0520,upm_main}/run1-5.mp4 + r04_results.json + qcmp_*.png。
+- 下一步 R05：INT4/fp8 attention/CudaGraph/--ref-cache/VAE 最佳化，目標將 hot e2e 壓至 ≤107.7s。
