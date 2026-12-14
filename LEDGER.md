@@ -16,7 +16,7 @@
 | 一 | R03 | Windows 原生執行檔與配置完善 | ✅ PASS |
 | 一 | R04 | 開機自啟、HTTP API、佇列、斷點續跑 | ✅ PASS |
 | 一 | R05 | 產線/研發分支隔離 + 回退機制 | ✅ PASS |
-| 二 | R06–R10 | DirectWork 與 Hermes 整合（實機驗證） | ⏳ |
+| 二 | R06–R10 | DirectWork 與 Hermes 整合（實機驗證） | 🔶 R07 ✅；R08 多鏡頭引擎下一步 |
 | 三 | R11–R15 | INT4 產線驗收（10鏡→40鏡） | ⏳ |
 | 四 | R16–R25 | CUDA 核心效能攻堅（SM89） | ⏳ |
 | 五 | R26–R30 | AnyFlow2 少步數研發（獨立分支） | ⏳ |
@@ -59,13 +59,13 @@
 - 一鍵回退 `scripts/o87_batch/o87_rollback.cmd`：good/ 還原+certutil skip=1 雜湊比對。實測：corrupt 目標 → exit 0、sha256 一致。教訓：目標路徑須反斜線（正斜線路徑下 if exist 失效）；python -c 內嵌 Windows 路徑易被 escaping 搞壞 → 一律寫腳本檔。
 
 ## Checkpoint（中斷後接續點）
-- 當前：R04 ✅ PASS；進行 R05（產線/研發分支隔離+回退）
-- R05 計劃：建 o87/production 分支@tag、驗證 tag↔Release 產物 SHA256 鏈、回退程序寫入 DEPLOY、必要時重打包
-- 下一步：R05 → R06–R10 DirectWork 整合（實機）
+- 當前：R07 全驗收 ✅（smoke / 全規格 / 三鏡鏈式 / cancel API）；下一步 R08 多鏡頭引擎（3–60 鏡、SHA256 I2V 驗證）
+- R08 要點：CMD.RUN timeout 固定 600s → 長批次需 per-shot 派工或契約調整；SHA256 尾幀驗證鏈
+- DirectWork：node binary `53c5cd73b`（Job Object OpenProcess 修復）已部署；source repo HEAD=53c5cd73b、tree clean、SHA gate 通過
 - 工作目錄：D:/AI-Work/tela-wt-int（branch o87/integration）
 - Release：https://github.com/liuxb99/tela/releases/tag/o87-production-v1.0
 - serve 已停（taskkill）；Startup wrapper 留在 startup 資料夾（登入時自動啟動）
-- _gpu 狀態_：空闲
+- _gpu 狀態_：空閒（.gpu.lock 已清）
 
 ### R07 — FFmpeg 封裝根治（C++ 來源級）✅ 最小環境實測 PASS（2026-12-13）
 - 診斷收斂：12:03 重跑 render 成功（142.0s/1344×768×124f）但 mux 仍 `CreateProcessW failed (win32 error 2)`——DirectWork 服務環境 PATH 無 ffmpeg，runner 的 PATH prepend 未達 C++ spawn 層。另查明：SYSTEM PATH 其實含 CUDA bin\x64（先前「CUDA 缺失」診斷有誤）；10:51 最小環境測試卡死真因是 TEMP 等 REG_EXPAND_SZ 變數未展開（`%SystemRoot%\TEMP` 字面值）——Popen 自訂 env 不會展開，需 expandvars。
@@ -90,3 +90,19 @@
 - **代碼提交**：verify 修復 `48d0b86`、自動串接 `24f9713`（fork/o87/integration，遠端 SHA 已確認）。
 - 教訓：DirectWork 子製程為 SYSTEM（用户 shell taskkill 存取被拒）；CMD.RUN timeout 固定 600s，全規格 ~300s 安全。
 - 待辦：程序中斷（硬 kill）實測、mux 失敗免重推理恢復、全規格鏈式、效能四階段、FFmpeg libs+NVENC 整合。
+
+### R07 — Cancel API 實機驗收（Job Object 樹終止）✅ PASS（2026-12-14）
+- 問題：DirectWork 子製程為 SYSTEM；cancel-01（旧 binary `8c800cd49`）status=cancelled 但批次仍跑完全部 3 鏡+串接——孤立進程未死。
+- 根因（7 輪 Go 實機實驗確認）：`jobobject_windows.go` assign() 用 `windows.Handle(pid)`（PID 直接當 HANDLE）——Win11 上靜默失敗（ERROR_INVALID_HANDLE 路徑），job 恆空 → TerminateJobObject no-op。
+- 修復（DirectWork `53c5cd73b`，origin/master + upg7 部署，identity 端點確認 `commit=53c5cd73b… upgrade_verified=true`）：
+  1. `jobobject_windows.go`：改 `OpenProcess(PROCESS_SET_QUOTA|PROCESS_TERMINATE)` 取真 HANDLE + defer CloseHandle。
+  2. `manager.go`：jobOK 旗標 → cancel 時 job.terminate()；指派失敗則 killTree 備援。
+- 過渡方案（已提交 `e34da85`，保留為雙保險）：kill-switch 檔 `D:\AI-Work\o87-dw\kill\<RID>.kill`（o87_batch 每秒輪詢）+ dw_tela_render.cmd 啟動時清除殘留 kill 檔。
+- **cancel-03 實測**（job `dw-20261214T024044-9de310dd00f4cf10`，spec `o87-tela-r07-cancel-03`，3 鏡鏈式 480×256×33f）：
+  - t+7s tela.exe 渲染中（GPU 1559 MiB/53%）→ POST `/v1/local/jobs/<id>/cancel` → `{ok:true}`
+  - **3s 內**：tela.exe 消失、批次 python(68196) 消失、GPU 0 MiB/0%、status=cancelled、exit_code=-1（硬終止非正常退出）
+  - stdout log 中途截斷（有 `[dw] start`、無 `exit=` 行）；out 目錄無 s01.mp4 殘留；kill 目錄空（Job Object 終止不消耗 kill-switch，同 RID 重派乾淨）
+  - GPU 鎖殘留（死 pid）→ `gpu_mutex.LockFile.state()` 以 `_pid_alive`(OpenProcess QUERY_LIMITED) 偵測 stale 並自動 breaking ✓（實測 stale=True；本次手動清除）
+- 教訓：DirectWork spec schema 須與 chain-01/full-01 一致（`engine`+`defaults`+`gpu`+`shots`；shot 無 ref 鍵→自動尾幀鏈接）。cancel-02/02b 失敗純為 spec 格式問題（漏 engine 段 / ref 路徑不存在），非程式碼問題。
+- 結論：**R07 cancel = PASS**。Job Object 樹終止為正式方案（符合使用者指令：不依賴 SYSTEM schtasks 技巧）。
+- 待辦（R08）：多鏡頭引擎 3–60 鏡、SHA256 I2V 驗證鏈、CMD.RUN 600s 上限下長批次之 per-shot 派工契約。
