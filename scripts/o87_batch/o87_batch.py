@@ -30,6 +30,7 @@ Exit codes: 0 all requested shots ok | 1 some failed/blocked | 2 config error
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -52,6 +53,15 @@ def now_iso() -> str:
 
 def log(msg: str) -> None:
     print("[o87_batch %s] %s" % (datetime.now().strftime("%H:%M:%S"), msg), flush=True)
+
+
+def sha256_file(path: str) -> str:
+    """R08: SHA256 of a file's bytes (streamed, 1 MiB chunks)."""
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def tail_text(path: str, n: int = 40) -> str:
@@ -322,6 +332,61 @@ def append_metric(path: str, rec: dict) -> None:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
+def chain_audit_rows(spec: dict, state: dict):
+    """R08: SHA256 I2V verification-chain audit.
+
+    Walks the spec's shots in order; links each shot's recorded ref_sha256
+    to the previous shot's tail_sha256. Returns (rows, links_ok, links_broken)."""
+    shots_state = state.get("shots", {})
+    rows = []
+    ok = broken = 0
+    prev_tail_sha = None
+    prev_sid = None
+    for s in spec.get("shots", []):
+        sid = str(s.get("id") or "")
+        stt = shots_state.get(sid)
+        if stt is None:
+            prev_tail_sha = None
+            prev_sid = None
+            continue
+        ref_sha = stt.get("ref_sha256")
+        out_sha = stt.get("out_sha256")
+        tail_sha = stt.get("tail_sha256")
+        link = ""
+        if ref_sha and prev_tail_sha:
+            if ref_sha == prev_tail_sha:
+                link = "ok (from %s)" % prev_sid
+                ok += 1
+            else:
+                link = "BROKEN (vs %s)" % prev_sid
+                broken += 1
+        rows.append({"id": sid, "status": stt.get("status", "?"),
+                     "ref_sha256": ref_sha, "out_sha256": out_sha,
+                     "tail_sha256": tail_sha, "chain_link": link})
+        prev_tail_sha = tail_sha
+        prev_sid = sid
+    return rows, ok, broken
+
+
+def check_chain_hash(sid: str, ref: str, prev_sid: str, prev_rec: dict, st: dict):
+    """R08: SHA256 chain verification for a consumed tail frame.
+
+    When the previous shot's tail frame has a recorded SHA256 and this shot
+    consumes exactly that frame, the file must byte-hash to the recorded
+    value; the chain is broken otherwise. Returns (ok, cur_sha). Records
+    st["ref_sha256"] whenever a comparison was performed."""
+    if not (prev_rec.get("tail_sha256")
+            and os.path.basename(ref) == "%s_tail.png" % prev_sid):
+        return True, None
+    cur = sha256_file(ref)
+    st["ref_sha256"] = cur
+    if cur != prev_rec["tail_sha256"]:
+        log("CHAIN HASH MISMATCH %s: %s_tail.png %s.. != recorded %s.."
+            % (sid, prev_sid, cur[:12], prev_rec["tail_sha256"][:12]))
+        return False, cur
+    return True, cur
+
+
 # --------------------------------------------------------------------------
 # report
 # --------------------------------------------------------------------------
@@ -371,6 +436,24 @@ def write_report(out_dir: str, batch: str, spec: dict, state: dict, metrics: lis
             ("%.1f" % st["e2e_s"]) if st.get("e2e_s") else "-",
             st.get("vram_peak_mb", "-"), vstr,
             ("`%s`" % st["out"]) if st.get("out") else "-"))
+
+    audit_rows, links_ok, links_broken = chain_audit_rows(spec, state)
+
+    def _fmt(h):
+        return ("`%s…`" % h[:12]) if h else "-"
+
+    lines.append("")
+    lines.append("## SHA256 chain audit (R08)")
+    lines.append("")
+    lines.append("- verified links: **%d** | broken: %d" % (links_ok, links_broken))
+    lines.append("")
+    lines.append("| id | status | ref sha256 | out sha256 | tail sha256 | chain link |")
+    lines.append("|---|---|---|---|---|---|")
+    for r in audit_rows:
+        lines.append("| %s | %s | %s | %s | %s | %s |" % (
+            r["id"], r["status"], _fmt(r["ref_sha256"]), _fmt(r["out_sha256"]),
+            _fmt(r["tail_sha256"]), r["chain_link"] or "-"))
+
     if failed or blocked:
         lines.append("")
         lines.append("## Failures / notes")
@@ -496,6 +579,13 @@ def main(argv=None) -> int:
     gpu_cfg = spec.get("gpu", {})
     kill_switch = args.kill_switch or os.environ.get("O87_KILL_SWITCH") or None
 
+    # R08: multi-shot engine supports 3..60 shots per batch
+    if len(shots) > 60:
+        log("FATAL: batch defines %d shots; multi-shot engine supports up to 60 per batch" % len(shots))
+        return 2
+    if len(shots) < 3:
+        log("NOTE: batch defines %d shot(s); multi-shot chain mode targets 3..60" % len(shots))
+
     if not engine.get("tela_bin"):
         log("FATAL: engine.tela_bin missing in shot list")
         return 2
@@ -564,8 +654,29 @@ def main(argv=None) -> int:
             if (st.get("status") == "done" and not args.force
                     and os.path.exists(out_path)
                     and (not shot.get("chain", True) or os.path.exists(tail_path))):
-                log("SKIP %s (already done, resume)" % sid)
-                continue
+                # R08: verify recorded SHA256 integrity of the resumed artifacts
+                mismatch = None
+                if st.get("out_sha256") and sha256_file(out_path) != st["out_sha256"]:
+                    mismatch = "out"
+                elif (st.get("tail_sha256") and os.path.exists(tail_path)
+                        and sha256_file(tail_path) != st["tail_sha256"]):
+                    mismatch = "tail"
+                if mismatch == "tail" and st.get("out_sha256") \
+                        and sha256_file(out_path) == st["out_sha256"]:
+                    # mp4 intact, tail PNG damaged: re-extract instead of re-render
+                    if extract_tail(out_path, tail_path):
+                        st["tail_sha256"] = sha256_file(tail_path)
+                        save_state(state_path, state)
+                        log("SKIP %s (tail re-extracted + re-hashed)" % sid)
+                        continue
+                if mismatch:
+                    log("SKIP %s DOWNGRADED: %s sha256 mismatch — re-rendering" % (sid, mismatch))
+                    st.update({"status": "pending",
+                               "error": "%s sha256 mismatch on resume" % mismatch})
+                    save_state(state_path, state)
+                else:
+                    log("SKIP %s (already done, resume; sha256 verified)" % sid)
+                    continue
             # chain semantics: a chained shot after a failure has no tail to build on
             needs_prev_tail = shot.get("chain", defaults.get("chain", True))
             if chain_broken and needs_prev_tail and not shot.get("ref"):
@@ -584,6 +695,26 @@ def main(argv=None) -> int:
                 write_report(out_dir, batch, spec, state, all_metrics)
                 log("ABORTED %s (kill-switch)" % sid)
                 continue
+
+            # R08: chain integrity — a done previous shot must present a tail
+            # frame hashing to its recorded value; re-extract from its mp4
+            # when the tail is missing or corrupted.
+            if idx > 0 and needs_prev_tail:
+                prev_sid = _prev_id(shots, idx)
+                prev_rec = state["shots"].get(prev_sid, {})
+                prev_tail_c = os.path.join(out_dir, "%s_tail.png" % prev_sid)
+                prev_mp4 = prev_rec.get("out")
+                if prev_rec.get("status") == "done" and prev_mp4 and os.path.exists(prev_mp4):
+                    need = not os.path.exists(prev_tail_c)
+                    if not need and prev_rec.get("tail_sha256"):
+                        need = sha256_file(prev_tail_c) != prev_rec["tail_sha256"]
+                    if need:
+                        if extract_tail(prev_mp4, prev_tail_c):
+                            prev_rec["tail_sha256"] = sha256_file(prev_tail_c)
+                            save_state(state_path, state)
+                            log("re-extracted %s tail frame (missing/hash-mismatch)" % prev_sid)
+                        else:
+                            log("WARNING: could not re-extract %s tail frame" % prev_sid)
 
             size_re = re.fullmatch(
                 r"(\d+)x(\d+)", str(shot.get("size", defaults.get("size", "960x544"))))
@@ -604,6 +735,26 @@ def main(argv=None) -> int:
             except ConfigError as exc:
                 log("FATAL shot %s: %s" % (sid, exc))
                 return 2
+
+            # R08: SHA256 chain verification — when this shot consumes the
+            # previous shot's tail frame, the file must byte-hash to the
+            # recorded value; otherwise the chain is broken.
+            if ref and idx > 0 and needs_prev_tail:
+                prev_sid_v = _prev_id(shots, idx)
+                prev_rec_v = state["shots"].get(prev_sid_v, {})
+                chain_ok, _ = check_chain_hash(sid, ref, prev_sid_v, prev_rec_v, st)
+                if not chain_ok:
+                    st.update({"status": "failed",
+                               "error": "chain sha256 mismatch vs recorded previous tail"})
+                    save_state(state_path, state)
+                    write_report(out_dir, batch, spec, state, all_metrics)
+                    exit_code = 1
+                    chain_broken = True
+                    log("CHAIN BROKEN at %s — downstream shots blocked" % sid)
+                    continue
+            elif ref:
+                st["ref_sha256"] = sha256_file(ref)
+            save_state(state_path, state)
 
             if args.dry_run:
                 cmd = build_cmd(engine, defaults, shot, ref, out_path)
@@ -659,9 +810,11 @@ def main(argv=None) -> int:
 
                 if metric["status"] == "ok":
                     st["out"] = out_path
+                    st["out_sha256"] = sha256_file(out_path)
                     # tail frame for the next shot
                     if extract_tail(out_path, tail_path):
                         st["tail"] = tail_path
+                        st["tail_sha256"] = sha256_file(tail_path)
                         shot_status = "done"
                     else:
                         st.update({"status": "failed", "error": "tail extraction failed"})
