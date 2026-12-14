@@ -192,3 +192,24 @@ upm_main binary、同規格同 seed、每變體 2 runs：
 - 第二輪（進行中）：w4a8(INT4 ckpt+text=int4)、w4a4、nvfp4、vae-video-dec=int4。
 - 新發現：`tela serve` 常駐模式存在（port 8765+api-key）→ 多鏡production可攤提 ~24s 開銷；`--controlnet/--control` 為 R07 ControlNet-Union 入口。
 - 107.7s 歷史參考值查無原始量測記錄（僅存在於新章程引用）；當前配方熱機 e2e 166s，DiT 117s 佔 70%。
+
+## R05 掃描第二～四輪結果（2026-12-14 21:30）— 單發優化全數無突破
+
+upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每變體 2 runs、hot：
+
+| 變體 | e2e (run1/run2) | vs 基準 166.1s | 結論 |
+|---|---|---|---|
+| dit=w4a8 (INT4 ckpt+LoRA) | 218.2/210.2s | +48/+44s | 更慢（sm89 無 w4a8 加速路徑） |
+| dit=w4a8 + cuda-graph | 210.2/206.2s | +44/+40s | 更慢 |
+| dit=w4a4 | 182.2/182.2s | +16s | 更慢 |
+| dit=nvfp4 | 2s 失敗 | — | 需 sm≥120（Blackwell） |
+| vae-video-dec=int4 | 168.2/162.2s | ~0 | 無增益（+170MiB VRAM） |
+| --ref-cache dna | 164.2/172.1s | ~0 | 無增益 |
+| --ref-cache off | 164.1/168.1s | ~0 | 無增益 |
+| --ref-tokens pcrg | 178.1/192.2s | +12/+26s | 更慢 |
+| --ref-tokens codec | 待測 | — | 需 CodecOPSD LoRA（下載中，2.62GB） |
+
+- INT4 系（w4a8/w4a4）在 sm89 上全面慢於 INT8 → INT4 僅為 VRAM 備援，非速度路線（與既有决策一致：INT4 未通過品質驗證前不取代 INT8）。
+- **R05 結論：單發渲染的 sm89 地板 ≈ 164s**（DiT 117 + VAE 23 + 開銷 24）。所有量化/attention/cache/graph 旋鈕均無法突破。
+- 107.7s 目標的唯一現實路線 = **變更配方**：R06 兩階段生成（低解析度渲染 + RelayVSR ×2 上採樣至 1344x768）或 SelfLift latent 兩段取樣。
+- R06 權重下載中：relayvsr_x2_lightx2v_int8_convrot (5.16GB) ✓、relayvsr_flash_vae_x2_fp32 (0.13GB) ✓、codecopsd LoRA (2.62GB)、selflift 3d_conv bf16 (0.69GB)。
