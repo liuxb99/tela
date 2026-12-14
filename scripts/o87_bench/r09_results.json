@@ -1,0 +1,111 @@
+{
+ "variants": [
+  {
+   "tag": "base",
+   "ok": true,
+   "wall_s": 70.0,
+   "sha256": "7a1afe1bb2a7f69b",
+   "w": 1344,
+   "h": 768,
+   "frames": 124,
+   "audio": true,
+   "vcodec": "h264",
+   "acodec": "aac",
+   "pngs": [
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\base_f012.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\base_f036.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\base_f048.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\base_f060.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\base_f084.png"
+   ]
+  },
+  {
+   "tag": "up_bf16",
+   "ok": false,
+   "rc": 1,
+   "wall_s": 0.2,
+   "gazer_missing": false,
+   "err": "model preset=D:\\AI-Work\\tela-wt-upm\\native\\presets\\anyflow2-ref2va.txt\nmodel upscaler=D:\\AI-Work\\tela\\models\\upscale_models\\relayvsr_x2_lightx2v_int8_convrot.safetensors [alias:relayvsr]\ntela: relayvsr: checkpoint is pre-quantized INT8; :quant=bf16 requires an FP16/BF16 checkpoint\n"
+  },
+  {
+   "tag": "up_int7",
+   "ok": true,
+   "wall_s": 86.0,
+   "sha256": "aa6b555630367318",
+   "w": 1344,
+   "h": 768,
+   "frames": 124,
+   "audio": true,
+   "vcodec": "h264",
+   "acodec": "aac",
+   "pngs": [
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_int7_f012.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_int7_f036.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_int7_f048.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_int7_f060.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\up_int7_f084.png"
+   ]
+  },
+  {
+   "tag": "pcrg",
+   "ok": true,
+   "wall_s": 98.4,
+   "sha256": "960ed5012a0ec31d",
+   "w": 1344,
+   "h": 768,
+   "frames": 124,
+   "audio": true,
+   "vcodec": "h264",
+   "acodec": "aac",
+   "pngs": [
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\pcrg_f012.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\pcrg_f036.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\pcrg_f048.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\pcrg_f060.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\pcrg_f084.png"
+   ]
+  },
+  {
+   "tag": "codec",
+   "ok": true,
+   "wall_s": 88.5,
+   "sha256": "30c1f974c6edbec4",
+   "w": 1344,
+   "h": 768,
+   "frames": 124,
+   "audio": true,
+   "vcodec": "h264",
+   "acodec": "aac",
+   "pngs": [
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\codec_f012.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\codec_f036.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\codec_f048.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\codec_f060.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\codec_f084.png"
+   ]
+  },
+  {
+   "tag": "direct",
+   "ok": true,
+   "wall_s": 212.1,
+   "sha256": "d5a7d336079a2eaa",
+   "w": 1344,
+   "h": 768,
+   "frames": 124,
+   "audio": true,
+   "vcodec": "h264",
+   "acodec": "aac",
+   "pngs": [
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\direct_f012.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\direct_f036.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\direct_f048.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\direct_f060.png",
+    "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\direct_f084.png"
+   ]
+  }
+ ],
+ "contact_sheet": "D:\\AI-Work\\o87-dw\\bench\\r09_quality\\contact_sheet.png",
+ "prompt": "cinematic wide establishing shot, a beautiful Chinese xianxia dancer with long dark hair fading to amber tips, elaborate golden lotus hairpins and dangling beads, wearing an ornate gold-filigree and s",
+ "seed": 42,
+ "ref": "D:\\AI-Work\\o87-dw\\mv_nangong\\ref_nangong_672x384.png"
+}

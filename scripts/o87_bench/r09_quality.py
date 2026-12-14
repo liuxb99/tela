@@ -15,6 +15,7 @@ if not Path(FFPROBE).exists():
 SPILL = r"D:\AI-Work\tela\spill"
 OUT = Path(r"D:\AI-Work\o87-dw\bench\r09_quality")
 OUT.mkdir(parents=True, exist_ok=True)
+os.environ["TELA_MODELS"] = r"D:\AI-Work\tela\models"
 SPEC = json.load(open(r"D:\AI-Work\o87-dw\inbox\o87-tela-mv-nangong-huxuan-01.json", encoding="utf-8"))
 S01 = SPEC["shots"][0]
 PROMPT = S01["prompt"]
@@ -48,7 +49,7 @@ def base_cmd(extra):
     c = [TELA, "render", "--preset", "anyflow2-ref2va",
          "--quant", "dit=int8", "--quant", "text=int8",
          "--audio", "generate", "--size", "672x384", "--frames", "124",
-         "--seed", str(SEED), "--ref", REF,
+         "--seed", str(SEED), "--prompt", PROMPT, "--ref", REF,
          "--upscaler", "relayvsr", "--vram-budget", "auto",
          "--spill-dir", SPILL]
     c += extra
@@ -64,7 +65,7 @@ VARIANTS = [
     ("direct",    [TELA, "render", "--preset", "anyflow2-ref2va",
                    "--quant", "dit=int8", "--quant", "text=int8",
                    "--audio", "generate", "--size", "1344x768", "--frames", "124",
-                   "--seed", str(SEED), "--ref", REF,
+                   "--seed", str(SEED), "--prompt", PROMPT, "--ref", REF,
                    "--vram-budget", "auto", "--spill-dir", SPILL]),
 ]
 

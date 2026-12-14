@@ -291,3 +291,37 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 ### 结论與下一步
 - **≤60s 在 serve 模式可達**（59.9s median，壓線）。CLI 每鏡 ~94s e2e（含 24s 載入）為批量預設；serve 路徑需批次整合（daemon 送單）後才能取代 → R10/R12 評估。
 - 67.9s CLI 基線維持不變（serve 未通過批量驗收前不覆蓋）。
+
+## R09 — CodecOPSD/ref-tokens 品質矩陣（2026-12-14 23:10）
+
+### 方法
+- `r09_quality.py`：6 變體矩陣，同一 prompt（南宮婉舞鏡 s01）/seed=42/ref（ref_nangong_672x384.png）。
+- 每變體輸出完整 MP4（1344×768×124f+AAC）+ 5 時刻 PNG 抽幀（t=0.5/1/2/3/4s）+ contact_sheet.png。
+- 視覺驗證：contact sheet 逐列比較（脸/皮膚蠟感 t=2s/手部/背景/跨幀一致性），非單靠 PSNR。
+
+### 實測結果（5/6 OK；up_bf16 FAIL→補測中）
+| tag | 變體 | wall | sha256(16) | 判定 |
+|---|---|---|---|---|
+| base | two-stage 672×384→RelayVSR int8 | 70.0s | 7a1afe1bb2a7f69b | ✅ 基線 |
+| up_bf16 | `--upscaler relayvsr:quant=bf16` | 0.2s | — | ❌ int8_convrot ckpt 拒绝 bf16 quant（需 BF16 checkpoint，轉換中） |
+| up_int7 | two-stage + `interval=7` 密鑰幀 | 86.0s | aa6b555630367318 | ✅ 無改善（+16s，品質持平偏軟） |
+| pcrg | two-stage + `--ref-tokens pcrg` | 98.4s | 960ed5012a0ec31d | ✅ **two-stage 最佳**（蠟感明顯下降） |
+| codec | two-stage + `--ref-tokens codec:0.3` + CodecOPSD LoRA | 88.5s | 30c1f974c6edbec4 | ✅ 渲染不需 gazer；視覺最差（壓縮軟化+時間抖動） |
+| direct | 單段 1344×768 直出 | 212.1s | d5a7d336079a2eaa | ✅ 視覺最佳但 3× 成本 |
+
+### 視覺判定（contact sheet 逐列比較）
+- **排序：direct > pcrg > up_int7 > base > codec**。
+- t=2s 蠟感：direct 最低（皮膚有毛細質感）；pcrg 次之（對比度/陰影較自然）；base/codec 高（平滑塑膠感）；up_int7 中等。
+- 手部：direct 最佳；base/codec 明顯手質破損（手指merge入布料）。
+- codec 變體有塊狀涂抹+背景雲抖動 → CodecOPSD LoRA 在此推理路徑反而降質。
+- pcrg 為 training-free（無 LoRA/gazer 依賴），+28.4s 成本換取 two-stage 最佳品質。
+
+### gazer 建置（8 次嘗試，DEFERRED）
+- FFmpeg 5.1 + MSVC：tar/patch/cd/nmake→GNU make/awk DEP quoting（depfix.awk）/cl.exe PATH 各關卡已修。
+- 第 8 次失敗點：make -j8 下 cl.exe 無法載入 c1.dll（疑似並行記憶體压力）；codec 變體實測證明 **render 路徑不需 gazer** → 降優先，R10 視需要再以 -j2 續build。
+
+### 結論
+- **R09 判定：PASS（附發現）**。蠟感對策：two-stage 高品質鏡改用 `--ref-tokens pcrg`（98.4s）；hero 鏡用 direct（166–212s）。
+- 正式預設不變：two-stage base 67.9s（67.9s 基線未被覆蓋）。
+- CodecOPSD LoRA `:ref` 模式：可渲染（不需 gazer）但視覺降質 → 不納入預設。
+- up_bf16 補測：lightx2v 原始 BF16 ckpt（wan_x2.safetensors 10.13GB）下載+鍵名轉換（diffusers→tela self_attn/cross_attn 映射）進行中，完成後重跑变体。
