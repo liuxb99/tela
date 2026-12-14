@@ -106,3 +106,31 @@
 - 教訓：DirectWork spec schema 須與 chain-01/full-01 一致（`engine`+`defaults`+`gpu`+`shots`；shot 無 ref 鍵→自動尾幀鏈接）。cancel-02/02b 失敗純為 spec 格式問題（漏 engine 段 / ref 路徑不存在），非程式碼問題。
 - 結論：**R07 cancel = PASS**。Job Object 樹終止為正式方案（符合使用者指令：不依賴 SYSTEM schtasks 技巧）。
 - 待辦（R08）：多鏡頭引擎 3–60 鏡、SHA256 I2V 驗證鏈、CMD.RUN 600s 上限下長批次之 per-shot 派工契約。
+
+### R08 多鏡頭引擎正式驗收 ✅ PASS（2026-12-14）
+- Job `dw-20261214T031556-1eea45f5fa2be14a`（rid `o87-tela-r08-multi-01`，6 鏡鏈式，per-request `timeout_sec="7200"` override 實戰生效）。
+- **6/6 done**；SHA256 chain audit **5/5 links ok, 0 broken**；s01 T2V → s02–s06 I2V 尾幀鏈。
+- 自動串接 `final_dw-r08-multi-01.mp4`：744f（6×124）31.03s，h264 1344×768 + aac，19.57 MB。ffprobe 驗證通過。
+- 效能：s01 190.1s、VRAM peak 6625 MiB（全規格 INT8 124f）。
+- 契約要點：DirectWork `capability_args` 為 `map[string]string` — `timeout_sec` 必須為字串，數值 → HTTP 400。
+
+## 新任務章程（2026-12-14 使用者指令）：tela 新版升級 R01–R10
+- 目標（端到端含 TE/VAE/音訊/封裝）：第一 <107.7s、第二 <90s、挑戰 <60s；歷史參考單鏡 107.7s／6.7 GiB。
+- 新版獨立目錄、驗收通過才切換；不重下載相容模型；O87 獨立最佳配方；最終寫入 AI-Skills。
+
+### R01 盤點 ✅（2026-12-14）
+- 正式版：`o87-production-v1.0` @ f1d6a38；baseline `D:/AI-Work/tela` @ 857a995（main）；integration @ 6841c3f（clean）。
+- 引擎：`tela-wt-int/native/build/sm89/tela.exe`（2026-12-13 建置，46.1 MB）。GPU RTX 4060 Laptop 8188 MiB，driver 610.62，CUDA 13.3。
+- 模型齊備（D:/AI-Work/tela/models）：Singularity ref2va int8（20.97 GB）、convrot int8（20.97 GB）、ref2va int4（11.77 GB）、TE qwen3vl int8（27.14 GB）+ int4（14.73 GB）、video VAE int8（2.81 GB）、audio VAE fp32（0.61 GB）、AnyFlow2 LoRA ref2va + t2va（各 2.78 GB）。
+- 歷史驗收證據：R07 smoke/full/chain/cancel + R08 6 鏡全部 PASS（見上）。
+
+### R02 上游分析 ✅（2026-12-14）
+- 上游最新 release：**v0.5.20** @ 181e218（2026-12-12）；origin/main @ **2ec10aa**（2026-12-14，領先 v0.5.20 49 commits）。
+- baseline..v0.5.20 = 17 commits：sm_75 Turing 後端（#235）、--dial steering（#287）、--spark-reblock-reuse（#286）、spark centered query-covariance（#257）、relayvsr x4（#291）、--ref prompt-only（#288）、conv GroupNorm stats 重構（#285）、zero-spill gate 修復。**native/CMakePresets.json 未變** → sm89 preset 相容；anyflow2-ref2va/t2va preset 俱在。
+- v0.5.20..main 關鍵（效能相關）：**#316 PvFp8 2-CTA attention + CudaGraph::auto + defer_sync + NVFP4 GEMM + fused AudioVAE**、#322 sm>=89 FP8 修復、#361 spark Gram 動態共享記憶體修復、#357 MappedFile RAM budget、#356 spills ratchet。新功能：#327 --extend、#307 --guidance/--slg、#306 --dub、#364 unpruned checkpoint、#318 --metadata/--from RenderSpec、#330/#333 --latent-upscaler（SelfLift）。
+- 策略：雙候選並行建置 — `tela-wt-v20`（o87/v0520 @ 181e218，保守）＋ `tela-wt-upm`（o87/upstream-main @ 2ec10aa，效能）；R04 以同 seed/prompt/參數新舊各五次對拍選出正式版。
+
+### R03 進行中（2026-12-14）
+- Worktrees 已建：`D:/AI-Work/tela-wt-v20`（o87/v0520）、`D:/AI-Work/tela-wt-upm`（o87/upstream-main）；o87_build.bat 已複製（vcvars64 + CUDA 13.3 + Ninja + sm89 preset，TELA_TESTS=OFF）。
+- 兩個建置已背景啟動（build_v20.log / build_upm.log）。
+- 待辦：建置完成 → 模型相容性驗證（同模型同 preset 單鏡 smoke）→ R04 對拍。
