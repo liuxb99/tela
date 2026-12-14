@@ -108,6 +108,20 @@ def build_cmd(engine: dict, defaults: dict, shot: dict, ref: str | None,
     w, h = int(m.group(1)), int(m.group(2))
     if w % 32 or h % 32:
         raise ConfigError("shot %s: size %dx%d — both must be multiples of 32" % (shot.get("id"), w, h))
+    # R07: recipe selection — "two-stage" renders at half size and upscales
+    # with RelayVSR x2 (R06 winner: 67.9s vs 166.1s direct, quality production-OK).
+    # Output file remains the full target size, so verify_shot is unchanged.
+    recipe = str(shot.get("recipe", defaults.get("recipe", "direct"))).lower()
+    upscaler = None
+    if recipe == "two-stage":
+        if w % 64 or h % 64:
+            raise ConfigError("shot %s: two-stage recipe needs W,H multiples of 64 "
+                              "(half-size must stay 32-aligned), got %dx%d" % (shot.get("id"), w, h))
+        w, h = w // 2, h // 2
+        upscaler = str(shot.get("upscaler", defaults.get("upscaler", "relayvsr")))
+    elif recipe != "direct":
+        raise ConfigError("shot %s: unknown recipe %r (want 'direct' or 'two-stage')"
+                          % (shot.get("id"), recipe))
     frames = int(shot.get("frames", defaults.get("frames", 124)))
     if frames not in VALID_FRAMES:
         log("WARNING shot %s: frames=%d not in 17k+5 cadence %s (engine may round)"
@@ -148,6 +162,8 @@ def build_cmd(engine: dict, defaults: dict, shot: dict, ref: str | None,
     if ref:
         cmd += ["--ref", "%s:%dx%d" % (ref, w, h)]
     cmd += ["--size", "%dx%d" % (w, h), "--frames", str(frames)]
+    if upscaler:
+        cmd += ["--upscaler", upscaler]
     if seed is not None:
         cmd += ["--seed", str(seed)]
     audio = shot.get("audio", defaults.get("audio", "generate"))
