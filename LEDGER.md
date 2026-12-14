@@ -172,3 +172,23 @@
 - **正式候選決定：upm_main（最快+品質最佳+確定性）**，v0520 為備援。切換待 R05–R09 完成後執行。
 - 產物：D:/AI-Work/o87-dw/bench/{base_int8,v0520,upm_main}/run1-5.mp4 + r04_results.json + qcmp_*.png。
 - 下一步 R05：INT4/fp8 attention/CudaGraph/--ref-cache/VAE 最佳化，目標將 hot e2e 壓至 ≤107.7s。
+
+## R05 掃描第一輪結果（2026-12-14 20:40）— int8 系優化無突破
+
+upm_main binary、同規格同 seed、每變體 2 runs：
+
+| 變體 | e2e | 結論 |
+|---|---|---|
+| 基準 (R04 upm) | 166.1s | hot median |
+| +attn=fp8 | 162.1/176.2s | 無明顯增益 |
+| +cuda-graph on | 170.2/168.2s | 無增益（perf 行顯示被 streamed_blocks 覆寫為 OFF） |
+| +attn=fp8+cuda-graph | 164.2/166.2s | 無增益 |
+| +swiglu-quant on | 178.1/164.2s | 無增益（預設已 ON） |
+| attn=fp4 | 2s 失敗 | 需 Blackwell sm_120/121；O87 sm89 不支援 |
+| dit=int4（舊配方） | 2s 失敗 | 正確值為 w4a8（help: bf16/int8/w4a4/w4a8/nvfp4/nvfp4a8） |
+
+- 真實瓶頸分解（fp8_graph run2 perf 行）：clip 142.0s = DiT 117.0 + VAE decode 23.1 + NVENC 0.5 + other 1.5；clip 外開銷 ~24s（模型載入/pack/mux/probe）。
+- cuda_graph=OFF(streamed_blocks)、pdl=OFF(sm<90)、l2_pin=OFF — sm89 平台限制。
+- 第二輪（進行中）：w4a8(INT4 ckpt+text=int4)、w4a4、nvfp4、vae-video-dec=int4。
+- 新發現：`tela serve` 常駐模式存在（port 8765+api-key）→ 多鏡production可攤提 ~24s 開銷；`--controlnet/--control` 為 R07 ControlNet-Union 入口。
+- 107.7s 歷史參考值查無原始量測記錄（僅存在於新章程引用）；當前配方熱機 e2e 166s，DiT 117s 佔 70%。
