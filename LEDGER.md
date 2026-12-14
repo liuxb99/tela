@@ -325,3 +325,39 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 - 正式預設不變：two-stage base 67.9s（67.9s 基線未被覆蓋）。
 - CodecOPSD LoRA `:ref` 模式：可渲染（不需 gazer）但視覺降質 → 不納入預設。
 - up_bf16 補測（R09b ✅）：lightx2v 原始 BF16 ckpt（10.13GB）經鍵名轉換（diffusers→tela，834 tensors，patch_embedding 直通）→ `relayvsr_x2_lightx2v_bf16.safetensors`；渲染 81.9s（+11.9s vs int8）；A/B 視覺比較 BF16 勝（細節/漸層較乾淨、蠟感略低）但屬 **marginal** → 不取代 pcrg（蠟感對策仍為首選），列為時間寬裕時的高品質選項。
+
+---
+
+## R10：Serve 進階效能掃描（≤45s 挑戰）— 2026-12-15
+
+### 方法
+- `r10_serve_sweep.py`：6 種啟動配置 × 各 3 job，每配置重啟 serve（全域旗標），同 prompt/seed 家族（南宮婉舞鏡）。
+- 量測：per-job wall（客戶端輪詢）+ job status 內部 breakdown（dit/decode/io/encode ms）+ VRAM 峰值 + sha256。
+- 基準 serve 旗標：`tela serve --preset anyflow2-ref2va --quant dit=int8 --quant text=int8 --audio generate --vram-budget auto`（與 R08 相同）。
+
+### 實測結果（n=3/配置，全部 OK，0 失敗）
+| cfg | 旗標 | wall 中位 | wall 最小 | VRAM 峰值 | sha 一致性 |
+|---|---|---|---|---|---|
+| E0 | （基線） | **49.7s** | 49.6s | 6615 MiB | 3 job 異 seed 異 sha（正常） |
+| E1 | `vae-video-dec=int8:bf16` | 53.7s | 51.7s | 6613 MiB | 輸出改變（int8 解碼路徑不同） |
+| E2 | `vae-video-dec=int4` | **49.5s** | **47.5s** | 6791 MiB | 輸出改變；VRAM +176 MiB |
+| E3 | `--cuda-graph on` | 49.7s | 49.6s | 6615 MiB | 與 E0 逐 job sha 相同 → **no-op** |
+| E4 | `--preload-codecs on` | 51.7s | 49.7s | 6615 MiB | 與 E0 sha 相同 → **no-op**（預設已 on） |
+| E5 | E1+E3+E4 組合 | 51.7s | 51.6s | 6613 MiB | 與 E1 sha 相同（vae 主導） |
+
+### 瓶頸分解（E0 hot job 中位）
+- DiT 28.7s + VAE decode 10.8s + io 1.1s + encode 0.02s = 40.7s；wall 48.4s → **~7.7s 未分解_gap_（audio 生成 + mux + 排程）**。
+- DiT（672×384、4 步、INT8、sm89）≈28.5s 為現有旗標下底部；job1 冷啟動 ~70s。
+
+### 判定
+- **≤45s 挑戰：FAIL（未達成）**。最佳 E2 49.5s（中位）/47.5s（最小），仍差 ~2.5–4.5s。
+- 旗標級優化已窮盡：cuda-graph 與 preload-codecs 在 sm89/tela 0.5.19 為 no-op；vae int4 邊際（−0.2s 中位、+176 MiB）；vae int8:bf16 反而 −4s。
+- 要到 ≤45s 需引擎級變更（候选：audio 生成與 VAE decode 流水重疊、audio/mux 開銷壓縮、DiT 核心優化），列為 R10b 後續候選，不影響 R11/R12 驗收。
+- 備註：R10 E0（49.7s）與 R08（59.9s）量測窗不同（R10 每配置重啟 serve、job 家族固定）；R10 掃描內部自洽（E0=E3=E4 sha 逐 job 相同）。正式 Serve 基線以 R10 E0 49.7s 記錄，R08 59.9s 保留為當時實測。
+- **正式產線預設不變**：two-stage RelayVSR INT8（CLI 67.9s / Serve 49.7–59.9s）。E2 vae-int4 列為备选（需視覺驗收後才可能採用）。
+
+### gazer 根因（build #11 診斷）
+- `cg_make.log`：avcodec.dll LNK2019 ×133，全部為 avutil 符號（av_cpu_count、av_opt_* 等）。
+- 根因：make 環境下 makedef 產出空 def（avutil-57.def 8B、avcodec-59.def 28B）→ avutil.dll 無匯出 → avcodec 連結失敗。
+- 對照：git-bash 直接執行 `bash compat/windows/makedef`（補上 MSVC PATH）產出 **13560B / 558 個 av_* 匯出**（cg_mk.def，有效）。
+- 修復路徑：以 bash 版 makedef 重產两支 def → 覆蓋 → make 續LINK（物件已編完，僅重連結）。留待 R11 GPU 空檔執行。

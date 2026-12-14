@@ -1,0 +1,392 @@
+{
+  "started": "2026-12-14 23:27:33",
+  "configs": [
+    {
+      "config": "E0",
+      "flags": [],
+      "jobs": [
+        {
+          "tag": "E0_s01",
+          "ok": true,
+          "wall_s": 70.4,
+          "vram_peak_mb": 6605,
+          "sha256": "41aeb2b6d0d3dddd",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 68326.7544,
+          "dit_ms": 29283.1964890625,
+          "encode_ms": 16764.8455,
+          "decode_ms": 11089.8488,
+          "io_ms": 1158.5169
+        },
+        {
+          "tag": "E0_s02",
+          "ok": true,
+          "wall_s": 49.6,
+          "vram_peak_mb": 6615,
+          "sha256": "adcff6909b4263e8",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 48380.964,
+          "dit_ms": 28717.038015625,
+          "encode_ms": 15.8888,
+          "decode_ms": 10736.6737,
+          "io_ms": 1133.1106
+        },
+        {
+          "tag": "E0_s03",
+          "ok": true,
+          "wall_s": 49.7,
+          "vram_peak_mb": 6615,
+          "sha256": "92a75e5039ea83bd",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 48084.7385,
+          "dit_ms": 28411.31133515625,
+          "encode_ms": 15.115200000000002,
+          "decode_ms": 10821.0698,
+          "io_ms": 986.7345
+        }
+      ],
+      "ready_s": 45.8,
+      "wall_median_s": 49.7,
+      "wall_min_s": 49.6,
+      "vram_peak_max_mb": 6615,
+      "quality_png": "D:\\AI-Work\\o87-dw\\bench\\r10_sweep\\E0_t2.png"
+    },
+    {
+      "config": "E1",
+      "flags": [
+        "--quant",
+        "vae-video-dec=int8:bf16"
+      ],
+      "jobs": [
+        {
+          "tag": "E1_s01",
+          "ok": true,
+          "wall_s": 53.7,
+          "vram_peak_mb": 6605,
+          "sha256": "ddc77c1f6d946e15",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 53431.4739,
+          "dit_ms": 30287.83848359375,
+          "encode_ms": 1469.7498,
+          "decode_ms": 12471.647,
+          "io_ms": 1265.3503
+        },
+        {
+          "tag": "E1_s02",
+          "ok": true,
+          "wall_s": 53.7,
+          "vram_peak_mb": 6613,
+          "sha256": "d0c645482200ee6b",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 51750.0527,
+          "dit_ms": 30166.91269453125,
+          "encode_ms": 15.066199999999998,
+          "decode_ms": 11973.52,
+          "io_ms": 1581.8611
+        },
+        {
+          "tag": "E1_s03",
+          "ok": true,
+          "wall_s": 51.7,
+          "vram_peak_mb": 6613,
+          "sha256": "79eef7fd842afe0b",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 49970.4415,
+          "dit_ms": 28209.012815625,
+          "encode_ms": 13.6236,
+          "decode_ms": 11773.3712,
+          "io_ms": 981.8736
+        }
+      ],
+      "ready_s": 51.6,
+      "wall_median_s": 53.7,
+      "wall_min_s": 51.7,
+      "vram_peak_max_mb": 6613,
+      "quality_png": "D:\\AI-Work\\o87-dw\\bench\\r10_sweep\\E1_t2.png"
+    },
+    {
+      "config": "E2",
+      "flags": [
+        "--quant",
+        "vae-video-dec=int4"
+      ],
+      "jobs": [
+        {
+          "tag": "E2_s01",
+          "ok": true,
+          "wall_s": 53.8,
+          "vram_peak_mb": 6781,
+          "sha256": "041adaa8098054c8",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 53582.8387,
+          "dit_ms": 28642.265765625,
+          "encode_ms": 1512.0911999999998,
+          "decode_ms": 12780.4316,
+          "io_ms": 1088.5046
+        },
+        {
+          "tag": "E2_s02",
+          "ok": true,
+          "wall_s": 49.5,
+          "vram_peak_mb": 6791,
+          "sha256": "b671207ee13b6930",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 48048.5798,
+          "dit_ms": 28261.86002578125,
+          "encode_ms": 13.0337,
+          "decode_ms": 11275.931700000001,
+          "io_ms": 1104.3034
+        },
+        {
+          "tag": "E2_s03",
+          "ok": true,
+          "wall_s": 47.5,
+          "vram_peak_mb": 6615,
+          "sha256": "5165e5276684b2aa",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 47462.3812,
+          "dit_ms": 27719.52873359375,
+          "encode_ms": 13.4281,
+          "decode_ms": 11260.7766,
+          "io_ms": 1232.0773
+        }
+      ],
+      "ready_s": 21.6,
+      "wall_median_s": 49.5,
+      "wall_min_s": 47.5,
+      "vram_peak_max_mb": 6791,
+      "quality_png": "D:\\AI-Work\\o87-dw\\bench\\r10_sweep\\E2_t2.png"
+    },
+    {
+      "config": "E3",
+      "flags": [
+        "--cuda-graph",
+        "on"
+      ],
+      "jobs": [
+        {
+          "tag": "E3_s01",
+          "ok": true,
+          "wall_s": 51.8,
+          "vram_peak_mb": 6605,
+          "sha256": "41aeb2b6d0d3dddd",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 51656.4957,
+          "dit_ms": 28366.30981484375,
+          "encode_ms": 1458.6686,
+          "decode_ms": 11121.7893,
+          "io_ms": 1075.6186
+        },
+        {
+          "tag": "E3_s02",
+          "ok": true,
+          "wall_s": 49.6,
+          "vram_peak_mb": 6615,
+          "sha256": "adcff6909b4263e8",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 48295.5294,
+          "dit_ms": 28144.597190625,
+          "encode_ms": 14.156300000000002,
+          "decode_ms": 10729.366,
+          "io_ms": 1200.5023
+        },
+        {
+          "tag": "E3_s03",
+          "ok": true,
+          "wall_s": 49.7,
+          "vram_peak_mb": 6615,
+          "sha256": "92a75e5039ea83bd",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 48015.3785,
+          "dit_ms": 28017.54660390625,
+          "encode_ms": 14.6526,
+          "decode_ms": 10807.586200000002,
+          "io_ms": 987.8522
+        }
+      ],
+      "ready_s": 21.6,
+      "wall_median_s": 49.7,
+      "wall_min_s": 49.6,
+      "vram_peak_max_mb": 6615,
+      "quality_png": "D:\\AI-Work\\o87-dw\\bench\\r10_sweep\\E3_t2.png"
+    },
+    {
+      "config": "E4",
+      "flags": [
+        "--preload-codecs",
+        "on"
+      ],
+      "jobs": [
+        {
+          "tag": "E4_s01",
+          "ok": true,
+          "wall_s": 51.8,
+          "vram_peak_mb": 6605,
+          "sha256": "41aeb2b6d0d3dddd",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 51507.8112,
+          "dit_ms": 29149.448225,
+          "encode_ms": 1858.9761,
+          "decode_ms": 11045.6328,
+          "io_ms": 1045.9482
+        },
+        {
+          "tag": "E4_s02",
+          "ok": true,
+          "wall_s": 49.7,
+          "vram_peak_mb": 6615,
+          "sha256": "adcff6909b4263e8",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 49107.4177,
+          "dit_ms": 29729.2869421875,
+          "encode_ms": 14.100000000000001,
+          "decode_ms": 10778.4048,
+          "io_ms": 1386.1105
+        },
+        {
+          "tag": "E4_s03",
+          "ok": true,
+          "wall_s": 51.7,
+          "vram_peak_mb": 6615,
+          "sha256": "92a75e5039ea83bd",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 49901.1933,
+          "dit_ms": 30018.0000765625,
+          "encode_ms": 16.3878,
+          "decode_ms": 11090.6338,
+          "io_ms": 1103.0337
+        }
+      ],
+      "ready_s": 39.7,
+      "wall_median_s": 51.7,
+      "wall_min_s": 49.7,
+      "vram_peak_max_mb": 6615,
+      "quality_png": "D:\\AI-Work\\o87-dw\\bench\\r10_sweep\\E4_t2.png"
+    },
+    {
+      "config": "E5",
+      "flags": [
+        "--quant",
+        "vae-video-dec=int8:bf16",
+        "--cuda-graph",
+        "on",
+        "--preload-codecs",
+        "on"
+      ],
+      "jobs": [
+        {
+          "tag": "E5_s01",
+          "ok": true,
+          "wall_s": 54.0,
+          "vram_peak_mb": 6605,
+          "sha256": "ddc77c1f6d946e15",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 53408.568,
+          "dit_ms": 29792.70953203125,
+          "encode_ms": 1530.9261000000001,
+          "decode_ms": 12046.2474,
+          "io_ms": 1187.037
+        },
+        {
+          "tag": "E5_s02",
+          "ok": true,
+          "wall_s": 51.6,
+          "vram_peak_mb": 6613,
+          "sha256": "d0c645482200ee6b",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 50403.4518,
+          "dit_ms": 28419.50133828125,
+          "encode_ms": 16.2215,
+          "decode_ms": 11981.288700000001,
+          "io_ms": 1133.863
+        },
+        {
+          "tag": "E5_s03",
+          "ok": true,
+          "wall_s": 51.7,
+          "vram_peak_mb": 6613,
+          "sha256": "79eef7fd842afe0b",
+          "w": 1344,
+          "h": 768,
+          "frames": 124,
+          "wall_ms": 50506.3666,
+          "dit_ms": 28842.97602421875,
+          "encode_ms": 17.0507,
+          "decode_ms": 11943.9177,
+          "io_ms": 1072.2469
+        }
+      ],
+      "ready_s": 21.6,
+      "wall_median_s": 51.7,
+      "wall_min_s": 51.6,
+      "vram_peak_max_mb": 6613,
+      "quality_png": "D:\\AI-Work\\o87-dw\\bench\\r10_sweep\\E5_t2.png"
+    }
+  ],
+  "summary": {
+    "E0": {
+      "median_s": 49.7,
+      "min_s": 49.6,
+      "vram_mb": 6615
+    },
+    "E1": {
+      "median_s": 53.7,
+      "min_s": 51.7,
+      "vram_mb": 6613
+    },
+    "E2": {
+      "median_s": 49.5,
+      "min_s": 47.5,
+      "vram_mb": 6791
+    },
+    "E3": {
+      "median_s": 49.7,
+      "min_s": 49.6,
+      "vram_mb": 6615
+    },
+    "E4": {
+      "median_s": 51.7,
+      "min_s": 49.7,
+      "vram_mb": 6615
+    },
+    "E5": {
+      "median_s": 51.7,
+      "min_s": 51.6,
+      "vram_mb": 6613
+    }
+  }
+}
