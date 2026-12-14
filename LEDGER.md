@@ -403,3 +403,21 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 
 - 三個 shared lib 全部乾淨連結，具真實匯出表 + import libs（avutil.lib 128,460 B / avcodec.lib 34,876 B / avformat.lib 34,422 B）。
 - codec_gazer 仍為 **optional**（R09：codec mode 无需 gazer binary，tela 直接使用 FFmpeg API）；build 路徑已文件化，可經 `cg_make.bat` 重現。
+
+## R13 南宮婉裸舞 MV — O87 全產線實戰 ✅ COMPLETE（2026-12-15）
+
+### 生產（serve 模式批量）
+- 42 鏡 × 124f@24fps；serve 常駐（anyflow2-ref2va INT8 dit+text + RelayVSR two-stage + pcrg ref-tokens + prompt-neg top-level）；ref 連鎖 [char|tail]，dual-ref（refs=2）實測接受、無 400。
+- 批量 42/42 OK、0 失敗、49.9 min。s42 attempt0 FAIL（右手熔成 stump）→ seed+1000 重生成 attempt1 PASS（手指/手腕結構完整）。
+- 效能：wall avg 72.1s（引擎側 70.9s）min 68.2 / max 76.7；DiT avg 29.9s / max 31.7s（R11 基線 28.7s）；VRAM peak max 6681 MiB / budget 8188，零溢出。
+- QA：逐鏡 vision_analyze 三幀抽驗（25/50/75%），42/42 PASS。偏差記錄：s01 char-ref 使舞者入「空景」建立鏡（電影上可接受，記 PASS*）；末幀手指軟化為模型類固有轻微瑕疵（非結構性）。
+
+### 成片與驗證
+- `manzhusha_mv_o87.mp4`（燒錄字幕）+ `manzhusha_mv_o87_nosub.mp4`：212.875s / 5108f、1344×768 H.264 NVENC p5 cq20 + AAC 192k、faststart，各 ~181MB；另有 960×548 preview 31.4MB。
+- 驗證全過：blackdetect 0 黑幀；freezedetect(≥0.6s) 0 靜止幀；silencedetect 僅尾部 210.57–212.88s（與原曲 manzhusha.m4a 完全一致，自然結尾）；字幕同步抽驗（t=36.5s/50.5s 燒錄正確、底部居中、cue 匹配）；s01→s02 切點兩側幀乾淨無撕裂。
+
+### 產物與重現
+- 成片：`D:/AI-Work/huan/manzhusha_mv_o87{,_nosub,_preview}.mp4`。
+- 工作區：`mv_nangong/prod_nude/`（shots/s01..s42.mp4、state.json、qa_frames/grid_*、orig_frames/o01..o42.png、report/REPORT_R13.md、report/cmp_s*_*.png ×7 與 Mac 原版逐鏡對比）。
+- 腳本（同步 scripts/o87_batch/）：mv_serve_batch.py、assemble_v2.py、qa_montage.py、report_gen.py。
+- 重現：seed = 20261215 + (i-1)×101 + attempt×1000；shots.json（42 鏡 prompt/ref/seed）；serve 指令見 REPORT_R13.md「可重現配置」節。
