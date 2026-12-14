@@ -1,0 +1,451 @@
+{
+ "a": {
+  "phase": "a",
+  "batch_rc": 0,
+  "n_shots": 10,
+  "n_ok": 10,
+  "failure_rate": 0.0,
+  "cold_first_s": 92.1,
+  "hot_median_s": 96.1,
+  "p95_s": 100.1,
+  "min_s": 92.1,
+  "max_s": 100.1,
+  "vram_peak_max_mb": 6625,
+  "shots": [
+   {
+    "id": "s01",
+    "status": "done",
+    "e2e_s": 96.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "31b4f1c4a8aa77e20572ccf3c3edb6baa1f06121e67ff739f88fef6499c13c2a"
+   },
+   {
+    "id": "s02",
+    "status": "done",
+    "e2e_s": 98.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "014e6591284a4515a4c6b8bc251995d0b7eda834baffa4f084b60f708f4d2cbd"
+   },
+   {
+    "id": "s03",
+    "status": "done",
+    "e2e_s": 100.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "b31b481022a92644dc79bcf2dd73deee0ce81e14b872c229caad394a3400b176"
+   },
+   {
+    "id": "s04",
+    "status": "done",
+    "e2e_s": 94.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "3d55be5d808386fc5e377f524b48001a8379ce3fcb5bd103997a075371f8ff65"
+   },
+   {
+    "id": "s05",
+    "status": "done",
+    "e2e_s": 92.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "d8733decb3a99498614b38f05811f69e6bf21317d126b2292784e6883455fc3b"
+   },
+   {
+    "id": "s06",
+    "status": "done",
+    "e2e_s": 96.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "8ed8a217f0369713ffeeab6b60eb46aba66d5b615367c13d2c4c0b6c42439452"
+   },
+   {
+    "id": "s07",
+    "status": "done",
+    "e2e_s": 96.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "627ff05c431414a3f2a36a971bbe1e9b7dc7c6d706ce70440979db3ef80312c3"
+   },
+   {
+    "id": "s08",
+    "status": "done",
+    "e2e_s": 96.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "2406740349ecfe2acecebc2496ca1a3ed6be4c4080b4001a79a466281cb11599"
+   },
+   {
+    "id": "s09",
+    "status": "done",
+    "e2e_s": 96.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "be68e578d4c4a8bded264cd1ef60b01c1753ae49d43aaf58032020b9ec67576c"
+   },
+   {
+    "id": "s10",
+    "status": "done",
+    "e2e_s": 92.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "8d8824ab8b5b19324cffe779b3b24dfa5808130d0ecf8b3f9c0b18928f21fc6d"
+   }
+  ],
+  "n_metrics_attempts": 10
+ },
+ "b": {
+  "phase": "b",
+  "batch_rc": 0,
+  "n_shots": 40,
+  "n_ok": 40,
+  "failure_rate": 0.0,
+  "cold_first_s": 76.1,
+  "hot_median_s": 78.1,
+  "p95_s": 92.1,
+  "min_s": 76.1,
+  "max_s": 92.1,
+  "vram_peak_max_mb": 6625,
+  "shots": [
+   {
+    "id": "c1_s01",
+    "status": "done",
+    "e2e_s": 90.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "7282da00ea7cc00b33c69de2d5f82c483a1a3f495b11d2cefa0cd7e80b568e6b"
+   },
+   {
+    "id": "c1_s02",
+    "status": "done",
+    "e2e_s": 92.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "a30bfc9dd7e1815ea6cc5366f8b3bbfc5617682f2d58411c403440e8d53e56be"
+   },
+   {
+    "id": "c1_s03",
+    "status": "done",
+    "e2e_s": 90.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "f5858afdfc71437f82e89d6d824bc16556d72f759d2ff28cc8fa11699ceb7fc1"
+   },
+   {
+    "id": "c1_s04",
+    "status": "done",
+    "e2e_s": 88.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "ed57da17a8ba07ddc3ca9166068a48446be07e62f6c532843654afcb63f7608f"
+   },
+   {
+    "id": "c1_s05",
+    "status": "done",
+    "e2e_s": 88.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "a9568fec7c0dbfd575abbb7762b8bc72a664fdcb89ed3b7d699029ca0df8ccba"
+   },
+   {
+    "id": "c1_s06",
+    "status": "done",
+    "e2e_s": 90.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "9b569f7772cbbe0a9a343d1aa19fb4e72ef4fcab6b30edf77503031b74bcfbab"
+   },
+   {
+    "id": "c1_s07",
+    "status": "done",
+    "e2e_s": 92.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "77586c2e63868b32c15001c5d1405ef053a49c6820651446fcf2a0ebf612172d"
+   },
+   {
+    "id": "c1_s08",
+    "status": "done",
+    "e2e_s": 92.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "69b607a1fea49f5162e206ba8b214e749a6764d166544c8ed7bf3c3d44b488d7"
+   },
+   {
+    "id": "c1_s09",
+    "status": "done",
+    "e2e_s": 92.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "c5af65ab873927426ce70aa4bb991efd23df3c01c8e529f6ed49b1fdebed1a83"
+   },
+   {
+    "id": "c1_s10",
+    "status": "done",
+    "e2e_s": 90.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "3daf3747ba1e84cefc887da2fc7c83a87809b9b12e437cfca36315e952958e62"
+   },
+   {
+    "id": "c2_s01",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "7282da00ea7cc00b33c69de2d5f82c483a1a3f495b11d2cefa0cd7e80b568e6b"
+   },
+   {
+    "id": "c2_s02",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "a30bfc9dd7e1815ea6cc5366f8b3bbfc5617682f2d58411c403440e8d53e56be"
+   },
+   {
+    "id": "c2_s03",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "f5858afdfc71437f82e89d6d824bc16556d72f759d2ff28cc8fa11699ceb7fc1"
+   },
+   {
+    "id": "c2_s04",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "ed57da17a8ba07ddc3ca9166068a48446be07e62f6c532843654afcb63f7608f"
+   },
+   {
+    "id": "c2_s05",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "a9568fec7c0dbfd575abbb7762b8bc72a664fdcb89ed3b7d699029ca0df8ccba"
+   },
+   {
+    "id": "c2_s06",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "9b569f7772cbbe0a9a343d1aa19fb4e72ef4fcab6b30edf77503031b74bcfbab"
+   },
+   {
+    "id": "c2_s07",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "77586c2e63868b32c15001c5d1405ef053a49c6820651446fcf2a0ebf612172d"
+   },
+   {
+    "id": "c2_s08",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "69b607a1fea49f5162e206ba8b214e749a6764d166544c8ed7bf3c3d44b488d7"
+   },
+   {
+    "id": "c2_s09",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "c5af65ab873927426ce70aa4bb991efd23df3c01c8e529f6ed49b1fdebed1a83"
+   },
+   {
+    "id": "c2_s10",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "3daf3747ba1e84cefc887da2fc7c83a87809b9b12e437cfca36315e952958e62"
+   },
+   {
+    "id": "c3_s01",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "1162717f9c214b4b01340a4ed39a64eb7c963bd482b094bafb35b3545af24c9a"
+   },
+   {
+    "id": "c3_s02",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "00b595a5bf919c9e5a69e56dc0fb0bd7a80f85eb448108af1598e8bc61d7bc2a"
+   },
+   {
+    "id": "c3_s03",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "48e169bfb67efb38aaf121dcb7f200f8bb71d18c1b020c773b08aace625843c3"
+   },
+   {
+    "id": "c3_s04",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "ac7ef13bcbc5ce022e61e2c1100706ef9696beb29ef9172406a5e7e78291b1e2"
+   },
+   {
+    "id": "c3_s05",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "bfd1f848e0e2c72780d378afd5dc1c9da7e850cb2214483eaa2aa0845b0279d4"
+   },
+   {
+    "id": "c3_s06",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "89ddb2ef7ffa33b1f911113caa3187915b93ca499853179ae98479af1cf9e8d1"
+   },
+   {
+    "id": "c3_s07",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "9b6a466be24d1a53c0c8c535da50271e473540bfd11b6be1542747026d195b98"
+   },
+   {
+    "id": "c3_s08",
+    "status": "done",
+    "e2e_s": 76.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "8941cc9fa01e17e9b85680243dc30bbd16c4abaf09a73d52298e8d179d01479b"
+   },
+   {
+    "id": "c3_s09",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "bd307a94272f192362aec6d9b30cb8560bb4527f874e7e707d6db45446f37f9f"
+   },
+   {
+    "id": "c3_s10",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "73dea799bcbd2012f7c9e1460d1f17208c630d9bcad05512c3ed9441d10014f5"
+   },
+   {
+    "id": "c4_s01",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "a26fe02df7029b1a27a49c790052bc55e0fc96c1abca7b49bb04c83a189d6428"
+   },
+   {
+    "id": "c4_s02",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "ab3d8e596b26ec4a6cca278db51cdcedae48812a45d8684c3e52aa937f2647c7"
+   },
+   {
+    "id": "c4_s03",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "f1a4c2bd40a5aa7ff368341fe8499829a64bc34509a3339316351d08f2e26102"
+   },
+   {
+    "id": "c4_s04",
+    "status": "done",
+    "e2e_s": 80.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "a825ddcecffbf792b6afa772959554c34eea9b05e14765f4320c4ec0cf5035ad"
+   },
+   {
+    "id": "c4_s05",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "9cdb33954d79d5e785522f5e60ab247bfd198cd3061fbd91fecf9fd780c58162"
+   },
+   {
+    "id": "c4_s06",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "f7cb5efb099c59448986cedae2d71a36436ce4ee4efa96aa131ce9ee61b4b74a"
+   },
+   {
+    "id": "c4_s07",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "fa98a344343ce2c88ec482e244cef9751289b331b5b8e0f43d1d6dc51d42d3f8"
+   },
+   {
+    "id": "c4_s08",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "1f206bd0840cde7b31bb6ac21a6106d5682507ed187236f16b4265159479662a"
+   },
+   {
+    "id": "c4_s09",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "2a9c08ea75d9f73cb4acc48a7f7a08233167b995b9275f734b487623db20cd81"
+   },
+   {
+    "id": "c4_s10",
+    "status": "done",
+    "e2e_s": 78.1,
+    "vram_peak_mb": 6625,
+    "out_sha256": "870d67556997f9b914698d762ee01354257a3f1e01aa360debd139931a5ab6c7"
+   }
+  ],
+  "n_metrics_attempts": 40
+ },
+ "determinism": {
+  "n_pairs": 10,
+  "n_match": 10,
+  "bit_exact": true,
+  "pairs": [
+   {
+    "i": 1,
+    "c1": "7282da00ea7cc00b",
+    "c2": "7282da00ea7cc00b",
+    "match": true
+   },
+   {
+    "i": 2,
+    "c1": "a30bfc9dd7e1815e",
+    "c2": "a30bfc9dd7e1815e",
+    "match": true
+   },
+   {
+    "i": 3,
+    "c1": "f5858afdfc71437f",
+    "c2": "f5858afdfc71437f",
+    "match": true
+   },
+   {
+    "i": 4,
+    "c1": "ed57da17a8ba07dd",
+    "c2": "ed57da17a8ba07dd",
+    "match": true
+   },
+   {
+    "i": 5,
+    "c1": "a9568fec7c0dbfd5",
+    "c2": "a9568fec7c0dbfd5",
+    "match": true
+   },
+   {
+    "i": 6,
+    "c1": "9b569f7772cbbe0a",
+    "c2": "9b569f7772cbbe0a",
+    "match": true
+   },
+   {
+    "i": 7,
+    "c1": "77586c2e63868b32",
+    "c2": "77586c2e63868b32",
+    "match": true
+   },
+   {
+    "i": 8,
+    "c1": "69b607a1fea49f51",
+    "c2": "69b607a1fea49f51",
+    "match": true
+   },
+   {
+    "i": 9,
+    "c1": "c5af65ab87392742",
+    "c2": "c5af65ab87392742",
+    "match": true
+   },
+   {
+    "i": 10,
+    "c1": "3daf3747ba1e84ce",
+    "c2": "3daf3747ba1e84ce",
+    "match": true
+   }
+  ]
+ }
+}

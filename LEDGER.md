@@ -361,3 +361,45 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 - 根因：make 環境下 makedef 產出空 def（avutil-57.def 8B、avcodec-59.def 28B）→ avutil.dll 無匯出 → avcodec 連結失敗。
 - 對照：git-bash 直接執行 `bash compat/windows/makedef`（補上 MSVC PATH）產出 **13560B / 558 個 av_* 匯出**（cg_mk.def，有效）。
 - 修復路徑：以 bash 版 makedef 重產两支 def → 覆蓋 → make 續LINK（物件已編完，僅重連結）。留待 R11 GPU 空檔執行。
+
+## R11 — 長時間批量驗收（10鏡連鎖 + 40鏡壓力）✅ PASS（2026-12-15 01:03）
+
+### 設計
+- Phase A：10 鏡連續連鎖（ref 錨定南宮婉 672×384，逐鏡 chain 前鏡輸出），two-stage RelayVSR INT8，`--vram-budget auto`。
+- Phase B：40 鏡壓力 = 10 組唯一 (prompt, seed) × 4 cycles，text-only（`ref="none"`）；c1/c2 共用 seeds → SHA256 確定性配對。
+- 驅動：`r11_run.py`（GPU-idle 門禁 → o87_batch.py 子進程逐 phase → state.json/metrics.jsonl 解析 → 統計）。
+
+### 實測結果（2026-12-14 23:49 → 12-15 01:03，RTX 4060 Laptop 8GB，Phase B wall 3442.3s）
+| phase | n | ok | 失敗率 | 首鏡 wall | hot 中位 | P95 | min–max | VRAM 峰值 |
+|---|---|---|---|---|---|---|---|---|
+| A（連鎖） | 10 | 10 | 0% | 96.1s | 96.1s | 100.1s | 92.1–100.1s | 6625 MiB |
+| B（壓力） | 40 | 40 | 0% | 90.1s | **78.1s** | 92.1s | 76.1–92.1s | 6625 MiB |
+
+- **確定性：c1 vs c2 = 10/10 bit-exact**（完整 sha256 逐對相同； Sustained load 下位元精確重現）。
+- VRAM：50/50 鏡全部 6625 MiB — 零漂移，距 8GB 上限仍有 ~1.5GB 餘裕。
+- Phase B cycle 1（88–92s/鏡）緊接 Phase A 之後執行，cycles 2–4 穩定於 76–80s：首輪熱/功率狀態效應 ~+11s，非回退（同 prompt/seed 於 c2 位元精確重現）。
+- 連鎖模式（Phase A）較 text-only 每鏡 +18s（ref encode + chain-hash verify）— 預期內開銷，記錄為連鎖模式成本。
+- 備註：r11_results.json 的 `cold_first_s` 欄位彙總逻辑等於 min（聚合quirk）；上表首鏡 wall 取自逐鏡数据（A s01=96.1s、B c1_s01=90.1s）。
+
+### 判定
+- **R11 PASS**：50/50 鏡 OK、0 失敗、持續負載下 bit-exact 確定性、VRAM 穩定。正式預設不變：two-stage RelayVSR INT8。
+- 產物：`D:/AI-Work/o87-dw/bench/r11/`（r11_results.json、phase_A/REPORT.md、phase_B/REPORT.md、state.json ×2、mp4 ×50）；r11_results.json 另存 scripts/o87_bench/。
+
+## codec_gazer — FFmpeg 5.1 + gazer patch Windows -build ✅ COMPLETE（2026-12-15）
+
+### 根因鏈（builds #1–#14）
+1. bash MSYS PATH 破壞 → cl.exe c1.dll 大 TU 載入失敗 → 改純 cmd（`cg_make.bat` + `vcvars_env.bat`）。
+2. make 環境下 makedef 產出空 def（avutil 8B、avcodec 28B）→ avcodec LNK2019 ×133（全 avutil 符號）。
+3. 修復：git-bash 直接執行 `bash compat/windows/makedef`（補 MSVC PATH）→ 有效 def（avutil 13560B/558 符號、avcodec 3730B/129 符號、avformat 自 .ver 生成）。
+4. make 的 SLIB_CREATE_DEF_CMD 會覆蓋手工 def → 补丁 `ffbuild/config.mak` line 134 加 `.def.ok` sentinel 門禁（存在則 echo DEF_PRESERVED 跳過重產）。
+5. def 命名惯例：`lib<name>/<name>-<ver>.def`（如 libavformat/avformat-59.def）；pregen loop 對所有 lib*/*.ver 生成。
+
+### 結果（relink #4，cg_make4.log，exit 0，229s；與 R11 GPU 渲染並行完成）
+| 產物 | 大小 | 匯出表驗證（dumpbin /exports） |
+|---|---|---|
+| avutil-57.dll | 1,927,168 B | 558 行 av_* 匯出 |
+| avcodec-59.dll | 3,128,320 B | 78 行 av_* 匯出；import lib 34,876 B |
+| avformat-59.dll | 1,365,504 B | 59 匯出（與 def 符號數一致）；avformat_open_input、av_read_frame 在表 |
+
+- 三個 shared lib 全部乾淨連結，具真實匯出表 + import libs（avutil.lib 128,460 B / avcodec.lib 34,876 B / avformat.lib 34,422 B）。
+- codec_gazer 仍為 **optional**（R09：codec mode 无需 gazer binary，tela 直接使用 FFmpeg API）；build 路徑已文件化，可經 `cg_make.bat` 重現。
