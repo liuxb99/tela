@@ -421,3 +421,43 @@ upm_main binary、同規格（1344x768x124f, seed 42201, audio generate）、每
 - 工作區：`mv_nangong/prod_nude/`（shots/s01..s42.mp4、state.json、qa_frames/grid_*、orig_frames/o01..o42.png、report/REPORT_R13.md、report/cmp_s*_*.png ×7 與 Mac 原版逐鏡對比）。
 - 腳本（同步 scripts/o87_batch/）：mv_serve_batch.py、assemble_v2.py、qa_montage.py、report_gen.py。
 - 重現：seed = 20261215 + (i-1)×101 + attempt×1000；shots.json（42 鏡 prompt/ref/seed）；serve 指令見 REPORT_R13.md「可重現配置」節。
+
+
+---
+
+## R14 — 原生高品質產線恢復與效能優化（2026-12-15～，進行中）
+
+### 指令與方向修正
+- 用戶判定 R13 two-stage（672×384＋RelayVSR）實際觀看品質不合格；正式產線回到原生 1344×768×124f AnyFlow2 四步配方。
+- 基準還原：v1.0@f1d6a38 驗收數據＝40/40 鏡零重試、avg 202.2s／med 199.4s／p90 212.1s、VRAM ≤6741 MiB。
+- **107.7s／鏡為 charter 引用值，無實測記錄**（R04 audit 確認）。實測原生 CLI hot：base_int8 168.2s、upm_main 166.1s（R04）。階段目標 <100/<90/<75/<60s 以實測基準相對計算。
+- 引擎源碼同一性：`git diff f1d6a38..HEAD -- native/` 僅 R07 mux 修復三檔（proc/media/codecopsd）→ 現有 tela-wt-int build（sha 5b3c38ad…，12-13 10:58）＝v1.0 引擎＋R07 修復。
+- R13 serve 實際使用 tela-wt-upm build（sha 9b5cf54d…，main@2ec10aa，#316 優化）→ 原生線候選引擎含 upm（R04 官方候選：較快且視覺品質 ≥ base）。
+- R13 two-stage 產線保留為實驗分支（prod_nude/ 完整保留）。
+
+### Phase 0（進行中）：基準實測 A/B
+- 腳本 `prod_nude/r14_native_ab.py`：int vs upm 引擎、serve 模式、原生 options（size=1344x768、無 upscaler、無 pcrg）、5 代表鏡（s01 establishing／s02 CU dancer／s04 full-body／s34 low-angle broll／s42 finale）、R13 相同 seed/refs（re-suffix :1344x768）、保留 prompt-neg。
+- 固化配方：`prod_nude/r14_native_recipe.json`（preset/quant/steps/size/frames/attention/VAE/CFG/conditioning/seed/serve flags/模型 sha）。
+- 品質門檻：bit-exact 優先；否則影格 PSNR＋視覺 A/B；回退即撤銷。
+- 效能結構：原生 DiT ≈117s（1MP×4step INT8）＝70%+ 成本 → serve 常駐僅移除 ~24s 載入；<100s 需 DiT kernel 攻堅（cuda-graph sm89 override、fused kernels）。
+
+### 移植清單（逐項 A/B 實測）
+serve 模型常駐／CUDA Graph／kernel fusion／記憶體池 buffer 重用／減少 CPU-GPU 同步／TE 快取／權重常駐顯存調度／VAE 解碼優化／NVENC 原生編碼／codec_gazer／批量長時間穩定性。
+
+### R14 Phase 1a — 確定性 + NVENC 結果 (2026-12-15)
+
+**確定性 finding**: 同引擎、同 seed、同素材重-render s02 → PSNR y=26.62 dB / SSIM All=0.897 (vs 原基準)。
+→ **引擎 run-to-run 非 bit-exact**（GPU 非確定性）。bit-exact A/B 在此引擎不可行；
+品質門檻改為「與引擎自身噪声地板等效」(PSNR≈26.6 / SSIM≈0.90)。
+此前 int-vs-upm 21–23 dB 主要反映此噪声，非引擎差異。
+
+**NVENC gate (media.cpp TELA_ENCODE=nvenc)**:
+- encode: x264 13.6–17.3s → NVENC p7 VBR 2.1s (**6.7×**)；wall 179.8→167.6s (-12.2s)。
+- NVENC vs x264 基準: PSNR y=26.76 / SSIM 0.901 ≈ 噪声地板 (0.897) → **視覺等效，PASS**。
+- 兩 worktree media.cpp 已補丁；int 引擎已重建；ffmpeg/ffprobe 已自 o87-release/good 補回 build 目錄。
+
+**serve perf 指紋 (s02 int)**: DiT 133–136s · decode 22.7s · encode 13.6–17.3s · TE/ref encode 5.2s · other 2.2s。
+cuda_graph=OFF(disabled→需 resident_blocks=50/50，INT8 19.4GB>8GB VRAM，不可達除非 INT4)；
+ref_cache=OFF；text_evictions=1 (host_ram_insufficient: need 25.28GiB vs avail 14.02)；
+streamed_blocks=44/50；preload_codecs degraded (host_ram_insufficient)；overlap_encode=OFF。
+瓶頸結論：1344×768 DiT ~133s 為計算瓶頸；非 DiT 項目合計可省 ~17–20s/鏡。
