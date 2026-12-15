@@ -531,3 +531,40 @@ Noise floor is SHOT-DEPENDENT (s42 ~0.83). opt5-vs-baseline SSIM within floor fo
 | s04 | 23.9 | 0.815 | 0.776 | -0.039 (within single-sample scatter) |
 
 s01/s02/s34/s42 at-or-above floor; s04 -0.039 below floor but visual QA shows no visible artifact and the floor itself is single-sample. Gate PASSES on combined criterion (noise-floor equivalence + visual QA). Per-shot noise floor is content-dependent: s01 0.75, s04 0.81, s42 0.83, s02 0.90 — future A/B must use per-shot floors.
+
+## R15 — AnyFlow2 兩階段正式基線恢復（2026-12-15）
+
+**用戶指令**：AnyFlow2（672x384 DiT + RelayVSRx2 -> 1344x768x124f 有聲）為正式基線；R14 原生 INT8 156.6s 降為對照組。三階段目標 <=107.7s / <=90s / <=75s。R14 優化（NVENC、encode-cache、INT4 VAE-dec）逐項移植，不得破壞原配方。
+
+**恢復配方（bit-exact 驗證通過）**：
+- Engine: tela-wt-upm, 2026-12-14 19:27 build（2ec10aa -era binary; worktree HEAD=341fe89 僅多 NVENC media.cpp +8/-1）
+- Serve: `tela serve --preset anyflow2-ref2va --quant dit=int8 --quant text=int8 --audio generate --vram-budget auto --spill-dir D:\AI-Work\tela\spill --allow-local-paths --log-format json`（ready ~22s）
+- Per-shot: POST /v1/videos {frames:124, seed, options:[size=672x384, upscaler=relayvsr, ref-tokens=pcrg], refs:[char 672x384 + prev tail 672x384], prompt-neg}
+- 輸出: 1344x768x124f h264 High yuv420p + aac@32000；VRAM peak ~6.6-6.7GiB
+
+**五鏡結果（seed/refs/prompt 與 R13 state.json 完全相同）**：
+| shot | wall_s | dit_ms | enc_ms | dec_ms | VRAM_MiB | sha256[:16] | vs R13 |
+|---|---|---|---|---|---|---|---|
+| s01 | 72.4 | 29304 | 17281 | 11831 | 6609 | d1cda1c93c9db0ef | BIT-EXACT |
+| s02 | 72.3 | 31139 | 17591 | 11801 | 6681 | 51ee069543efeb71 | BIT-EXACT |
+| s04 | 74.4 | - | - | - | - | aea359ea630b8a80 | BIT-EXACT |
+| s34 | 68.2 | - | - | - | - | 74355ebd8b45de53 | BIT-EXACT |
+| s42 | 66.5 | 30699 | 15087 | 10713 | 6679 | 2a601cfac4bfb2b9 | BIT-EXACT |
+
+avg wall = 70.8s。**P1 <=107.7s PASS、P2 <=90s PASS、P3 <=75s PASS（單鏡最大 74.4s）**——恢復基線即達成全部三階段目標。
+
+**s42 輸入漂移根因與修復**：R13 时期 s42 regen（seed 20266356, job vid_00001599）消耗的 tails/s42_tail.png 是 run-1（seed 20265356, job vid_00001559） videos 抽出的 tail；regen 完成後又被 run-2 自身 tail 覆蓋（07:52:33，晚於 s42.mp4 07:52:32）。首次 R15 用新 tail -> sha 57ee36e8（PSNR 17.8, 非退步、輸入漂移）。修復：從 work/ 保留的 run-1 job 影片重抽 tail（-sseof -0.15，與 extract_tail 一致；tail_run2chk sha == 現行 s42_tail sha 驗證重建正確）-> 重渲 s42 -> **sha 2a601cfa bit-exact**。教訓：state.json refs 指到的 tail 檔可能被自身 regen 覆蓋；job 級 mp4 保存在 work/ 可供精確重建。
+
+**品質門（用戶項目 3-4）**：
+- vs 此前 AnyFlow2 優良影片（R13 shots/）：5/5 sha256 完全一致 = 零退步（位元組相同）。upm 兩階段路徑 determinism 確認（與 int 原生路徑 PSNR~26.6/SSIM~0.90 的 noise floor 不同，兩階段可 bit-exact 重現）。
+- vs R14 int/opt5 對照組：PSNR_y 14.7-16.9 / SSIM 0.51-0.71 —— 不同引擎路徑（兩階段 vs 原生單段）的內容分歧，非品質退步。
+- Visual QA（vision_analyze 4 欄拼圖 A=r15 B=r13 C=r14int D=r14opt）：5 列 A≈B 全一致，C/D 各自 coherent，A 無退化artifact。PASS。
+
+**R14 優化移植佇列（項目 5，基線已固化）**：
+| 優化 | upm 12-14 binary 支援? | 移植方式 | 預期收益（基線分解） |
+|---|---|---|---|
+| NVENC | 否（HEAD 341fe89 未 build） | 備份 tela.exe.r13bak -> 增量 rebuild -> TELA_ENCODE=nvenc | enc 15.1-17.6s -> ~2.5s（R14 int 實測 6.7x） |
+| encode-cache | 是（11-29 起原始碼） | serve `--encode-cache on`（CLI 語法待實測確認） | 跨鏡 ref 重編碼省時（42 鏡 MV 收益最大） |
+| INT4 VAE-dec | 是（help: vae-video-dec=int4） | serve `--quant vae-video-dec=int4` | dec 10.7-11.8s -> ~8s（R14 實測 -3s, SSIM 0.928） |
+
+測試腳本：r15_port.py（--variant nvenc|enccache|int4vae|combo，5 鏡 A/B vs 基線）。r15_anyflow2_5.py = 基線批次；r15_cmp.py = 品質門；r15_s42fix.py = tail 重建修復。
