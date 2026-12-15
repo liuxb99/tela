@@ -694,7 +694,14 @@ void write_clip(const tela_outputs& out, const fs::path& mp4, const VideoEncodeO
     }
     args.insert(args.end(), {"-f", "f32le", "-ar", std::to_string(out.audio_rate), "-ac", "2", "-i", sound.string(), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k"});
   }
-  args.insert(args.end(), {"-c:v", "libx264", "-crf", std::to_string(encode.crf), "-pix_fmt", encode.pix_fmt, "-movflags", "+faststart"});
+  const std::string enc_sel = os::env_var("TELA_ENCODE");  // "", "x264" (default), "nvenc"
+  if (enc_sel == "nvenc") {
+    args.insert(args.end(), {"-c:v", "h264_nvenc", "-preset", "p7", "-rc", "vbr", "-b:v", "0",
+                             "-cq", std::to_string(encode.crf), "-pix_fmt", encode.pix_fmt,
+                             "-movflags", "+faststart", mp4.string()});
+  } else {
+    args.insert(args.end(), {"-c:v", "libx264", "-crf", std::to_string(encode.crf), "-pix_fmt", encode.pix_fmt, "-movflags", "+faststart", mp4.string()});
+  }
   if (!metadata_comment.empty()) args.insert(args.end(), {"-metadata", "comment=" + std::string(metadata_comment)});
   args.push_back(mp4.string());
 
