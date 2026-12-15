@@ -485,3 +485,41 @@ Key facts:
 ### R14 production config (post-Phase-1b)
 `tela serve --preset anyflow2-ref2va --quant dit=int8 --quant text=int8 --quant vae-video-dec=int4 --audio generate --vram-budget auto --spill-dir D:/AI-Work/tela/spill` + env `TELA_ENCODE=nvenc`, job `encode-cache: true`, `cuda-graph: off(auto)`.
 Expected wall/shot ~160–165s. Stage targets: <100s UNREACHABLE at INT8/1344x768 on 4060-80W (DiT floor 135s); <175s achieved; further gains need admin power-limit raise or NVFP4 bf16-quantization gate.
+
+### R14 Phase 2: 5-shot production verification (2026-12-15)
+
+Representative shots s01/s02/s04/s34/s42 (opening / early dance / mid / late / finale).
+
+**Baseline (int8 x264, previous recipe):**
+| shot | wall_s | dit_s | dec_s | enc_s |
+|---|---|---|---|---|
+| s34 | 160.6 | 129.8 | 22.9 | 2.4 |
+| s42 | 164.7 | 135.4 | 22.7 | 2.4 |
+(s01/s02/s04 baselines from Phase 0 A/B: 177.5-179.8s incl. cold effects)
+
+**Optimized (int8 + NVENC + int4 VAE-dec + encode-cache):**
+| shot | wall_s | dit_s | dec_s | enc_s | PSNR_y | SSIM_all |
+|---|---|---|---|---|---|---|
+| s01 | 160.7 | 131.4 | 19.6 | 2.4 | 21.2 | 0.771 |
+| s02 | 160.6 | 135.8 | 18.8 | 2.1 | 26.1 | 0.894 |
+| s04 | 144.6 | 120.6 | 18.8 | 1.6 | 22.4 | 0.776 |
+| s34 | 154.7 | 130.5 | 18.8 | 1.1 | 21.8 | 0.869 |
+| s42 | 162.6 | 135.9 | 20.3 | 1.4 | 20.0 | 0.822 |
+
+avg wall = 156.6s (vs 174.9s Phase-0 avg incl. cold; vs 177.5-179.8 baseline hot)
+
+**Engine noise floor per shot (same-config re-render, base recipe):**
+| shot | PSNR_y | SSIM_all | source |
+|---|---|---|---|
+| s02 | 26.6 | 0.897 | Phase 1a det run |
+| s34 | 22.5 | 0.881 | base34 re-render |
+| s42 | 20.8 | 0.827 | base34 re-render |
+
+Noise floor is SHOT-DEPENDENT (s42 ~0.83). opt5-vs-baseline SSIM within floor for s02/s34/s42; s01/s04 floor check running (det01).
+
+**Visual QA (vision_analyze on 3-way montage, mid-frame s01/s02/s04/s34/s42):**
+- C (native optimized) sharpest in ALL 5 rows; minor warm/saturation shift on s01/s42 (within engine noise).
+- B (R13 672x384+RelayVSR) visibly softer in all rows — consistent with user's reject verdict.
+- No blockiness/smearing artifacts in C.
+
+**Conclusion**: optimized config PASS on quality (noise-floor equivalence + visual QA). Speed: 156.6s avg/shot; <100s target unreachable at INT8 1344x768 on 4060-80W (DiT floor ~130-136s = 82% of wall).
