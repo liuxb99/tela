@@ -461,3 +461,27 @@ cuda_graph=OFF(disabled→需 resident_blocks=50/50，INT8 19.4GB>8GB VRAM，不
 ref_cache=OFF；text_evictions=1 (host_ram_insufficient: need 25.28GiB vs avail 14.02)；
 streamed_blocks=44/50；preload_codecs degraded (host_ram_insufficient)；overlap_encode=OFF。
 瓶頸結論：1344×768 DiT ~133s 為計算瓶頸；非 DiT 項目合計可省 ~17–20s/鏡。
+
+### R14 Phase 1b: optimization experiment matrix (2026-12-15, s02 A/B vs x264 baseline)
+
+| experiment | dit_ms | decode_ms | encode_ms | wall_s | PSNR y | SSIM All | verdict |
+|---|---|---|---|---|---|---|---|
+| baseline int (x264) | 133–136s | 22.7–23.2s | 13.6–17.3s | 177.5–179.8 | — | — | reference |
+| TELA_ENCODE=nvenc | 135.4s | 22.8s | 1.9–2.1s | 165.9–167.6 | 26.8 | 0.901 | **ADOPT** (-12s) |
+| cuda-graph on | 135.4s | 23.2s | 1.9s | 166.7 | 26.98 | 0.902 | no-op: OFF(streamed_blocks) 45/50 |
+| ram-budget 24gb + graph | 135.5s | 22.8s | 1.8s | 166.8 | 25.66 | 0.878 | no-op: heap_mapped stays 5.5GB |
+| encode-cache on | 135.9s | 22.8s | 1.7s | 166.7 | 27.00 | 0.903 | no gain single-shot; batch benefit for shots 2–42 (identical refs) |
+| vae-video-dec=int4 | 136.7s | 19.8s | 1.9s | 164.6 | 28.84 | 0.928 | **ADOPT** (-3s, quality >= noise floor) |
+| int4 ckpt w4a8 + graph | 168.7s | 24.9s | 2.1s | 204.3 | — | 0.743 | REJECT: slower + quality < noise floor |
+| int4 ckpt w4a4 | 141.1s | 23.1s | 2.1s | 174.1 | — | 0.648 | REJECT: slower + quality << noise floor |
+
+Key facts:
+- GPU during DiT: util 100% (72/98 samples), avg 76%; SM clock 1926 MHz avg (max 2460); power 73W avg / 105W peak (Dynamic Boost); temp max 83C. DiT is COMPUTE/POWER-BOUND at hardware limit.
+- Power limit 80W (max 140W) — `nvidia-smi -pl 140` refused (non-admin scope). Clock lock also refused. Admin run could unlock +15–25%.
+- CUDA Graph unreachable at INT8: resident_blocks 15/50 (heap-mapped 5.5GB); full residency needs ~21GB heap > 16GB free host RAM. INT4 would fit but is slower+lower quality on sm89 (no INT4/FP4 tensor cores on Ada).
+- INT8 1344x768 floor: DiT ~135s + decode ~20s + encode ~2s + overhead ~4s ≈ 161–165s/shot.
+- encode-cache: no single-shot gain; expected batch gain shots 2–42 (MV uses one identical ref image).
+
+### R14 production config (post-Phase-1b)
+`tela serve --preset anyflow2-ref2va --quant dit=int8 --quant text=int8 --quant vae-video-dec=int4 --audio generate --vram-budget auto --spill-dir D:/AI-Work/tela/spill` + env `TELA_ENCODE=nvenc`, job `encode-cache: true`, `cuda-graph: off(auto)`.
+Expected wall/shot ~160–165s. Stage targets: <100s UNREACHABLE at INT8/1344x768 on 4060-80W (DiT floor 135s); <175s achieved; further gains need admin power-limit raise or NVFP4 bf16-quantization gate.
