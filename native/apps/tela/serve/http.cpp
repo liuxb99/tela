@@ -1,5 +1,6 @@
 #include "serve/internal.h"
 
+#include "engine/media.h"
 #include "engine/options.h"
 #include "engine/pipeline.h"
 #include "serve/auth.h"
@@ -111,6 +112,8 @@ void relay_progress(void* raw, const tela_progress_event* ev) {
 
 RenderResult execute_render(ServerState& st, const RenderSpec& job, const ProgressFn& on_progress) {
   const auto t0 = Clock::now();
+  if (output_needs_ffmpeg(parse::path_from_utf8(job.out)))
+    engine::require_media_tool("ffmpeg", "the served output " + job.out);
   const RefBundle refs = parse_refs(job.refs);
   check_audio_ref_mode(refs.audios.size(), job.options);
 
@@ -131,7 +134,8 @@ RenderResult execute_render(ServerState& st, const RenderSpec& job, const Progre
     if (auto p = probe_cached(ckpt_path); p && p->family)
       target_family = p->spec.family ? std::string(p->spec.family) : std::string(p->family->name);
   }
-  const std::vector<std::string> eff = build_effective_options(st.policy, resolved_ckpt, target_family, job.options);
+  std::vector<std::string> eff = build_effective_options(st.policy, resolved_ckpt, target_family, job.options);
+  if (refs.has_prompt_refs()) eff.push_back("prompt-refs=" + prompt_refs_value(refs));
   engine::VideoEncodeOptions encode = st.video_encode;
   if (job.has_crf) encode.crf = job.video_encode.crf;
   if (!job.video_encode.pix_fmt.empty()) encode.pix_fmt = job.video_encode.pix_fmt;
@@ -160,7 +164,8 @@ RenderResult execute_render(ServerState& st, const RenderSpec& job, const Progre
   tela_output_spec ospec{};
   tela_get_output_spec(st.engine, &ospec);
   const auto io0 = Clock::now();
-  write_output_media(out, job.out, encode, ospec.fps > 0.f ? double(ospec.fps) : double(k_default_video_fps));
+  write_output_media(out, job.out, encode, ospec.fps > 0.f ? double(ospec.fps) : double(k_default_video_fps),
+                     {}, dub_source_video(eff));
   double dit_ms = 0.0;
   for (int i = 0; i < out.steps; ++i) dit_ms += out.step_ms[i];
   return RenderResult{job.out, since_ms(t0), dit_ms, out.encode_ms, out.pack_ms, out.restore_ms, out.sample_ms,

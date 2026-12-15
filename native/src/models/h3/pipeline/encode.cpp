@@ -101,6 +101,10 @@ void apply_ref_mask_override(engine::Guide& g0, const fs::path& mask_path, int g
 
 model::Request pack_pcrg(const engine::Encoded& encoded, const tela_inputs& eff, const engine::Geometry& geometry,
                          const model::Options& options) {
+  if (geometry.guides.empty() || geometry.guides[0].is_prompt_only)
+    throw std::runtime_error(
+        "--ref-tokens pcrg scores the first guide video's VAE latents, but that guide is :prompt; drop "
+        ":prompt from the first guide or use --ref-tokens full");
   engine::Encoded pruned = encoded;
   engine::Guide& g0 = pruned.guides.at(0);
   const int ph = g0.h / 2, pw = g0.w / 2, cells = ph * pw;
@@ -146,7 +150,7 @@ model::Request pack_gaze(const engine::Encoded& encoded, const engine::GazeSet& 
   }
   for (std::size_t i = 0; i < std::min(pruned.guides.size(), gazes.guides.size()); ++i)
     pruned.guides[i].keep = gazes.guides[i].keep;
-  if (pruned.guides.size() == 1)
+  if (pruned.guides.size() == 1 && !geometry.guides[0].is_prompt_only)
     apply_ref_mask_override(pruned.guides[0], options.codec_opsd.ref_mask, geometry.guides[0].frames, false);
   model::Request req = engine::pack(pruned, eff, options.pack);
   int sh_kept = 0, sh_tot = 0, gd_kept = 0, gd_tot = 0;
@@ -236,7 +240,7 @@ ConditioningResult run_conditioning(const model::Options& opts, model::Model& mo
                                     engine::Cache& cache, cudaStream_t stream, RenderState& s,
                                     engine::RenderResult& out) {
   ConditioningResult cond;
-  cond.has_guide = s.geometry.has_guides();
+  cond.has_guide = s.geometry.has_any_vae_guide();
   cond.is_pcrg = cond.has_guide && (opts.codec_opsd.mode == engine::RefTokensMode::pcrg);
 
   const auto mark = Clock::now();
@@ -349,6 +353,66 @@ void encode_control(const model::Options& opts, model::Model& model, engine::Cod
 
 }
 
+void encode_guide_clips(const model::Options& opts, model::Model& model, engine::Codecs& codecs, RenderState& s,
+                        cudaStream_t stream, engine::RenderResult& out) {
+  if (opts.guide_clips.empty()) return;
+  const auto g0 = Clock::now();
+  const engine::Geometry& g = s.geometry;
+  s.guide_clip_keyframes.clear();
+  s.guide_clip_keyframes.reserve(opts.guide_clips.size());
+  for (const engine::GuideClipSpec& spec : opts.guide_clips) {
+    const engine::Clip clip = engine::read_clip(spec.path, spec.max_frames, 24.0);
+    if (clip.count <= 0) throw std::runtime_error("extend: video has no frames");
+    const int raw_frames = spec.max_frames > 0 ? std::min(clip.count, spec.max_frames) : clip.count;
+    if (clip.width != g.width || clip.height != g.height)
+      std::fprintf(stderr, "tela: warning: extend: rescaling %s from %dx%d to %dx%d\n",
+                   parse::utf8_from_path(spec.path.filename()).c_str(), clip.width, clip.height, g.width, g.height);
+    const int snapped = engine::snap_guide_frames(raw_frames);
+    if (snapped != raw_frames)
+      std::fprintf(stderr, "tela: warning: extend: snapping %s from %d to %d frames (1 or 5+17k VAE grid)\n",
+                   parse::utf8_from_path(spec.path.filename()).c_str(), raw_frames, snapped);
+    const int resolved = engine::resolve_guide_frame_index(spec.frame_index, g.frames, snapped);
+    const engine::AudioMode eff_audio =
+        model.weights.has_audio ? s.eff_pack.audio_mode : engine::AudioMode::none;
+    const bool want_audio =
+        spec.include_audio && eff_audio != engine::AudioMode::none && g.audio_t > 0 && !clip.audio.empty() &&
+        clip.audio_samples > 0 && clip.audio_rate > 0;
+    if (spec.mode == engine::AnchorMode::mask)
+      engine::validate_mask_bridge_span(resolved, snapped, g.frames, want_audio);
+    const engine::ControlFrames cf =
+        engine::fit_control_frames(clip.frames.data(), snapped, clip.width, clip.height, snapped, g.width, g.height);
+    ensure_vram(model, opts.device, opts.vram_budget_bytes, stream,
+                codecs.canvas_encode_scratch_bytes(snapped, g.height, g.width), std::size_t(512) << 20);
+    engine::Keyframe kf;
+    kf.frame_index = resolved;
+    kf.latent = codecs.encode_canvas(cf.rgb.data(), snapped, g.height, g.width, model.arena, stream);
+    kf.t = engine::latent_frames(snapped);
+    kf.h = g.height / 16;
+    kf.w = g.width / 16;
+    kf.is_mask_bridge = (spec.mode == engine::AnchorMode::mask);
+    if (want_audio) {
+      if (spec.mode == engine::AnchorMode::mask) {
+        const int want_steps = (snapped / 3) * 5;
+        kf.audio_latent = codecs.encode_audio_ref_aligned(clip.audio.data(), clip.audio_samples, 2, clip.audio_rate,
+                                                          want_steps, model.arena, stream);
+        kf.audio_t = want_steps;
+      } else {
+        const int max_samples = std::max(1, int(std::llround(double(snapped) * double(clip.audio_rate) / 24.0)));
+        const int use_samples = std::min(clip.audio_samples, max_samples);
+        auto [a_lat, a_steps] = codecs.encode_audio_ref(clip.audio.data(), use_samples, 2, clip.audio_rate,
+                                                        model.arena, stream);
+        kf.audio_latent = std::move(a_lat);
+        kf.audio_t = a_steps;
+      }
+    }
+    s.guide_clip_keyframes.push_back(std::move(kf));
+  }
+  const double gc_ms = since_ms(g0);
+  s.keyframe_ms += gc_ms;
+  out.encode_ms += gc_ms;
+  log("extend", std::format("count={} ms={:.0f}", s.guide_clip_keyframes.size(), gc_ms));
+}
+
 void pack_request_from_encoded(const model::Options& opts, model::Model& model, engine::Codecs& codecs,
                                const engine::Encoded& encoded, bool has_guide, bool is_pcrg,
                                const engine::GazeSet* gazes, double gaze_ms, std::size_t eff_budget_bytes,
@@ -356,10 +420,13 @@ void pack_request_from_encoded(const model::Options& opts, model::Model& model, 
   const auto mark = Clock::now();
   std::optional<engine::Encoded> augmented;
   const engine::Encoded* src_encoded = &encoded;
-  if (s.canvas.active || !s.refmod_blocks.empty()) {
+  if (s.canvas.active || !s.refmod_blocks.empty() || !s.guide_clip_keyframes.empty()) {
     augmented = encoded;
     if (s.canvas.active) augmented->canvas = s.canvas.encoded;
     if (!s.refmod_blocks.empty()) augmented->refmods = s.refmod_blocks;
+    if (!s.guide_clip_keyframes.empty())
+      augmented->keyframes.insert(augmented->keyframes.end(), s.guide_clip_keyframes.begin(),
+                                  s.guide_clip_keyframes.end());
     src_encoded = &*augmented;
   }
   if (!s.geometry.standalone_audios.empty()) {
@@ -373,6 +440,12 @@ void pack_request_from_encoded(const model::Options& opts, model::Model& model, 
                                   s.geometry.total_ref_audio_t()));
   }
   if (!s.wplan.is_windowed()) {
+    if (opts.window_frames > 0) {
+      std::fprintf(stderr,
+                   "tela: --window-frames %d collapses to a single pass for this %d-frame clip (window covers the "
+                   "full clip); rendering single-pass.\n",
+                   opts.window_frames, s.geometry.frames);
+    }
     model::Options pack_opts = opts;
     pack_opts.pack = s.eff_pack;
     s.request = is_pcrg ? pack_pcrg(*src_encoded, s.eff, s.geometry, pack_opts)
@@ -491,11 +564,13 @@ engine::WindowPlan plan_h3_windows(const model::Options& opts, const model::Mode
   return engine::plan_windows(
       g.video_t, g.audio_t, g.total_ref_audio_t(), opts.window_frames, opts.window_overlap,
       [&](int win_t) -> engine::WindowFit {
-        const engine::WindowTokenEstimate est = engine::estimate_window_tokens(g, refmods, win_t);
+        const engine::WindowTokenEstimate est =
+            engine::estimate_window_tokens(g, refmods, win_t, opts.guide_clips);
         if (!engine::window_tokens_fit_int(est, 1024)) return {false, 0};
         const model::FitEstimate fe = model::estimate_fit(
             model, int(1024 + est.media_tokens), 1024, int(est.ref_video_tokens), int(est.media_tokens),
-            est.latent_floats, steps, attn, cfg_scale > 1.0f, has_dwd, !opts.controlnet.path.empty());
+            est.latent_floats, steps, attn, cfg_scale > 1.0f, has_dwd, !opts.controlnet.path.empty(),
+            model::guidance::workspace_bytes(opts.pack.guidance, est.latent_floats, cfg_scale > 1.0f));
         return {fe.fits, fe.peak_bytes};
       });
 }
@@ -515,8 +590,19 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
       s.keyframes.last = {s.last_frame_pic.rgb.data(), s.last_frame_pic.width, s.last_frame_pic.height, 0.0};
     }
   }
+  for (const engine::GuideClipSpec& gc : opts.guide_clips) engine::check_file(gc.path, "extend");
+  if (!opts.guide_clips.empty()) {
+    // --extend canvas = clip 1
+    // unless --size/--megapixels/--canvas override
+    const engine::ClipProbe probe = engine::probe_clip(opts.guide_clips.front().path);
+    s.eff_pack.extend_width = probe.width, s.eff_pack.extend_height = probe.height;
+  }
   engine::inpaint::CanvasMedia cm;
   prepare_canvas(opts, s.eff_pack, s.eff, s.canvas, cm);
+  if (s.canvas.active &&
+      std::any_of(opts.guide_clips.begin(), opts.guide_clips.end(),
+                  [](const engine::GuideClipSpec& gc) { return gc.mode == engine::AnchorMode::mask; }))
+    throw engine::ValidationError("--extend cannot be combined with --canvas (use --extend <clip>:soft)", "extend");
   engine::resolve_render_audio(s.eff, s.eff_pack, opts.has_explicit_audio_mode, s.canvas.audio, cm, s.canvas.frames,
                                !s.canvas.encoded.audio_latent.empty());
   if (s.eff_pack.audio_mode == engine::AudioMode::none) strip_audio(s);
@@ -534,7 +620,27 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
       if (s.eff_pack.pins[i] >= 0) s.keyframes.pinned.push_back(sheets[i]);
   }
   s.geometry = engine::geometry(s.eff, s.eff_pack, s.keyframes.empty() ? nullptr : &s.keyframes);
+  // inherited branch only:
+  // no other branch can claim it
+  if (s.geometry.extend_canvas_inherited)
+    log("extend", std::format("geometry source={}x{} (pass --size to override)", s.geometry.width,
+                              s.geometry.height));
+  if (s.eff_pack.is_lock_video) {
+    if (!model.weights.has_audio)
+      throw engine::ValidationError("dub: --dub is not supported on image-only checkpoints without audio", "dub");
+    if (s.geometry.frames <= 1 || s.geometry.audio_t <= 0)
+      throw engine::ValidationError("dub: --dub requires a multi-frame video (--frames >= 5)", "dub");
+  }
+  if (s.eff_pack.guidance.needs_cfg() && s.eff.cfg_scale <= 1.0f)
+    throw engine::ValidationError(
+        "guidance: --guidance stages (zero-star, apg, tcfg, norm) require --cfg > 1.0", "guidance");
+  if (s.eff_pack.guidance.has_slg() && !opts.controlnet.path.empty())
+    throw engine::ValidationError(
+        "guidance: --slg cannot be combined with --controlnet (skipped layers have no residual to inject into)",
+        "slg");
   if (s.geometry.frames == 1) {
+    if (!opts.guide_clips.empty())
+      throw engine::ValidationError("--extend requires video generation (--frames >= 5)", "extend");
     s.eff_pack.audio_mode = engine::AudioMode::none;
     strip_audio(s);
   }
@@ -552,6 +658,12 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
   if (!opts.controlnet.path.empty() && s.wplan.is_windowed())
     throw std::runtime_error("controlnet: this render needs context windowing, which --controlnet does not support yet; "
                              "lower --frames or --size, or raise --vram-budget");
+  if (s.wplan.is_windowed() && opts.latent_upscaler.active() &&
+      opts.latent_upscaler.mode == model::LatentUpscaleMode::split)
+    throw engine::ValidationError(
+        "latent-upscaler: split mode (:<S1>+<S2>) holds stage 1 at step S1 via --stop-after-step and cannot run with "
+        "context windowing; use --window-frames 0, or :denoise=<d> / upscale-only with windows",
+        "latent-upscaler");
   engine::check_render_compat(
       s.geometry, s.wplan,
       {.has_dwd_adapter = !opts.dwd_adapter.empty() && !s.two_stage.active,
@@ -564,7 +676,9 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
        .sampler = s.eff_pack.sampler,
        .window_blend = opts.window_blend,
        .steps = steps,
-       .stop_after_step = stop_step});
+       .stop_after_step = stop_step,
+       .has_guidance = !s.eff_pack.guidance.is_default(),
+       .guide_clips = opts.guide_clips});
   if (s.relay.fn) {
     s.relay.base.frames = s.geometry.frames, s.relay.base.width = s.geometry.width, s.relay.base.height = s.geometry.height;
     s.relay.base.video_t = s.geometry.video_t, s.relay.base.video_h = s.geometry.height / 16,
@@ -575,15 +689,23 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
 
 void run_conditioning_and_pack(const model::Options& opts, model::Model& model, engine::Codecs& codecs,
                                engine::Cache& cache, cudaStream_t stream, RenderState& s, engine::RenderResult& out) {
-  const bool need_video_enc = !s.geometry.sheets.empty() || s.geometry.has_guides() || s.geometry.has_keyframes() ||
-                              (s.canvas.active && s.canvas.encoded.latent.empty()) || !opts.controlnet.path.empty();
+  const bool need_video_enc = s.geometry.has_any_vae_sheet() || s.geometry.has_any_vae_guide() ||
+                              s.geometry.has_keyframes() || (s.canvas.active && s.canvas.encoded.latent.empty()) ||
+                              !opts.controlnet.path.empty() || !opts.guide_clips.empty();
   const bool skip_decode = !opts.is_decode || opts.stop_after_step > 0;
   const bool use_dwd = !opts.dwd_adapter.empty();
   const bool need_image_dec = !skip_decode && !use_dwd && s.geometry.video_t == 1 && !opts.image_vae.empty();
-  const bool need_audio = s.geometry.has_any_audio() ||
+  const bool guide_audio_possible = model.weights.has_audio && s.eff_pack.audio_mode != engine::AudioMode::none;
+  const bool need_guide_clip_audio =
+      guide_audio_possible && s.geometry.audio_t > 0 &&
+      std::any_of(opts.guide_clips.begin(), opts.guide_clips.end(),
+                  [](const engine::GuideClipSpec& gc) { return gc.include_audio; });
+  const bool need_audio = s.geometry.has_any_vae_audio() ||
                           (!skip_decode && s.eff_pack.needs_audio_decode() && s.geometry.audio_t > 0) ||
-                          (s.geometry.is_remake && s.geometry.audio_t > 0 && s.geometry.target_audio_samples > 0);
-  codecs.check_required(need_video_enc, !skip_decode && !use_dwd && !need_image_dec, need_image_dec, need_audio);
+                          (s.geometry.is_remake && s.geometry.audio_t > 0 && s.geometry.target_audio_samples > 0) ||
+                          need_guide_clip_audio;
+  codecs.check_required(need_video_enc, !skip_decode && !use_dwd && !need_image_dec && !s.eff_pack.is_lock_video,
+                        need_image_dec, need_audio);
 
   ScopeGuard finish_codecs{[&] { codecs.finish_encode(); }};
   const std::size_t enc_need =
@@ -603,6 +725,7 @@ void run_conditioning_and_pack(const model::Options& opts, model::Model& model, 
     s.stage2_is_pcrg = cond.is_pcrg;
   }
   encode_control(opts, model, codecs, s, stream, out);
+  encode_guide_clips(opts, model, codecs, s, stream, out);
   pack_request(opts, model, codecs, cond, eff_budget_bytes, stream, s, out);
 }
 

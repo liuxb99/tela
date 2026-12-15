@@ -18,12 +18,14 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <mutex>
 #include <set>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #ifdef _WIN32
@@ -970,7 +972,10 @@ void test_video_job_failure_logging() {
       backend.work_dir = tmp.dir / ("work_" + log_fmt);
       backend.log_format = log_fmt;
       backend.initially_ready = true;
-      backend.render = [](const cli::RenderSpec&, const cli::ProgressFn&) -> cli::RenderResult {
+      std::promise<void> render_invoked;
+      auto render_future = render_invoked.get_future();
+      backend.render = [&render_invoked](const cli::RenderSpec&, const cli::ProgressFn&) -> cli::RenderResult {
+        render_invoked.set_value();
         throw std::runtime_error("boom_gpu_oom");
       };
       cli::HttpServer server(std::move(backend), "127.0.0.1", 0);
@@ -979,17 +984,12 @@ void test_video_job_failure_logging() {
       const auto post = c.Post("/v1/videos", R"({"prompt":"boom"})", "application/json");
       require(post && post->status == 202, "enqueue failing video job");
       const std::string vid = nlohmann::json::parse(post->body).at("id").get<std::string>();
-      bool failed = false;
-      for (int i = 0; i < 200; ++i) {
-        const auto get = c.Get("/v1/videos/" + vid);
-        if (get && get->status == 200 && nlohmann::json::parse(get->body).at("status") == "failed") {
-          failed = true;
-          break;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      }
+      require(render_future.wait_for(std::chrono::seconds(5)) == std::future_status::ready,
+              "failing video job invoked render callback");
+      const auto sse = c.Get("/v1/videos/" + vid + "/events");
       server.stop();
-      require(failed, "failing video job reached failed status");
+      require(sse && sse->status == 200 && sse->body.find("event: failed") != std::string::npos,
+              "failing video job reached failed status");
     } catch (...) {
       std::fflush(stderr);
       fd_dup2(saved, 2), fd_close(saved), std::fclose(out);
@@ -1046,11 +1046,72 @@ void test_controlnet_http_preflight() {
   cli::preflight_validate_options(valid, h3_fam, &tela_video);
 }
 
+void test_extend_media_modifiers() {
+  const TempDir tmp("tela_extend_modifiers");
+  cli::ScopedTempFiles temps;
+  const cli::MediaResolver resolver{cli::SpecPolicy::http_upload, tmp.dir, &temps};
+
+  const std::string bare = "prev.mp4";
+  auto [base, suffix] = cli::split_media_option_modifiers(bare, "extend");
+  require(base == "prev.mp4" && suffix.empty(), "bare --extend path keeps zero modifiers");
+
+  const std::string rel = "clip.mp4:39:at=0:audio";
+  std::tie(base, suffix) = cli::split_media_option_modifiers(rel, "extend");
+  require(base == "clip.mp4" && suffix == ":39:at=0:audio", "--extend modifiers split from media path");
+  require(cli::extract_media_option_path(rel, "extend") == fs::path("clip.mp4"),
+          "--extend media path extraction drops modifiers");
+
+  const std::string win = "C:\\vid\\clip.mp4:22:at=-22:no-audio:soft";
+  std::tie(base, suffix) = cli::split_media_option_modifiers(win, "extend");
+  require(base == "C:\\vid\\clip.mp4" && suffix == ":22:at=-22:no-audio:soft",
+          "Windows drive colon survives --extend modifier stripping");
+
+  const std::string at_path = "/home/user@work/clip@v2.mp4:39:at=-39";
+  std::tie(base, suffix) = cli::split_media_option_modifiers(at_path, "extend");
+  require(base == "/home/user@work/clip@v2.mp4" && suffix == ":39:at=-39",
+          "at-sign in directory and file names survives --extend modifier splitting");
+
+  for (const char* drive_only : {"C:39", "C:soft", "C:no-audio", "C:audio", "C:at=0"}) {
+    std::tie(base, suffix) = cli::split_media_option_modifiers(drive_only, "extend");
+    require(base == drive_only && suffix.empty(),
+            std::string("drive-relative '") + drive_only + "' keeps its single drive colon intact");
+  }
+  std::tie(base, suffix) = cli::split_media_option_modifiers("C:clip.mp4:39:at=0:no-audio", "extend");
+  require(base == "C:clip.mp4" && suffix == ":39:at=0:no-audio",
+          "drive-relative --extend path strips only trailing modifiers");
+
+  bool local_rejected = false;
+  try {
+    cli::RenderSpec local_spec;
+    cli::apply_spec_field(local_spec, "extend", "/etc/passwd:39:at=0:soft", cli::SpecPolicy::http_upload, nullptr,
+                          &resolver);
+  } catch (const cli::BadRequest& e) {
+    local_rejected = std::string_view(e.what()).find("not allowed over HTTP") != std::string_view::npos;
+  }
+  require(local_rejected, "HTTP upload_only rejects local --extend paths even with trailing modifiers");
+
+  const std::string uri = "data:video/mp4;base64," + cli::base64::encode("fake-mp4") + ":39:at=-39:no-audio:soft";
+  std::tie(base, suffix) = cli::split_media_option_modifiers(uri, "extend");
+  require(base == "data:video/mp4;base64," + cli::base64::encode("fake-mp4") &&
+              suffix == ":39:at=-39:no-audio:soft",
+          "data URI base64 payload is kept intact when --extend modifiers are stripped");
+
+  cli::RenderSpec spec;
+  cli::apply_spec_field(spec, "extend", uri, cli::SpecPolicy::http_upload, nullptr, &resolver);
+  require(spec.options.size() == 1 && spec.options[0].starts_with("extend="),
+          "HTTP --extend upload keeps one option");
+  const std::string value = spec.options[0].substr(std::string("extend=").size());
+  const std::size_t cut = value.find(":39:at=-39:no-audio:soft");
+  require(cut != std::string::npos && fs::path(value.substr(0, cut)).extension() == ".mp4",
+          "HTTP resolve_media materializes the video upload and reattaches --extend modifiers");
+}
+
 }
 
 int main() {
   return check::run("engine_serve", [] {
     test_canvas_upload_suffix();
+    test_extend_media_modifiers();
     test_canvas_upload_preflight();
     test_option_schema_completeness();
     test_openai_error_envelope_and_wire_http();

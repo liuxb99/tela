@@ -1,10 +1,11 @@
 # Performance Engineering & Observability
 
-`tela` ships three lightweight tools so silent fusion fallbacks, GPU pipeline stalls, and host-RAM evictions never go unnoticed:
+`tela` ships four lightweight tools so silent fusion fallbacks, GPU pipeline stalls, kernel bottlenecks, and host-RAM evictions never go unnoticed:
 
 1. **Runtime `[tela:perf]` telemetry + NVTX3 ranges** — printed automatically on every render.
-2. **Static `scripts/perf_lint.py`** — sub-second CI/local analyzer catching hot-path syncs, allocs, fallbacks, and empty-vector traps.
+2. **Static `scripts/perf_lint.py`** — sub-second CI/local analyzer catching hot-path syncs, allocs, fallbacks, PDL races, and empty-vector traps.
 3. **1-command `scripts/profile_nsys.sh`** — NVIDIA Nsight Systems timeline capture + plain-English summary tables.
+4. **1-command `scripts/profile_ncu.sh`** — NVIDIA Nsight Compute single-pass kernel roofline & warp-stall table.
 
 ---
 
@@ -13,7 +14,7 @@
 Every generation run writes one structured summary line to `stderr` right after the render line:
 
 ```text
-[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=ON mlp_gate=ON cuda_graph=ON(replays=5) ref_cache=OFF text_evictions=1 heap_parks=0 streamed_blocks=0/50 overlap_encode=OFF enc=1.42s dit=0.85s vae=0.21s total=2.55s vram_plan=resident=50/50
+[tela:perf] qkv_chunk=OFF(rows<=32k) quant_norm=ON attn_gate=ON swiglu_quant=ON mlp_gate=ON cuda_graph=ON(nodes=412,replays=5) pdl=ON(launches=250) l2_pin=ON(48.0/72.0MiB) ref_cache=OFF text_evictions=1 heap_parks=0 streamed_blocks=0/50 overlap_encode=OFF enc=1.42s dit=0.85s vae=0.21s total=2.55s vram_plan=resident=50/50
 [tela:perf:warn] text_evictions=1 (text_encoder evicted after encode_prompt)
 ```
 
@@ -22,7 +23,9 @@ Every generation run writes one structured summary line to `stderr` right after 
 | Field | Meaning |
 |---|---|
 | `qkv_chunk`, `quant_norm`, `attn_gate`, `swiglu_quant`, `mlp_gate` | Status of the 5 DiT block fusions: `ON`, `OFF(<reason>)` (e.g. `user`, `branch_lora`, `ref_lora`, `bf16`, `mode`, `small_l2`, `group_rank`, `rows<=32k`), or `N/A`. |
-| `cuda_graph` | CUDA Graph capture/replay status: `ON(replays=N)`, `ON(replays=N,partial=<reason>)`, `OFF(<reason>)`, or `N/A`. |
+| `cuda_graph` | CUDA Graph capture/replay status: `ON(nodes=<N>,replays=<M>)`, `ON(nodes=<N>,replays=<M>,partial=<reason>)`, `OFF(<reason>)` (e.g. `user`, `disabled`, `tokens_above_auto`, `streamed_branch`, `spark_reblock`, `capture_failed`, `not_applicable`), or `N/A`. |
+| `pdl` | Programmatic Dependent Launch (PDL) status: `ON(launches=<N>)`, `OFF(<reason>)` (e.g. `sm<90`, `not_enabled`, `user`, `unsupported_driver`), or `N/A`. |
+| `l2_pin` | L2 cache persistence pinning status: `ON(<MiB>/<l2_MiB>MiB)`, `OFF(<reason>)` (e.g. `small_l2`, `not_enabled`, `user`, `unsupported`, `not_applicable`), or `N/A`. |
 | `ref_cache` | Reference token KV cache status: `ON(steps=<list>,ref=<pct>%)` or `OFF`. |
 | `text_evictions` | Number of times `text_encoder` was evicted after `encode_prompt()` (`0` is ideal; `> 0` reloads 25.9 GB on repeat/CFG/windowed prompts). |
 | `heap_parks` | Mid-render DiT weight evictions to host RAM (`0` is ideal; `> 0` triggers a multi-second D2H/H2D roundtrip). |
@@ -32,7 +35,15 @@ Every generation run writes one structured summary line to `stderr` right after 
 | `enc`, `dit`, `vae`, `total` | Wall-clock stage durations in seconds (lower is better). |
 | `vram_plan` | Active VRAM residency plan summary selected by the planner (omitted when unset). |
 
-Whenever any fusion unexpectedly drops to `OFF`, `text_evictions > 0`, `heap_parks > 0`, or a fallback note fires, `tela` emits a `[tela:perf:warn]` line explaining why.
+### Automatic `[tela:perf:warn]` Triggers
+
+`tela` emits a `[tela:perf:warn]` line automatically whenever any of the following occur:
+
+- Any DiT fusion (`qkv_chunk`, `quant_norm`, `attn_gate`, `swiglu_quant`, `mlp_gate`) unexpectedly drops to `OFF`.
+- `cuda_graph` unexpectedly drops to `OFF` (or partially falls back via `cuda_graph=ON(partial=<reason>)`) for any reason other than `user`, `not_applicable`, `disabled`, `single_step`, `gpu_limit`, or `hessian_capture`.
+- `pdl` is `OFF` on `sm >= 90` (any reason other than `sm<90` or `user`).
+- `l2_pin` unexpectedly fails or stays disabled when hardware supports persisting L2 (`persistingL2CacheMaxSize > 0`; any reason other than `unsupported`, `small_l2`, `not_applicable`, or `user`).
+- `text_evictions > 0`, `heap_parks > 0`, or any `perf::state().note(...)` fallback fires.
 
 ### Adding a New Fallback Hook
 
@@ -52,7 +63,7 @@ When `<nvtx3/nvToolsExt.h>` is present at build time (standard CUDA Toolkit, hea
 
 ## 2. Static Perf-Lint (`scripts/perf_lint.py`)
 
-Stdlib-only Python static analyzer scanning `native/src/` and `native/apps/` in < 0.2 s with **zero file-level exemptions**.
+Stdlib-only Python static analyzer scanning `native/src/` and `native/apps/` in < 1 s with **zero file-level exemptions**.
 
 ```bash
 # CI gate (default & --strict): fail (exit 1) on ANY unannotated violation
@@ -65,7 +76,9 @@ python3 scripts/perf_lint.py --report
 ### Rules Checked
 
 - `device-sync`: `cudaDeviceSynchronize()` anywhere in `native/src/` or `native/apps/`.
-- `hot-path-sync-alloc`: `cudaStreamSynchronize()`, `cudaMalloc()`, or `cudaFree()` in runtime hot-path directories (`models/`, `kernels/`, `lora/`, `plan/`).
+- `hot-path-sync-alloc`: `cudaStreamSynchronize()`, `cudaMalloc()`, or `cudaFree()` in runtime hot-path directories (`models/`, `kernels/`, `lora/`, `plan/`, `nn/`).
+- `hot-event-sync`: raw `cudaEventSynchronize()` or host-side value-member `.sync()` / `.sync_nothrow()` in `HOT_DIRS` (`models/`, `kernels/`, `lora/`, `plan/`, `nn/`) outside `__global__`/`__device__` bodies — route justified cold/staging barriers through `gpu::sync_*` / `gpu::drain_teardown` (`core/check.h` for stream overloads, `core/cuda_raii.h` for `Event` overloads) or annotate irreducible barriers with `// perf-lint-ok: <reason>`.
+- `pdl-missing-wait`: `pdl_launch(kernel, ..., enable_pdl)` where `enable_pdl` is not literal `false`/`0` and the target `__global__` kernel (including transitive `__device__` helpers) never calls `pdl_wait()`, `pdl_wait_fenced()`, or `griddepcontrol.wait` — prevents `sm_90`/`sm_120` PDL read-before-write races.
 - `uncached-lt-heuristic`: `cublasLtMatmulAlgoGetHeuristic()` outside `blas.cpp`.
 - `hot-getenv`: uncached `std::getenv()` in kernel/model hot paths.
 - `unbounded-pin`: `Pinned` / `cudaHostRegister` without a nearby `host_mem_available_bytes()` check.
@@ -75,10 +88,11 @@ python3 scripts/perf_lint.py --report
 
 ### Annotating Justified Exceptions
 
-Every real cold-path sync or allocation must either be refactored to RAII `Arena`/`Bump` or explicitly justified inline on the same line (or the line directly above it):
+Route routine cold-path downloads/barriers through `gpu::sync_download(stream)` (`core/check.h`) / `gpu::sync_download(event)` (`core/cuda_raii.h`) and refactor allocations to RAII `Arena`/`Bump`. Reserve `// perf-lint-ok: <reason>` strictly for irreducible raw barriers (e.g. VMM unmap teardown `cudaDeviceSynchronize()` or benchmark timing fences), inline on the same line or directly above it:
 
 ```cpp
-CUDA_CHECK(cudaStreamSynchronize(stream));  // perf-lint-ok: final host download before return
+gpu::sync_download(stream);  // routine cold-path host download (core/check.h; Event overload in core/cuda_raii.h)
+CUDA_CHECK(cudaDeviceSynchronize());  // perf-lint-ok: VMM unmap teardown barrier before cuMemAddressFree
 ```
 
 GitHub Actions runs `python3 scripts/perf_lint.py --strict` automatically on every PR touching `native/src/` or `native/apps/` via `.github/workflows/perf-lint.yml`.
@@ -87,19 +101,20 @@ GitHub Actions runs `python3 scripts/perf_lint.py --strict` automatically on eve
 
 ## 3. 1-Command Nsight Systems Profiler (`scripts/profile_nsys.sh`)
 
-Wraps any `tela` command with `nsys profile` (`cuda,nvtx,osrt` + CUDA memory tracking) and prints summary tables for GPU kernels, H2D/D2H memory copy stalls, and NVTX stages:
+Wraps any `tela` command with `nsys profile` (`--trace=cuda,nvtx,osrt --cuda-graph-trace=node --cuda-memory-usage=true`), prints summary tables for GPU kernels, H2D/D2H memory copy stalls, CUDA API calls, and NVTX stages, and runs an automatic **CUDA Graph & Sync Sanity Check**:
 
 ```bash
 # Install Nsight Systems CLI on Debian/Ubuntu if not present
 sudo apt install nsight-systems-cli
 
+# Use an NVMe scratch dir (not RAM-backed /tmp on workstations) and a verbatim prompt from docs/calibration/canonical_scenes.md
 # Profile a quick 1-step still
-scripts/profile_nsys.sh -o /tmp/tela_still -- \
-  ./build/tela render --prompt "a red apple on a wooden table" --frames 1 --steps 1 -o /tmp/out.png
+scripts/profile_nsys.sh -o <scratch>/tela_still -- \
+  ./build/tela render --prompt @<canonical_prompt.txt> --frames 1 --steps 1 -o <scratch>/out.png
 
 # Profile a video render
-scripts/profile_nsys.sh -o /tmp/tela_video -- \
-  tela render --prompt "ocean waves at sunset" --frames 22 --steps 4 -o /tmp/out.mp4
+scripts/profile_nsys.sh -o <scratch>/tela_video -- \
+  tela render --prompt @<canonical_prompt.txt> --frames 22 --steps 4 -o <scratch>/out.mp4
 ```
 
 ### Reading the Output
@@ -107,4 +122,83 @@ scripts/profile_nsys.sh -o /tmp/tela_video -- \
 1. **`nvtx_sum`** — Wall time spent in `encode`, `dit_step`, `attention`, `linear`, and `vae_decode`. Look for unexpected gaps where `dit_step` is much larger than `attention + linear`.
 2. **`cuda_gpu_kern_sum`** — Top GPU kernels by total time (`%`). Watch for naive/unfused fallback kernels (`small_gemm_bf16_kernel`, generic `quantize_act_*`) climbing into the top 10.
 3. **`cuda_gpu_mem_time_sum`** — Host↔Device copy stalls (`HtoD`, `DtoH`). Unexpected large transfers point to block streaming, pageable RAM copies, or `heap_parks`.
-4. Open `<output>.nsys-rep` in the Nsight Systems GUI to inspect GPU idle bubbles and stream concurrency visually.
+4. **`cuda_api_sum`** — Host-side CUDA runtime API call counts and durations (`cudaGraphLaunch`, `cudaLaunchKernel`, `cudaLaunchKernelExC`, `cudaStreamSynchronize`, `cudaDeviceSynchronize`).
+5. **CUDA Graph & Sync Sanity Check** — Concise post-summary block parsed from `cuda_api_sum` CSV reporting `cudaGraphLaunch` calls, eager `cudaLaunchKernel` / `cudaLaunchKernelExC` counts, and top sync calls (`cudaStreamSynchronize`, `cudaDeviceSynchronize`). Automatically flags when `cudaGraphLaunch == 0` while eager kernel launches dominate or when any `cudaDeviceSynchronize` stall occurs.
+6. Open `<output>.nsys-rep` in the Nsight Systems GUI to inspect GPU idle bubbles and stream concurrency visually.
+
+---
+
+## 4. 1-Command Nsight Compute Kernel Profiler (`scripts/profile_ncu.sh`)
+
+Wraps any GPU binary or benchmark with a single-pass `ncu` capture (`--target-processes all --graph-profiling node --replay-mode kernel` across 21 verified roofline, pipe-utilization, occupancy, register, and warp-stall metrics) and prints a plain-English summary table:
+
+```bash
+# Use an NVMe scratch dir (not RAM-backed /tmp on workstations)
+# Profile a specific kernel regex inside a benchmark or render
+scripts/profile_ncu.sh -o <scratch>/ncu_gemm -k "nvfp4_gemm|lora_down" -n 10 -s 2 -- \
+  ./build/test_kernels_roofline --filter nvfp4
+
+# Profile top kernels from a short render (use a verbatim prompt from docs/calibration/canonical_scenes.md)
+scripts/profile_ncu.sh -o <scratch>/ncu_still -n 20 -- \
+  ./build/tela render --prompt @<canonical_prompt.txt> --frames 1 --steps 1 -o <scratch>/out.png
+```
+
+### Reading the Output
+
+The summary table reports `Kernel | Time(us) | SM% | DRAM% | L2% | L1% | TC% | FMA% | XU% | LSU% | Occ% | Regs | Top-2 Stalls | Bottleneck` (`MEM-BOUND` / `COMPUTE-BOUND` / `STALL-BOUND`):
+
+- **`MEM-BOUND`** (`max(DRAM%, L2%, L1%, LSU%) >= 60%`): DRAM/cache/LSU bandwidth saturated — delete HBM traffic by fusing producer/consumer passes or tightening cache eviction policies.
+- **`COMPUTE-BOUND`** (`max(SM%, TC%, FMA%, XU%) >= 60%`): Math/Tensor Core pipe saturated — look at `TC%` vs `FMA%`/`XU%` to verify math lives on Tensor Cores rather than scalar ALU/SFU.
+- **`STALL-BOUND`**: Neither memory nor compute pipes are saturated — inspect **Top-2 Stalls** (`long_sb`, `short_sb`, `barrier`, `mio`, `lg`, `math_pipe`, `not_sel`) and `Occ%`/`Regs` to remove dependency chains, bank conflicts, or occupancy cliffs.
+- If `/proc/driver/nvidia/params` reports `RmProfilingAdminOnly != 0` for non-root users, the script stops immediately with the exact `NVreg_RestrictProfilingToAdminUsers=0` modprobe fix.
+
+---
+
+## 5. Static Register-Spill Gate (`scripts/check_spills.py`)
+
+`ncu` tells you what a kernel does on the hardware you own; the spill gate tells you, at build time and on every arch in the matrix, whether ptxas moved a value through local memory. It reads three things per CUDA object and combines them:
+
+| Lens | Source | What it answers |
+|---|---|---|
+| ptxas resource usage | `cuobjdump --dump-resource-usage` | `REG`, `STACK`, `SHARED`, `LOCAL` per kernel per arch |
+| SASS ground truth | `cuobjdump --dump-sass` | does any instruction actually touch local memory (`STL`/`LDL`) |
+| register budget | `cuobjdump --dump-elf` | the `EIATTR_MAXREG_COUNT` ptxas was held to, and `EIATTR_MAX_THREADS` of the launch block |
+
+A row is a spill only when a value really moves: `LOCAL > 0`, or `STL/LDL > 0` in the SASS. **A non-zero `STACK` alone is not a spill.** ptxas reserves ABI stack for an out-of-line call block (`IADD3 R1, R1, -0x8` on the stack pointer, `R2UR UR4, R1`, then a `CALL.REL.NOINC`) and may never write to it — `vae::prepare_qkv_dec_quant_kernel<true>` on `sm_120` is exactly that (`STACK:8`, `0 STL`, `0 LDL`, `STACK:0` on `sm_86`). Such rows are listed under **Reserved stack frames** and stay out of `--strict-hot`; `--strict-all` still rejects them because a reserved frame that nothing uses is waste, not traffic.
+
+### Reading `REGS/cap`
+
+The gate annotates every spilling row with the budget it was compiled under, so `55/56` and `168/168` are self-explanatory. `REGS >= cap` (with ptxas keeping one register of slack, so `cap - 1` also counts) means the kernel is **at its register ceiling**: there is nothing left to allocate, and the spill can only be removed by shrinking live values or by widening the launch bounds, which trades occupancy for registers. A row like `40/255` had plenty of head-room, so the pressure is a scheduling/aliasing artifact rather than a hard cap.
+
+`cap` comes from the ELF layer, which is arch-scoped: a fatbin object repeats the same `.nv.info.<mangled>` section once per embedded cubin, and a kernel can legitimately be capped differently on `sm_86` than on `sm_120`. The extra `--dump-elf` pass runs only for targets that actually spill (or for every target under `--all`), so the gate stays cheap on a clean build.
+
+### Modes, allowlist, and fail-closed behaviour
+
+- **Report mode.** `python3 scripts/check_spills.py build` prints the tables and exits `0`; CI runs it as `--strict-hot --baseline scripts/spills_baseline.json` (see the next section), so a new hot spill fails the build while the known set stays visible.
+- **`--strict-hot`** fails on any non-baselined hot spill. **`--strict-all`** additionally fails on cold spills and on reserved stack frames, and ignores `--baseline` (it already rejects everything a baseline could excuse). **`--allow-unparsed`** downgrades "could not inspect" to a warning.
+- **Cold allowlist** (`COLD_ALLOWLIST` in the script) covers one-time or weight-time kernels — calibration, Hessian/GPTQ, weight packing, RoPE tables, random fills, vendored CUB radix sort — where stack traffic is bounded by load-time work rather than per-token latency. The match is case-insensitive and also runs against mangled identifiers, because Windows toolchains ship no `c++filt`/`llvm-cxxfilt`.
+- **Fail-closed.** If `--dump-resource-usage` or `--dump-sass` fails, the target is recorded as *uninspected* and `--strict-*` returns `1` instead of reading the missing dump as "no spills". The same rule makes a failed SASS dump keep a reserved frame counted as a spill (`sass_unknown`): absence of evidence is never evidence of a clean kernel.
+- Use `--arch sm_120a` to audit Blackwell-only objects (`*_120a.cu`), `--json <path>` for the machine-readable report (`spills`, `frames`, `register_ceiling_count`, `max_regs`, `threads`, `at_cap`), and `--all` to print every kernel-arch entry with its `REGS/cap`.
+
+### Baseline ratchet (`--baseline`)
+
+`COLD_ALLOWLIST` lives in the script and can only excuse a kernel that never sits on a hot path. A hot spill that is blocked on something other than code — a register budget that is already at its `__launch_bounds__` ceiling, or a kernel this repo cannot compile for the arch that needs attention — would poison `--strict-hot` for everyone until it is fixed. `--baseline FILE` expresses that set as data instead:
+
+```bash
+python3 scripts/check_spills.py build --strict-hot --baseline scripts/spills_baseline.json --json build/spills.json
+```
+
+- Every spilling row is matched against the file by `(arch, source)` plus the demangled `name` **or** `mangled_stem`. `source` is the object path with the build directory and the `.cu.o`/`.cu.obj` suffix stripped, and `mangled_stem` is the mangled identifier with the anonymous-namespace TU tag removed (`_GLOBAL__N__<hash>_<line>_<file>_<hash>` changes on any edit to that translation unit). The stem is what makes the same baseline usable on a toolchain without `c++filt` — Windows runs print mangled identifiers — and across unrelated edits to the kernel's file.
+- A matched row prints as `BASELINE` or `BASELINE(ceiling)` and passes. A row that is **not** in the file is new debt and fails (`FAIL(hot)`). A matched row with a larger `STL`, `LDL`, `STACK`, or `LOCAL` than the file records fails (`FAIL(regression)`), so the baseline is a floor and never a licence to get worse.
+- The summary and the ceiling table only carry the new part (`N hot spill(s) (M baselined, K new, R regressed)`), so a green run still shows what is left to do instead of repeating the accepted set.
+- **Fail-closed.** A missing or malformed `--baseline` exits `1`: the gate must not guess whether the spills in front of it are known.
+- **Stale hints are arch-scoped.** Entries that no longer spill are printed as candidates for pruning only when this run actually scanned their arch, so a local `--arch sm_89` audit does not claim fifteen `sm_120`/`sm_120a` entries were resolved; the rest are listed as "not covered by this run".
+- `--json` reports `baseline`, `baselined_count`, `new_hot_spill_count`, `regression_count`, and `baseline_stale`, and each row keeps its `baselined` flag. The file itself is filled from that report: run the gate with `--json` on the CUDA 12.8 runner, take the rows from `spills`, and drop the ones that are already at their ceiling into `entries` with `arch`, `source`, `name`, `mangled_stem`, `stl`, `ldl`, `stack`, `local`, `regs`, and `max_regs`.
+- Removing an entry is the ratchet's other half: fix a kernel, delete its row, and the next run has one fewer thing it is allowed to spill.
+
+### Triage order for a failing row
+
+1. Look at `REGS/cap`. At the ceiling? Only fewer live values or wider launch bounds help — re-read the register budget before touching the code.
+2. Not at the ceiling? The spill is usually an out-of-line call (the callee's ABI frame forces a caller-visible slot) or a value that both branches of a hot loop keep live; recomputing it after the barrier is the usual fix.
+3. Confirm with `--arch` on the exact arch and with the corresponding `ncu` capture from §4 — a spill that the gate reports but `ncu` shows no local traffic on your GPU means the row is arch-specific and your card never executes that path.
+

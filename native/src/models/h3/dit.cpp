@@ -165,8 +165,8 @@ linear::Weight sized_weight(const linear::Weight& w, int rows, int cols) noexcep
   return out;
 }
 
-nn::AdaNorm refiner_norm(const __nv_bfloat16* weight, const Buffers& b) noexcept {
-  return {.weight = weight, .eps = eps, .shift = b.zeros, .scale = b.zeros, .stride = 0,
+nn::AdaNorm refiner_norm(const __nv_bfloat16* weight, const Buffers& b, const float* shift = nullptr) noexcept {
+  return {.weight = weight, .eps = eps, .shift = shift ? shift : b.zeros, .scale = b.zeros, .stride = 0,
           .ranges = b.text_range, .count = 1};
 }
 
@@ -230,7 +230,7 @@ void run_qkv_chunked_attn(Model& model, const Block& block, const plan::Position
   Buffers& b = model.buffers;
   const cudaStream_t stream = ac.stream;
   const int n = rows.active_rows, total_rows = at.layout->rows;
-  const int stat_slot = at.block * 2 + b.qkv_cfg_branch;
+  const int stat_slot = at.block * k_qkv_branches + b.qkv_cfg_branch;
   float* lagged_k_mean = b.qkv_stats + std::size_t(stat_slot) * attn::chunked::stats_floats_per_slot(heads);
   float* lagged_v_peak = lagged_k_mean + std::size_t(heads) * attn::head_dim;
   const bool has_lagged = b.qkv_stats_valid[stat_slot];
@@ -261,8 +261,8 @@ void run_qkv_chunked_attn(Model& model, const Block& block, const plan::Position
     if (rb_cache) rb_cache->wait_d2h(stream);
     warmup = plan::warmup_steps(attention, at.steps);
     spark_idx = at.step - warmup;
-    want_reuse = rb_cache && at.steps >= warmup + 2 && spark_idx > 0 &&
-                 rb_cache->can_reuse(at.block, at.step, st.sparse_rows, heads);
+    want_reuse = rb_cache && plan::spark::reuse_permutation(
+                                 attention, at, warmup, rb_cache->can_reuse(at.block, at.step, st.sparse_rows, heads));
     if (want_reuse) {
       rb_cache->load_async(at.block, at.step, key_perm, stream);
       if (rows.reuse == attn::Reuse::load)
@@ -367,7 +367,7 @@ void run_qkv_chunked_attn(Model& model, const Block& block, const plan::Position
   if (reuse_load)
     model.plan.cache->release_load(at.block, stream, at.block + 1 < plan::reuse_blocks_for_step(attention, at));
   if (!is_dense && rb_cache) {
-    if (!want_reuse && at.steps >= warmup + 2 && spark_idx >= 0 && at.step + 1 < at.steps)
+    if (!want_reuse && attention.reblock_reuse && at.steps >= warmup + 2 && spark_idx >= 0 && at.step + 1 < at.steps)
       rb_cache->store_async(at.block, at.step, key_perm, stream);
     rb_cache->wait_d2h(stream);
   }
@@ -409,7 +409,8 @@ void embed_layout_inputs(const Weights& w, const Buffers& b, const Request& requ
   embed::patchify(x_in, request.video_t, request.video_h, request.video_w, b.video_rows, stream);
   if (request.audio_t > 0) embed::pack_audio(x_audio, request.audio_t, carry, b.audio_rows, stream);
 
-  int cond_video = drop_kf ? request.cond_video_no_kf_rows : 0, cond_audio = 0;
+  int cond_video = drop_kf ? request.cond_video_no_kf_rows : 0;
+  int cond_audio = drop_kf ? request.cond_audio_no_kf_rows : 0;
   for (const layout::Segment& segment : layout.segments) {
     const int n = segment.end - segment.begin;
     __nv_bfloat16* to = b.h + std::size_t(layout.engine_row[segment.begin]) * hidden;
@@ -448,11 +449,13 @@ void run_block_impl(Model& model, const Block& block_in, const plan::Position& a
 
 void run_dit_blocks_eager(Model& model, const Request& request, int eval_idx, int eval_count, float sigma,
                           const Modulation& mod, const plan::Settings& attention, bool allow_block_progress,
-                          cudaStream_t stream) {
+                          cudaStream_t stream, std::uint64_t skip_block_mask = 0) {
   const Weights& w = model.weights;
   const Buffers& b = model.buffers;
   const layout::Layout& layout = request.active_layout(sigma);
   const bool control = controlnet::is_on(request, sigma);
+  if (skip_block_mask != 0 && control)
+    throw std::logic_error("evaluate: SLG layer skipping cannot be combined with ControlNet");
   // Avoid aliasing race: controlnet::begin writes b.video_rows, which aliases b.stream_ring.
   if (control) controlnet::begin(model, request, layout, stream);
   std::optional<Ring> ring;
@@ -468,8 +471,18 @@ void run_dit_blocks_eager(Model& model, const Request& request, int eval_idx, in
   }
   gpu::PaceWindow pace_window;
   for (int block = 0; block < block_count; ++block) {
+    const bool skip_blk = block < 64 && ((skip_block_mask >> block) & 1ULL) != 0;
     const plan::Position at{.step = eval_idx, .steps = eval_count, .block = block, .blocks = block_count, .layout = &layout.plan};
-    if (block < model.resident_blocks) {
+    if (skip_blk) {
+      if (block >= model.resident_blocks) {
+        if (linear_2slot) {
+          const int p_base = (block - model.resident_blocks) * 4;
+          for (int k = 0; k < 4; ++k) (void)ring->lease(p_base + k);
+        } else {
+          (void)ring->lease(block - model.resident_blocks);
+        }
+      }
+    } else if (block < model.resident_blocks) {
       run_block(model, w.blocks[block], at, mod, attention, b.h, stream, &layout);
     } else if (linear_2slot) {
       const int p_base = (block - model.resident_blocks) * 4;
@@ -497,7 +510,8 @@ void run_dit_blocks_eager(Model& model, const Request& request, int eval_idx, in
 }
 
 void run_dit_blocks(Model& model, const Request& request, int eval_idx, int eval_count, float sigma,
-                    const Modulation& mod, const plan::Settings& attention, cudaStream_t stream) {
+                    const Modulation& mod, const plan::Settings& attention, cudaStream_t stream,
+                    std::uint64_t skip_block_mask = 0) {
   struct EagerCtx {
     Model* model;
     const Request* request;
@@ -507,16 +521,17 @@ void run_dit_blocks(Model& model, const Request& request, int eval_idx, int eval
     const Modulation* mod;
     const plan::Settings* attention;
     cudaStream_t stream;
+    std::uint64_t skip_block_mask;
   };
-  EagerCtx ctx{&model, &request, eval_idx, eval_count, sigma, &mod, &attention, stream};
+  EagerCtx ctx{&model, &request, eval_idx, eval_count, sigma, &mod, &attention, stream, skip_block_mask};
   dispatch_dit_blocks(
       model, request, eval_idx, eval_count, sigma, attention, stream,
       [](void* raw, bool allow_block_progress) {
         auto* c = static_cast<EagerCtx*>(raw);
         run_dit_blocks_eager(*c->model, *c->request, c->eval_idx, c->eval_count, c->sigma, *c->mod, *c->attention,
-                             allow_block_progress, c->stream);
+                             allow_block_progress, c->stream, c->skip_block_mask);
       },
-      &ctx);
+      &ctx, skip_block_mask);
 }
 
 void capture_head_outputs(const Weights& w, const Buffers& b, const Request& request, int eval_idx, float sigma,
@@ -538,18 +553,22 @@ void capture_head_outputs(const Weights& w, const Buffers& b, const Request& req
   }
   norm::project_adaln(curve, int(mod.timesteps.size()), w.io.head_adaln, w.io.head_adaln_bias, 2 * hidden, b.head_adaln,
                       stream);
-  const int v_rows = video->end - video->begin;
-  const bool per_row_head = (b.video_head_t != nullptr && b.video_head_stride == v_rows);
-  const float* shift = per_row_head ? b.head_adaln : (b.head_adaln + std::size_t(mod.video_t) * 2 * hidden);
-  const std::int32_t* head_row_t = per_row_head ? (b.video_head_t + std::size_t(eval_idx) * b.video_head_stride) : nullptr;
-  const StepInterval v_iv{sigma, sigma_next, request.shift_video, request.shift_video};
-  const HeadView vh = select_head(w.head, false, v_iv, b.head_scratch, stream);
-  embed::run_head(b.h + std::size_t(layout.engine_row[video->begin]) * hidden, v_rows, w.head_norm,
-                  eps, shift, shift + hidden, vh.weight, vh.bias, video_in, b.head_rows, stream, head_row_t);
-  const float* vel_mask = (!request.diff_diffusion && b.latents.mask != nullptr && !request.mask_video.empty())
-                              ? b.latents.mask
-                              : nullptr;
-  embed::denoise(b.head_rows, request.video_t, request.video_h, request.video_w, x_in, sigma, denoised, stream, vel_mask);
+  if (b.video_locked) {
+    CUDA_CHECK(cudaMemcpyAsync(denoised, x_in, b.latents.video_floats * sizeof(float), cudaMemcpyDeviceToDevice, stream));
+  } else {
+    const int v_rows = video->end - video->begin;
+    const bool per_row_head = (b.video_head_t != nullptr && b.video_head_stride == v_rows);
+    const float* shift = per_row_head ? b.head_adaln : (b.head_adaln + std::size_t(mod.video_t) * 2 * hidden);
+    const std::int32_t* head_row_t = per_row_head ? (b.video_head_t + std::size_t(eval_idx) * b.video_head_stride) : nullptr;
+    const StepInterval v_iv{sigma, sigma_next, request.shift_video, request.shift_video};
+    const HeadView vh = select_head(w.head, false, v_iv, b.head_scratch, stream);
+    embed::run_head(b.h + std::size_t(layout.engine_row[video->begin]) * hidden, v_rows, w.head_norm,
+                    eps, shift, shift + hidden, vh.weight, vh.bias, video_in, b.head_rows, stream, head_row_t);
+    const float* vel_mask = (!request.diff_diffusion && b.latents.mask != nullptr && !request.mask_video.empty())
+                                ? b.latents.mask
+                                : nullptr;
+    embed::denoise(b.head_rows, request.video_t, request.video_h, request.video_w, x_in, sigma, denoised, stream, vel_mask);
+  }
   if (request.audio_t <= 0) return;
 
   const float* x_audio = x_in + b.latents.video_floats;
@@ -563,17 +582,23 @@ void capture_head_outputs(const Weights& w, const Buffers& b, const Request& req
   }
   const auto audio = std::find_if(layout.segments.begin(), layout.segments.end(),
                                   [](const layout::Segment& segment) { return segment.kind == layout::Kind::audio; });
-  const float* ashift = b.head_adaln + std::size_t(mod.audio_t) * 2 * hidden;
+  const int a_rows = audio->end - audio->begin;
+  const bool per_row_ahead = (b.audio_head_t != nullptr && b.audio_head_stride == a_rows);
+  const float* ashift = per_row_ahead ? b.head_adaln : (b.head_adaln + std::size_t(mod.audio_t) * 2 * hidden);
+  const std::int32_t* ahead_row_t = per_row_ahead ? (b.audio_head_t + std::size_t(eval_idx) * b.audio_head_stride) : nullptr;
   const float audio_shift_to = request.audio_scale == 1.f ? request.shift_video : request.shift_audio;
   const StepInterval a_iv{sigma, sigma_next, request.shift_video, audio_shift_to};
   const HeadView ah = select_head(w.head, true, a_iv, b.head_scratch, stream);
-  embed::run_head(b.h + std::size_t(layout.engine_row[audio->begin]) * hidden, audio->end - audio->begin, w.head_norm,
-                  eps, ashift, ashift + hidden, ah.weight, ah.bias, audio_in, b.head_rows, stream);
+  embed::run_head(b.h + std::size_t(layout.engine_row[audio->begin]) * hidden, a_rows, w.head_norm,
+                  eps, ashift, ashift + hidden, ah.weight, ah.bias, audio_in, b.head_rows, stream, ahead_row_t);
   const float sigma_v = std::max(sigma, 1e-6f);
   const float sigma_a =
       request.audio_scale == 1.f ? sigma_v : shift_sigma(sigma_v, request.shift_video, request.shift_audio);
+  const float* a_vel_mask = (b.latents.mask != nullptr && !request.mask_audio.empty())
+                                ? (b.latents.mask + b.latents.video_floats)
+                                : nullptr;
   embed::denoise_audio(b.head_rows, request.audio_t, x_audio, sigma, sigma_a, request.audio_scale,
-                       denoised + b.latents.video_floats, stream);
+                       denoised + b.latents.video_floats, stream, a_vel_mask);
 }
 
 }
@@ -892,7 +917,11 @@ Modulation assign_modulation(const Request& request, float sigma, float diff_thr
       }
       const int frames = int(audio_frames_t.size());
       const int streams = (frames > 0 && count % frames == 0) ? (count / frames) : 1;
-      for (int s = 0; s < streams; ++s) emit_frame_runs(first + s * frames, frames, audio_frames_t, tag_of(segment.kind));
+      mod.audio_head_t.resize(std::size_t(streams) * frames);
+      for (int s = 0; s < streams; ++s) {
+        emit_frame_runs(first + s * frames, frames, audio_frames_t, tag_of(segment.kind));
+        for (int f = 0; f < frames; ++f) mod.audio_head_t[std::size_t(s) * frames + f] = row_of(audio_frames_t[f]);
+      }
       continue;
     }
     const int base = row_of(timestep_of(segment.kind)) * modalities;
@@ -1098,7 +1127,8 @@ void run_block(Model& model, const plan::Position& at, const Modulation& mod, co
   run_block(model, model.weights.blocks[at.block], at, mod, attention, h, stream, h3_layout);
 }
 
-void run_refiner(Model& model, const __nv_bfloat16* states, int rows, __nv_bfloat16* text, cudaStream_t stream) {
+void run_refiner(Model& model, const __nv_bfloat16* states, int rows, __nv_bfloat16* text, cudaStream_t stream,
+                 bool apply_dial) {
   using bf16 = __nv_bfloat16;
   const Weights& w = model.weights;
   const Buffers& b = model.buffers;
@@ -1203,7 +1233,7 @@ void run_refiner(Model& model, const __nv_bfloat16* states, int rows, __nv_bfloa
     }
     nn::add_gated(mc, g_one, y_t);
   }
-  refiner_norm(w.refiner_norm, b).forward(ac, x, {text, rows, hidden});
+  refiner_norm(w.refiner_norm, b, (apply_dial && b.dial_shift) ? b.dial_shift : b.zeros).forward(ac, x, {text, rows, hidden});
 }
 
 void evaluate(Model& model, const Request& request, int step, const plan::Settings& attention, const float* x_in,
@@ -1219,7 +1249,8 @@ void evaluate(Model& model, const Request& request, int step, const plan::Settin
 
 void evaluate_with_capture(Model& model, const Request& request, int eval_idx, int eval_count,
                            const EvalPoint& eval, const plan::Settings& attention, const float* x_in,
-                           float* denoised, const DwdCapture* capture, cudaStream_t stream) {
+                           float* denoised, const DwdCapture* capture, cudaStream_t stream,
+                           std::uint64_t skip_block_mask) {
   const Weights& w = model.weights;
   const Buffers& b = model.buffers;
   if (eval_idx < 0 || eval_idx >= eval_count || eval.step < 0 || std::size_t(eval.step) >= request.sigmas.size())
@@ -1227,7 +1258,7 @@ void evaluate_with_capture(Model& model, const Request& request, int eval_idx, i
   if (request.audio_t > 0 || !request.cond_audio.empty()) require_audio_stream(w.has_audio);
   const Modulation mod = assign_modulation(request, eval.sigma, diff_threshold_for_step(request, eval.step));
   embed_layout_inputs(w, b, request, eval.sigma, x_in, stream);
-  run_dit_blocks(model, request, eval_idx, eval_count, eval.sigma, mod, attention, stream);
+  run_dit_blocks(model, request, eval_idx, eval_count, eval.sigma, mod, attention, stream, skip_block_mask);
   capture_head_outputs(w, b, request, eval_idx, eval.sigma, eval.sigma_next, mod, x_in, denoised, capture, stream);
 }
 

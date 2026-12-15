@@ -10,6 +10,7 @@
 #include "models/h3/layout.h"
 #include "lora/lora.h"
 #include "models/h3/ref_lora.h"
+#include "models/common/guidance.h"
 #include "models/common/sampler.h"
 #include "models/h3/config.h"
 #include "models/h3/step_head.h"
@@ -60,17 +61,20 @@ struct Request {
   std::vector<__nv_bfloat16> text_uncond;
   layout::Layout layout_uncond;
   float cfg_scale = 0.f;
+  GuidanceConfig guidance;
   std::filesystem::path dwd_adapter;
   float keyframe_until = 0.f;
   layout::Layout layout_no_kf;
   layout::Layout layout_uncond_no_kf;
   int cond_video_no_kf_rows = 0;
+  int cond_audio_no_kf_rows = 0;
   bool diff_diffusion = false;
   int min_timesteps = 0, min_ranges = 0;
-  bool force_row_mod = false, force_video_head_t = false;
+  bool force_row_mod = false, force_video_head_t = false, force_audio_head_t = false;
   int stop_after_step = 0;
   std::vector<layout::Layout> extra_layouts;
   std::vector<float> control_latent;
+  std::vector<float> dial_shift;
   engine::ControlSchedule control;
 
   bool use_no_kf_layout(float sigma) const noexcept {
@@ -137,6 +141,7 @@ struct Weights {
   const float* inv_freq = nullptr;
   const __nv_bfloat16* head_norm = nullptr;
   bool has_audio = true;
+  bool adaln_unpruned = false;
   StepHead head;
   std::vector<lora::Factors> branch_factors;
   std::uint64_t branch_generation = 0;
@@ -148,6 +153,8 @@ struct Weights {
   std::size_t non_block_bytes = 0;
   std::size_t branch_non_block_bytes = 0;
 };
+
+inline constexpr int k_qkv_branches = 3;
 
 struct Latents {
   float* noise = nullptr;
@@ -175,7 +182,7 @@ struct Buffers {
   __nv_bfloat16* text_rope = nullptr;
   std::int32_t* text_order = nullptr;
   norm::Range* text_range = nullptr;
-  float *zeros = nullptr, *ones = nullptr;
+  float *zeros = nullptr, *ones = nullptr, *dial_shift = nullptr;
 
   __nv_bfloat16* h = nullptr;
   float *video_rows = nullptr, *audio_rows = nullptr;
@@ -200,7 +207,7 @@ struct Buffers {
   int qkv_cfg_branch = 0;
   float* qkv_stats = nullptr;
   float* qkv_v_peak_next = nullptr;
-  std::array<bool, (block_count + max_control_blocks) * 2> qkv_stats_valid{};
+  std::array<bool, (block_count + max_control_blocks) * k_qkv_branches> qkv_stats_valid{};
   float* step_curve = nullptr;
   norm::Range* step_ranges = nullptr;
   int step_ranges_cap = 0;
@@ -209,7 +216,10 @@ struct Buffers {
   int row_mod_stride = 0;
   std::int32_t* video_head_t = nullptr;
   int video_head_stride = 0;
+  std::int32_t* audio_head_t = nullptr;
+  int audio_head_stride = 0;
   bool use_step_staging = false;
+  bool video_locked = false;
   float* control_latent = nullptr;
   __nv_bfloat16* control_c = nullptr;
 };
@@ -230,6 +240,7 @@ struct Model {
   plan::Resources plan;
   Weights weights;
   std::size_t vram_budget = 0;
+  bool is_oneshot = false;
   int resident_blocks = block_count;
   int branch_resident_blocks = block_count;
   std::vector<lora::Factors> branch_rebase_buf;
@@ -280,6 +291,7 @@ struct W4A4LoadOptions {
   std::size_t vram_budget = 0;
   bool nvfp4_hadamard = false;
   CalibrateProgress on_calibrate;
+  std::vector<float> dial_condition_bias;
 };
 
 bool has_w4a4_blocks(const Safetensors& file);
@@ -308,7 +320,8 @@ struct FitEstimate {
 
 FitEstimate estimate_fit(const Model& model, int rows, int text, int ref_rows, int max_sparse_rows,
                          std::size_t floats, int steps, const plan::Settings& attention,
-                         bool has_cfg = false, bool has_dwd = false, bool has_control = false);
+                         bool has_cfg = false, bool has_dwd = false, bool has_control = false,
+                         std::size_t guidance_bytes = 0);
 
 void prepare(Model& model, const Request& request, const plan::Settings& attention, std::size_t stage_bytes,
              cudaStream_t stream = nullptr);
@@ -318,13 +331,15 @@ struct Modulation {
   std::vector<norm::Range> ranges;
   std::vector<std::int32_t> row_mod;
   std::vector<std::int32_t> video_head_t;
+  std::vector<std::int32_t> audio_head_t;
   int video_t = 0, audio_t = 0;
   bool use_row_mod = false;
 };
 float diff_threshold_for_step(const Request& request, int step, bool for_output = false) noexcept;
 Modulation assign_modulation(const Request& request, float sigma, float diff_threshold = -1.f);
 
-void run_refiner(Model& model, const __nv_bfloat16* states, int rows, __nv_bfloat16* text, cudaStream_t stream);
+void run_refiner(Model& model, const __nv_bfloat16* states, int rows, __nv_bfloat16* text, cudaStream_t stream,
+                 bool apply_dial = true);
 
 linear::Weight rebase_linear(linear::Weight w, std::uintptr_t old_base, std::uintptr_t new_base);
 Block rebase_block_header(const Block& src, std::uintptr_t old_base, std::uintptr_t new_base);

@@ -112,6 +112,13 @@ void multiply_gate(Format format, Path path, const Coded& x, const Weight& w, co
 
 void multiply_swiglu(Format format, Path path, const Coded& x, const Weight& w, __nv_bfloat16* y, cudaStream_t stream);
 
+enum class SwiGLUQuantGate : std::uint8_t { ready, old_arch, small_smem, unsupported_format, unknown };
+SwiGLUQuantGate swiglu_quant_gate(Format format, Path path, int group_size = 0);
+const char* swiglu_quant_gate_tag(SwiGLUQuantGate gate);
+inline bool swiglu_quant_supported(Format format, Path path, int group_size = 0) {
+  return swiglu_quant_gate(format, path, group_size) == SwiGLUQuantGate::ready;
+}
+
 void quantize_weight(Format format, const float* w, std::optional<std::uint64_t> seed, const Weight& out,
                      cudaStream_t stream);
 void dequantize_weight(Format format, const Weight& w, float* out, cudaStream_t stream);
@@ -124,11 +131,22 @@ struct CodedBuf {
   int rows = 0, cols = 0;
   Coded view() const { return {codes, scale, rows, cols}; }
 };
+struct QkvRopeD256 {
+  const __nv_bfloat16* norm_q_w = nullptr;
+  const __nv_bfloat16* norm_k_w = nullptr;
+  const float* cos_tbl = nullptr;
+  const float* sin_tbl = nullptr;
+  int heads = 0;
+  float eps = 1e-5f;
+  float q_scale = 1.0f;
+};
 std::size_t coded_bytes(Input input, int rows, int cols);
 CodedBuf coded_at(void* memory, int rows, int cols);
 Coded quantize(Input input, const __nv_bfloat16* x, int rows, int cols, void* memory, cudaStream_t stream);
 Coded quantize_norm(const Norm& norm, __nv_bfloat16* x, int begin, int rows, int cols, void* memory, cudaStream_t stream);
 void multiply(const Coded& x, const Weight& w, __nv_bfloat16* y, cudaStream_t stream);
+void multiply_qkv_rope_d256_f16(const Coded& x, const Weight& w, const QkvRopeD256& rope, __half* y_f16,
+                                cudaStream_t stream);
 void multiply_gate(const Coded& x, const Weight& w, const Gate& gate, cudaStream_t stream);
 void multiply_swiglu(const Coded& x, const Weight& w, __nv_bfloat16* y, cudaStream_t stream);
 std::size_t swiglu_quant_scratch_bytes(int rows, int h);
@@ -174,6 +192,9 @@ inline std::size_t swiglu_quant_scratch_bytes(int rows, int h, int group, int ra
   return splits * std::size_t(rows) * std::size_t(rank) * sizeof(float);
 }
 
+inline constexpr std::size_t k_swiglu_quant128_smem_bytes = 50176;
+inline constexpr std::size_t k_swiglu_quant256_smem_bytes = 99584;
+
 Coded multiply_swiglu_quantize(const Coded& x, const Weight& fc1, const Weight& fc2, void* fc2_codes_mem,
                                void* scratch_f32, cudaStream_t stream,
                                const SwiGLUBranch* branches = nullptr, int branch_count = 0,
@@ -194,6 +215,7 @@ Coded quantize_norm(const Norm& norm, __nv_bfloat16* x, int begin, int rows, int
 void multiply(const Coded& x, const Weight& w, __nv_bfloat16* y, cudaStream_t stream);
 void multiply_gate(const Coded& x, const Weight& w, const Gate& gate, cudaStream_t stream);
 void multiply_swiglu(const Coded& x, const Weight& w, __nv_bfloat16* y, cudaStream_t stream);
+inline constexpr std::size_t k_swiglu_quant_smem_bytes = 100992;
 Coded multiply_swiglu_quantize(const Coded& x, const Weight& fc1, const Weight& fc2, void* fc2_codes_mem,
                                void* scratch_f32, cudaStream_t stream,
                                const SwiGLUBranch* branches = nullptr, int branch_count = 0,
